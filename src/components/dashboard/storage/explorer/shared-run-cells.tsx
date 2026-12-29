@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { Building2, Clock, Play } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { FormerTag } from "@/components/dashboard/shared/shared-cells";
@@ -13,10 +15,11 @@ import { cn } from "@/lib/utils";
 
 /** The small tag beside the name of a shared database. */
 export function SharedTag() {
+    const t = useTranslations();
     return (
         <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-muted px-1.5 text-[11px] font-medium whitespace-nowrap text-muted-foreground">
             <Building2 className="size-3" aria-hidden="true" />
-            Shared
+            {t("backups.shared")}
         </span>
     );
 }
@@ -31,13 +34,14 @@ export function SharedTile({ adapterId, size = "sm" }: { adapterId: string; size
 }
 
 /** Where a shared backup comes from: its server and its provider, or where it was made before the database moved. */
-export function sharedOrigin(row: Pick<SharedRow, "database" | "sourceId" | "databaseName">): string {
+export function sharedOrigin(row: Pick<SharedRow, "database" | "sourceId" | "databaseName">, t = english): string {
     const made = madeAt(row);
-    return `${made ? madeAtText(made, row.database.databaseName) : row.database.serverName} · ${row.database.providerName}`;
+    return `${made ? madeAtText(made, row.database.databaseName, t) : row.database.serverName} · ${row.database.providerName}`;
 }
 
 /** The job of a shared backup: its database with a tag, and its server and provider under it. */
 export function SharedJobCell({ row }: { row: SharedRow }) {
+    const t = useTranslations();
     const { database } = row;
     const former = isFormer(database);
     return (
@@ -46,9 +50,9 @@ export function SharedJobCell({ row }: { row: SharedRow }) {
             <span className="min-w-0">
                 <span className="flex min-w-0 items-center gap-2">
                     <span className={cn("truncate text-sm font-medium", former && "text-muted-foreground")}>{database.databaseName}</span>
-                    {former ? <FormerTag label={formerLabel(database)} /> : <SharedTag />}
+                    {former ? <FormerTag label={formerLabel(database, t)} /> : <SharedTag />}
                 </span>
-                <span className="block truncate text-xs text-muted-foreground">{sharedOrigin(row)}</span>
+                <span className="block truncate text-xs text-muted-foreground">{sharedOrigin(row, t)}</span>
             </span>
         </span>
     );
@@ -56,12 +60,14 @@ export function SharedJobCell({ row }: { row: SharedRow }) {
 
 /** The type of a shared backup, the dump of one database. */
 export function SharedTypeChip() {
-    return <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium whitespace-nowrap">Database</span>;
+    const t = useTranslations();
+    return <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium whitespace-nowrap">{t("common.database")}</span>;
 }
 
 /** Who started a shared backup: the schedule of its provider, or Back up now of someone of the tenant. */
 export function SharedStartedBy({ row }: { row: Pick<SharedRow, "requestedBy" | "database"> }) {
-    const starter = starterOf(row);
+    const t = useTranslations();
+    const starter = starterOf(row, t);
     const Icon = starter.kind === "request" ? Play : Clock;
     return (
         <span className="inline-flex min-w-0 items-center gap-2 text-sm">

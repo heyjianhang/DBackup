@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -146,7 +147,7 @@ describe("the search in the header", () => {
 
         await user.click(screen.getByRole("option", { name: /^Run Nightly MySQL now/ }));
 
-        expect(mocks.startRun).toHaveBeenCalledWith("j1", "Nightly MySQL");
+        expect(mocks.startRun).toHaveBeenCalledWith("j1", "Nightly MySQL", english);
     });
 
     it("hides a recent entry once the viewer may no longer open its page", async () => {

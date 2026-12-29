@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { Eye, EyeOff, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ interface PasswordFieldProps extends Omit<React.ComponentProps<typeof Input>, "t
 
 /** A password with Show inside the field and Generate beside it. A generated password shows at once, so it can be handed on. */
 export function PasswordField({ value, onChange, rules, owner, className, ...props }: PasswordFieldProps) {
+    const t = useTranslations();
     const [visible, setVisible] = useState(false);
     return (
         <div className="flex items-center gap-2">
@@ -38,7 +40,7 @@ export function PasswordField({ value, onChange, rules, owner, className, ...pro
                         size="icon"
                         className="size-7"
                         onClick={() => setVisible((current) => !current)}
-                        aria-label={visible ? "Hide the password" : "Show the password"}
+                        aria-label={visible ? t("common.hideThePassword") : t("common.showThePassword")}
                     >
                         {visible ? <EyeOff /> : <Eye />}
                     </Button>
@@ -53,7 +55,7 @@ export function PasswordField({ value, onChange, rules, owner, className, ...pro
                 }}
             >
                 <RefreshCw />
-                Generate
+                {t("users.generate")}
             </Button>
         </div>
     );

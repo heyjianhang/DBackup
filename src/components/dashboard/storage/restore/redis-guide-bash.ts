@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { commented, guideParts, type GuideCode, type GuideStep, type RedisGuideInput } from "./redis-guide-common";
 
 /** A value as one word of a command, quoted only when the shell would read it otherwise. */
@@ -92,21 +93,21 @@ export function bashScript(input: RedisGuideInput): GuideCode {
 }
 
 /** The same restore one step at a time, every value filled in. */
-export function bashSteps(input: RedisGuideInput): GuideStep[] {
+export function bashSteps(input: RedisGuideInput, t = english): GuideStep[] {
     const { p, cliOf, name, dir, docker } = shell(input);
     const engine = input.engine;
     const cli = cliOf(name);
     const inContainer = input.host !== "service";
     const steps: GuideStep[] = [
-        { title: "Download the dump", text: "Saves it as dump.rdb in the folder you are in. The link works once.", blocks: [p.code(`curl -fo dump.rdb "${p.url}"`)] },
+        { title: t("common.downloadTheDump"), text: t("restore.savesItAsDumpRdbIn"), blocks: [p.code(`curl -fo dump.rdb "${p.url}"`)] },
     ];
     if (input.password) {
-        steps.push({ title: "Enter the password", text: "The commands below read it from REDISCLI_AUTH, so it is in no command and no shell history.", blocks: [p.code(askPassword(engine))] });
+        steps.push({ title: t("restore.enterThePassword"), text: t("restore.theCommandsBelowReadItFrom"), blocks: [p.code(askPassword(engine))] });
     }
     steps.push(
         {
-            title: `Check that ${engine} reads the dump`,
-            text: `It has to answer no, ${p.dataDir || "its data folder"} and dump.rdb. Otherwise it starts without the dump.`,
+            title: t("restore.checkThatReadsTheDump", { engine }),
+            text: t("restore.itHasToAnswerNoAnd", { value: p.dataDir || t("restore.itsDataFolder") }),
             blocks: [p.code(commented([
                 [`${cli} CONFIG GET appendonly`, "no"],
                 [`${cli} CONFIG GET dir`, p.dataDir || p.missingDir],
@@ -114,23 +115,23 @@ export function bashSteps(input: RedisGuideInput): GuideStep[] {
             ]))],
         },
         {
-            title: `Stop ${engine}`,
-            text: inContainer ? "It saves once more while it stops, and stays off even with a restart policy." : "It saves once more while it stops.",
+            title: t("restore.stop", { engine }),
+            text: inContainer ? t("restore.itSavesOnceMoreWhileIt") : t("restore.itSavesOnceMoreWhileItRedisGuideBash"),
             blocks: [p.code(inContainer ? `${docker} stop -t 60 ${name}` : `sudo systemctl stop ${name}`)],
         },
         {
-            title: "Put the dump in place",
-            text: inContainer ? "The old dump stays in the folder you are in as dump.rdb.before-restore." : "The old dump stays beside the new one as dump.rdb.before-restore.",
+            title: t("restore.putTheDumpInPlace"),
+            text: inContainer ? t("restore.theOldDumpStaysInThe") : t("restore.theOldDumpStaysBesideThe"),
             blocks: [p.code(inContainer
                 ? `${docker} cp ${name}:${dir}/dump.rdb dump.rdb.before-restore\n${docker} cp dump.rdb ${name}:${dir}/dump.rdb`
                 : `sudo cp -p ${dir}/dump.rdb ${dir}/dump.rdb.before-restore\nsudo install -o ${p.lower} -g ${p.lower} -m 640 dump.rdb ${dir}/dump.rdb`)],
         },
         {
-            title: `Start ${engine}`,
-            text: "It loads the dump while it starts, which takes a moment for a big one.",
+            title: t("restore.start", { engine }),
+            text: t("restore.itLoadsTheDumpWhileIt"),
             blocks: [p.code(inContainer ? `${docker} start ${name}` : `sudo systemctl start ${name}`)],
         },
-        { title: "Check the keys", text: `Lists the keys of every database ${engine} loaded.`, blocks: [p.code(`${cli} INFO keyspace`)] },
+        { title: t("restore.checkTheKeys"), text: t("restore.listsTheKeysOfEveryDatabase", { engine }), blocks: [p.code(`${cli} INFO keyspace`)] },
     );
     return steps;
 }

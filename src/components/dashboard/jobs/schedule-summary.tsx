@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { Fragment } from "react";
 import { CalendarClock, TriangleAlert } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
@@ -22,18 +24,21 @@ interface ScheduleSummaryProps {
 
 /** The schedule in words, the time zone its times are in and its next runs. */
 export function ScheduleSummary({ words, timezone, nextRuns, oneTime }: ScheduleSummaryProps) {
+    const t = useTranslations();
     const dayOf = (date: Date) => (timezone ? formatInTimeZone(date, timezone, "yyyy-MM-dd") : "");
     return (
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t bg-muted/30 px-3 py-2.5 text-xs sm:px-4">
             <CalendarClock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="font-medium text-foreground">{words ?? "Does not run"}</span>
+            <span className="font-medium text-foreground">{words ?? t("jobs.doesNotRun")}</span>
             {timezone && <span className="text-muted-foreground">{timezone}</span>}
             {timezone && nextRuns.length > 0 && (
                 <span className="text-muted-foreground tabular-nums sm:ml-auto">
-                    Next{" "}
+                    {t("common.next")}{" "}
                     {nextRuns.map((run, index) => {
                         const sameDay = index > 0 && dayOf(run) === dayOf(nextRuns[index - 1]);
-                        const format = index === 0 ? `${DAY}, ${TIME}` : sameDay ? TIME : oneTime ? DAY : `${DAY}, ${TIME}`;
+                        const day = t.locale === "zh-CN" ? "M月d日 EEE" : DAY;
+                        const stamp = t.locale === "zh-CN" ? `${day} ${TIME}` : `${day}, ${TIME}`;
+                        const format = index === 0 ? stamp : sameDay ? TIME : oneTime ? day : stamp;
                         return (
                             <Fragment key={run.toISOString()}>
                                 {index > 0 && " · "}
@@ -51,19 +56,19 @@ export function ScheduleSummary({ words, timezone, nextRuns, oneTime }: Schedule
  * The jobs ahead in the queue, for the start of a sentence. The jobs of other tenants share one
  * name, which goes last and starts the sentence only when nothing else is ahead.
  */
-export function clashNames(list: string[]): string {
+export function clashNames(list: string[], t = english): string {
     const others = list.includes(OTHER_TENANT_JOB_NAME);
     const ordered = others ? [...list.filter((name) => name !== OTHER_TENANT_JOB_NAME), OTHER_TENANT_JOB_NAME] : list;
-    const words = ordered.length <= 2 ? ordered.join(" and ") : `${ordered.slice(0, 2).join(", ")} and ${ordered.length - 2} more`;
+    const words = ordered.length <= 2 ? ordered.join(t("common.and")) : t("common.andMore", { shown: ordered.slice(0, 2).join(", "), value: ordered.length - 2 });
     return ordered[0] === OTHER_TENANT_JOB_NAME ? words.charAt(0).toUpperCase() + words.slice(1) : words;
 }
 
-function about(ms: number): string {
+function about(ms: number, t = english): string {
     const minutes = Math.max(1, Math.round(ms / 60_000));
-    if (minutes < 60) return `${minutes} min`;
+    if (minutes < 60) return t("common.min", { minutes });
     const hours = Math.floor(minutes / 60);
     const rest = minutes % 60;
-    return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+    return rest === 0 ? `${hours} h` : t("common.hMin", { hours, value: rest });
 }
 
 interface ClashNoteProps {
@@ -83,10 +88,11 @@ interface ClashNoteProps {
  * the slots are enough.
  */
 export function ClashNote({ clash, slots, timezone, together, subject, action }: ClashNoteProps) {
+    const t = useTranslations();
     const at = <DateDisplay date={clash.at} timezone={timezone} format={TIME} />;
-    const when = clash.everyRun ? <>at {at}</> : <>on <DateDisplay date={clash.at} timezone={timezone} format={DAY} /> at {at}</>;
-    const room = slots === 1 ? "only one job runs at a time" : `only ${slots} jobs run at a time`;
-    const who = together > 1 ? "the jobs of this preset wait up to" : subject === "preset" ? "a job on this preset waits" : "this job waits";
+    const when = clash.everyRun ? <>{t("common.atScheduleSummary")} {at}</> : <>{t("common.on")} <DateDisplay date={clash.at} timezone={timezone} format={DAY} /> {t("common.atScheduleSummary")} {at}</>;
+    const room = slots === 1 ? t("jobs.onlyOneJobRunsAtA") : t("jobs.onlyJobsRunAtATime", { slots });
+    const who = together > 1 ? t("jobs.theJobsOfThisPresetWait") : subject === "preset" ? t("jobs.aJobOnThisPresetWaits") : t("jobs.thisJobWaits");
 
     return (
         <div role="status" className="mx-3 mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs sm:mx-4">
@@ -94,12 +100,12 @@ export function ClashNote({ clash, slots, timezone, together, subject, action }:
             <span className="min-w-0 flex-1">
                 {clash.others.length > 0 ? (
                     <>
-                        {clashNames(clash.others)} also {clash.others.length === 1 ? "runs" : "run"} {when}, and {room}, so {who} about {about(clash.waitMs)} for{" "}
-                        {clash.others.length === 1 ? "it" : "them"}.
+                        {t("jobs.alsoRun", { names: clashNames(clash.others, t), suffix: clash.others.length === 1 ? "s" : "" })} {when}{t("jobs.and")} {room}{t("jobs.so")}{" "}
+                        {t("jobs.queueWait", { subject: who, duration: about(clash.waitMs, t), inflection: clash.others.length === 1 ? "it" : "them" })}
                     </>
                 ) : (
                     <>
-                        The {together} jobs of this preset start together {when}, and {room}, so they run one after another.
+                        {t("jobs.atSameTime", { count: together })} {when}{t("jobs.and")} {room}{t("jobs.soTheyRunOneAfterAnother")}
                     </>
                 )}
             </span>

@@ -1,12 +1,14 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useMemo } from "react";
 import type { TrashPart } from "@/services/trash/trash-types";
 import { RecentlyDeletedPart } from "./recently-deleted-part";
 import { SettingsFrameContext, useSettingsFrame } from "./settings-frame";
-import { RECENTLY_DELETED_PART } from "./settings-parts";
+import { localizedRecentlyDeletedPart } from "./settings-parts";
 
-const READ_ONLY_NOTE = "You may look at what was deleted. Restoring it or deleting it for good needs a group that may change the tenant settings.";
+const localizedReadOnlyNote = localized((t) => t("settings.youMayLookAtWhatWas"));
 
 /**
  * Recently deleted as a part of Settings with one tenant, or of the tenant settings with more. It
@@ -14,13 +16,14 @@ const READ_ONLY_NOTE = "You may look at what was deleted. Restoring it or deleti
  * settings sees it, and whoever may change them restores and deletes for good.
  */
 export function RecentlyDeletedFrame({ trash }: { trash: TrashPart }) {
+    const t = useTranslations();
     const { setDirty } = useSettingsFrame();
     const frame = useMemo(() => ({
         readOnly: !trash.canManage,
         setDirty,
-        describe: () => RECENTLY_DELETED_PART,
-        readOnlyNote: READ_ONLY_NOTE,
-    }), [trash.canManage, setDirty]);
+        describe: () => localizedRecentlyDeletedPart(t),
+        readOnlyNote: localizedReadOnlyNote(t),
+    }), [trash.canManage, setDirty, t]);
 
     return (
         <SettingsFrameContext.Provider value={frame}>

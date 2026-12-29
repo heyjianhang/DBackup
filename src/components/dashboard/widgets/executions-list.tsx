@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import Link from "next/link";
 import { cn, formatBytes, formatDuration } from "@/lib/utils";
 import type { LatestJobEntry } from "@/services/dashboard-service";
@@ -23,22 +24,23 @@ function tookLabel(execution: LatestJobEntry): string {
 
 /** The most recent executions of any type, newest first, named like the History page names them. */
 export function ExecutionsList({ executions, canViewHistory }: ExecutionsListProps) {
+    const t = useTranslations();
     // In All tenants the list holds the runs of every tenant, so each names its tenant.
     const { allTenants } = useTenantView();
     const tenantName = useTenantName();
 
     if (executions.length === 0) {
-        return <p className="px-4 py-10 text-center text-sm text-muted-foreground md:px-5">No executions yet.</p>;
+        return <p className="px-4 py-10 text-center text-sm text-muted-foreground md:px-5">{t("widgets.noExecutionsYet")}</p>;
     }
 
     return (
         <div>
             <div className={cn("hidden border-b px-5 pb-2 text-xs text-muted-foreground md:grid md:gap-x-4", COLUMNS)}>
-                <span>Job</span>
-                <span>Status</span>
-                <span className="text-right">Took</span>
-                <span className="text-right">Size</span>
-                <span className="text-right">Started</span>
+                <span>{t("common.job")}</span>
+                <span>{t("history.status")}</span>
+                <span className="text-right">{t("history.took")}</span>
+                <span className="text-right">{t("history.size")}</span>
+                <span className="text-right">{t("history.started")}</span>
             </div>
             <ul className="divide-y">
                 {executions.map((execution) => {

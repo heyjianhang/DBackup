@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { ConfirmDialog, DialogItemList, type DialogListItem } from "@/components/ui/confirm-dialog";
 import type { Tone } from "@/components/ui/tone";
@@ -37,8 +38,9 @@ export interface BulkConfirmDialogProps {
  * action leaves out get a list of their own, so it is clear beforehand what happens.
  */
 export function BulkConfirmDialog({ items, skipped = [], itemsLabel, skippedLabel, destructive, note, children, ...props }: BulkConfirmDialogProps) {
+    const t = useTranslations();
     return (
-        <ConfirmDialog {...props} destructive={destructive} note={note ?? (destructive ? "Cannot be undone" : undefined)} disabled={items.length === 0}>
+        <ConfirmDialog {...props} destructive={destructive} note={note ?? (destructive ? t("restore.undo") : undefined)} disabled={items.length === 0}>
             {skipped.length === 0 ? (
                 <DialogItemList items={items} />
             ) : (

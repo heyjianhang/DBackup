@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { FolderPickerDialog, type FolderLevel } from "@/components/dashboard/storage/folder-picker-dialog";
@@ -31,6 +32,7 @@ interface LocationFolderFieldProps {
  * waits until the form says where the storage is and which login DBackup uses.
  */
 export function LocationFolderField({ adapter, browse, configId, primaryCredentialId, label, description }: LocationFolderFieldProps) {
+    const t = useTranslations();
     const { getValues, setValue, watch } = useFormContext();
     const [open, setOpen] = useState(false);
     const config = (watch("config") ?? {}) as Record<string, unknown>;
@@ -45,13 +47,13 @@ export function LocationFolderField({ adapter, browse, configId, primaryCredenti
                 body: JSON.stringify({ adapterId: adapter.id, config: getValues("config"), configId, primaryCredentialId, path }),
             });
             const body = await res.json().catch(() => null);
-            if (!body?.success) return { error: body?.error || "The folders could not be listed." };
+            if (!body?.success) return { error: body?.error || t("adapter.theFoldersCouldNotBeListed") };
             return { entries: body.data.entries, unsupported: false };
         } catch (error) {
             log.warn("Listing the folders of a connection failed", { adapterId: adapter.id }, wrapError(error));
-            return { error: "The folders could not be listed." };
+            return { error: t("adapter.theFoldersCouldNotBeListed") };
         }
-    }, [adapter.id, configId, primaryCredentialId, getValues]);
+    }, [adapter.id, configId, primaryCredentialId, getValues, t]);
 
     return (
         <>
@@ -59,8 +61,8 @@ export function LocationFolderField({ adapter, browse, configId, primaryCredenti
                 adapter={adapter}
                 fieldKey="pathPrefix"
                 label={label}
-                description={ready ? description : `${description} Fill in the connection and its login to browse the folders.`}
-                browse={{ label: "Browse the folders", disabled: !ready, onOpen: () => setOpen(true) }}
+                description={ready ? description : t("adapter.fillInTheConnectionAndIts", { description })}
+                browse={{ label: t("adapter.browseTheFolders"), disabled: !ready, onOpen: () => setOpen(true) }}
             />
             {/* Mounted per opening, so every visit lists the storage with what the form holds then. */}
             {open && (
@@ -69,7 +71,7 @@ export function LocationFolderField({ adapter, browse, configId, primaryCredenti
                     onOpenChange={setOpen}
                     list={list}
                     configName={name ? `${name} · ${adapter.name}` : adapter.name}
-                    title="Pick the folder"
+                    title={t("adapter.pickTheFolder")}
                     initialPath={typeof config.pathPrefix === "string" ? config.pathPrefix : ""}
                     onSelect={(picked) => setValue("config.pathPrefix", locationValue(browse, picked), { shouldDirty: true, shouldValidate: true })}
                 />

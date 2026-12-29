@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ConnectionsTabs } from "@/components/adapter/connections-tabs";
@@ -16,7 +17,10 @@ import { withdrawnConnections } from "@/services/sharing/withdrawn";
 import { getTablePreferences, getViewMode } from "@/services/user/preference-service";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Connections" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("nav.connections") };
+}
 
 /**
  * Everything DBackup connects to, in one place: databases, storage in either role, and
@@ -24,6 +28,7 @@ export const metadata: Metadata = { title: "Connections" };
  * belongs to the job, not to the adapter.
  */
 export default async function ConnectionsPage() {
+    const t = await getTranslations();
     await redirectWithoutTenant();
     const [permissions, user, attention] = await Promise.all([getUserPermissions(), getViewer(), getConnectionAttention()]);
     const [layouts, savedView, sharing, withdrawn] = user
@@ -56,7 +61,7 @@ export default async function ConnectionsPage() {
             </Suspense>
 
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">Connections</h1>
+            <h1 className="sr-only">{t("nav.connections")}</h1>
 
             {notes.length > 0 && <WithdrawnNotes notes={notes} />}
 

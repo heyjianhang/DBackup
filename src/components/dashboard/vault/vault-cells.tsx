@@ -1,10 +1,11 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { CircleCheck, LockKeyhole, Settings2, TriangleAlert } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { JobIcon } from "@/components/dashboard/storage/explorer/explorer-cells";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
-import { CREDENTIAL_TYPE_INFO } from "@/components/settings/credential-types";
+import { localizedCredentialTypeInfo } from "@/components/settings/credential-types";
 import type { CredentialType } from "@/lib/core/credentials";
 import { cn } from "@/lib/utils";
 import type { VaultConnection, VaultKeyDestination, VaultKeyJob, VaultKit } from "@/services/vault/vault-types";
@@ -17,7 +18,8 @@ type TileSize = keyof typeof SIZES;
 
 /** The kind of a credential profile as a tile, the icon the dialogs use for it. */
 export function TypeTile({ type, size = "md" }: { type: CredentialType; size?: TileSize }) {
-    const Icon = CREDENTIAL_TYPE_INFO[type].icon;
+    const t = useTranslations();
+    const Icon = localizedCredentialTypeInfo(t)[type].icon;
     const [box, icon] = SIZES[size];
     return (
         <span className={cn(TILE, box)} aria-hidden="true">
@@ -38,7 +40,8 @@ export function KeyTile({ size = "md" }: { size?: TileSize }) {
 
 /** A Key ID, like "8a2f 91c3". Mono, since it is a hash. */
 export function KeyIdText({ keyId, className }: { keyId: string | null; className?: string }) {
-    if (!keyId) return <span className={cn("text-sm text-muted-foreground", className)}>unreadable</span>;
+    const t = useTranslations();
+    if (!keyId) return <span className={cn("text-sm text-muted-foreground", className)}>{t("vault.unreadable")}</span>;
     return <span className={cn("font-mono text-xs tracking-wide", className)}>{keyId}</span>;
 }
 
@@ -82,10 +85,11 @@ function LogoStack({ entries, empty, className }: StackProps) {
 
 /** The connections that log in with a profile. */
 export function ConnectionStack({ connections, className }: { connections: VaultConnection[]; className?: string }) {
+    const t = useTranslations();
     return (
         <LogoStack
             className={className}
-            empty="no connection"
+            empty={t("vault.noConnection")}
             entries={connections.map((connection) => ({
                 key: `${connection.id}-${connection.slot}`,
                 logo: <AdapterIcon adapterId={connection.adapterId} className="size-3" />,
@@ -97,24 +101,26 @@ export function ConnectionStack({ connections, className }: { connections: Vault
 
 /** The jobs, and the config backup, that encrypt with a key. */
 export function JobStack({ jobs, configBackup, className }: { jobs: VaultKeyJob[]; configBackup: boolean; className?: string }) {
+    const t = useTranslations();
     const entries = [
         ...jobs.map((job) => ({
             key: job.id,
             logo: <JobIcon job={{ kind: "job", sourceType: job.sourceType, hasFolders: job.hasFolders }} className="size-3" />,
             name: job.name,
         })),
-        ...(configBackup ? [{ key: "config", logo: <Settings2 className="size-3 text-muted-foreground" />, name: "Config backup" }] : []),
+        ...(configBackup ? [{ key: "config", logo: <Settings2 className="size-3 text-muted-foreground" />, name: t("common.configBackup") }] : []),
     ];
-    return <LogoStack className={className} entries={entries} empty="no job" />;
+    return <LogoStack className={className} entries={entries} empty={t("common.noJob")} />;
 }
 
 /** Whether a key was ever in a recovery kit, and when it was last. */
 export function KitCell({ kit, withBy = true }: { kit: VaultKit | null; withBy?: boolean }) {
+    const t = useTranslations();
     if (!kit) {
         return (
             <span className="inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap text-warning">
                 <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
-                Never downloaded
+                {t("vault.neverDownloaded")}
             </span>
         );
     }
@@ -122,7 +128,7 @@ export function KitCell({ kit, withBy = true }: { kit: VaultKit | null; withBy?:
         <span className="inline-flex min-w-0 items-center gap-1.5 text-sm">
             <CircleCheck className="size-3.5 shrink-0 text-success" aria-hidden="true" />
             <RelativeTime date={kit.at} className="whitespace-nowrap" />
-            {withBy && kit.by && <span className="truncate text-muted-foreground">by {kit.by}</span>}
+            {withBy && kit.by && <span className="truncate text-muted-foreground">{t("common.byAssignmentTimelineDetail")} {kit.by}</span>}
         </span>
     );
 }

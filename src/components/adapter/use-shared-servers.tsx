@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -37,6 +38,7 @@ interface SharedServersOptions {
  * The rights are the ones those actions check: Run now of a job, the restore and the download of backups.
  */
 export function useSharedServers({ configs, permissions, onChanged, onOpen }: SharedServersOptions) {
+    const t = useTranslations();
     const router = useRouter();
     const { formatDate } = useDateFormatter();
     const access: SharedServerAccess = useMemo(() => ({
@@ -62,8 +64,8 @@ export function useSharedServers({ configs, permissions, onChanged, onOpen }: Sh
             onShowDetails: () => onOpen(config),
             onShowBackups: () => router.push(sharedServerBackupsHref(terms)),
             starting: backups.starting,
-        });
-    }, [access, backups, onOpen, router]);
+        }, t);
+    }, [access, backups, onOpen, router, t]);
 
     const download = useCallback(async ({ newest }: ProvidedDatabase) => {
         if (!newest) return;
@@ -74,15 +76,15 @@ export function useSharedServers({ configs, permissions, onChanged, onOpen }: Sh
                 toast.error(result.error);
                 return;
             }
-            toast.success(`The download of ${result.data.fileName} starts`);
+            toast.success(t("common.theDownloadOfStarts", { fileName: result.data.fileName }));
             window.location.assign(result.data.url);
         } catch (error: unknown) {
             log.warn("Preparing a shared download failed", { sourceId: newest.sourceId }, wrapError(error));
-            toast.error("The backup could not be downloaded.");
+            toast.error(t("common.theBackupCouldNotBeDownloaded"));
         } finally {
             setDownloading(null);
         }
-    }, []);
+    }, [t]);
 
     const restore = async () => {
         if (!restoring) return;
@@ -92,18 +94,18 @@ export function useSharedServers({ configs, permissions, onChanged, onOpen }: Sh
             if (!result.success) {
                 // A restore refused before it started has a failed run that says why.
                 const refusedRun = "executionId" in result ? result.executionId : undefined;
-                toast.error(result.error, refusedRun && canViewHistory ? { action: { label: "Open the run", onClick: () => router.push(runHref(refusedRun, "connections")) } } : undefined);
+                toast.error(result.error, refusedRun && canViewHistory ? { action: { label: t("common.openTheRun"), onClick: () => router.push(runHref(refusedRun, "connections")) } } : undefined);
                 return;
             }
             const executionId = result.data.executionId;
-            toast.success(restoreStarted(restoring), {
-                description: "It runs in the background.",
-                ...(canViewHistory ? { action: { label: "Open the run", onClick: () => router.push(runHref(executionId, "connections")) } } : {}),
+            toast.success(restoreStarted(restoring, t), {
+                description: t("common.itRunsInTheBackground"),
+                ...(canViewHistory ? { action: { label: t("common.openTheRun"), onClick: () => router.push(runHref(executionId, "connections")) } } : {}),
             });
             setRestoring(null);
         } catch (error: unknown) {
             log.warn("Starting a shared restore failed", { sourceId: restoring.sourceId }, wrapError(error));
-            toast.error("The restore could not be started.");
+            toast.error(t("common.theRestoreCouldNotBeStarted"));
         } finally {
             setPending(false);
         }
@@ -146,7 +148,7 @@ export function useSharedServers({ configs, permissions, onChanged, onOpen }: Sh
             pending={pending}
             onClose={() => !pending && setRestoring(null)}
             onConfirm={() => void restore()}
-            backupNote={`The newest backup of ${restoring.database.databaseName}.`}
+            backupNote={t("adapter.theNewestBackupOf", { databaseName: restoring.database.databaseName })}
         />
     ) : null;
 

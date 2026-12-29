@@ -1,3 +1,4 @@
+import { useTranslations } from "@/i18n/client";
 import { useFieldArray, useFormContext } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ export function FirebirdAliasFields({ showIntro = true }: {
     /** False where a heading around the list already explains it. */
     showIntro?: boolean;
 } = {}) {
+    const t = useTranslations();
     const { control, getFieldState, formState } = useFormContext();
     const { fields, append, remove } = useFieldArray({
         control,
@@ -30,9 +32,9 @@ export function FirebirdAliasFields({ showIntro = true }: {
         <div className="space-y-3">
             {showIntro && (
                 <div className="space-y-1">
-                    <Label>Database Aliases</Label>
+                    <Label>{t("adapter.databaseAliases")}</Label>
                     <p className="text-sm text-muted-foreground">
-                        Firebird cannot list databases automatically - enter the alias and path (as seen by the Firebird server) for each database to back up.
+                        {t("adapter.firebirdCannotListDatabasesAutomaticallyEnter")}
                     </p>
                 </div>
             )}
@@ -46,7 +48,7 @@ export function FirebirdAliasFields({ showIntro = true }: {
                             render={({ field: nameField }) => (
                                 <FormItem className="flex-1">
                                     <FormControl>
-                                        <Input placeholder="Alias (e.g. erp)" {...nameField} />
+                                        <Input placeholder={t("adapter.aliasEGErp")} {...nameField} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -70,7 +72,7 @@ export function FirebirdAliasFields({ showIntro = true }: {
                             size="icon"
                             onClick={() => remove(index)}
                             disabled={fields.length <= 1}
-                            title="Remove database"
+                            title={t("adapter.removeDatabase")}
                         >
                             <Trash2 className="h-4 w-4" />
                         </Button>
@@ -87,7 +89,7 @@ export function FirebirdAliasFields({ showIntro = true }: {
                 onClick={() => append({ name: "", path: "" })}
             >
                 <Plus className="mr-2 h-4 w-4" />
-                Add Database
+                {t("adapter.addDatabase")}
             </Button>
         </div>
     );

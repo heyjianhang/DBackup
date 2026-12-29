@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useFormContext } from "react-hook-form";
 import {
     FormControl,
@@ -17,6 +18,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Renders a TagInput that allows adding/removing multiple recipient emails.
  */
 export function EmailTagField() {
+    const t = useTranslations();
     const { control } = useFormContext();
 
     return (
@@ -33,7 +35,7 @@ export function EmailTagField() {
 
                 return (
                     <FormItem>
-                        <FormLabel>To</FormLabel>
+                        <FormLabel>{t("adapter.to")}</FormLabel>
                         <FormControl>
                             <TagInput
                                 value={tags}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { Loader2, Mail, Pencil, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +26,7 @@ const MAX_RECIPIENTS = 20;
  * login and settings stay with the tenant that shares it.
  */
 export function ProvidedSection({ config, kind, onChanged }: { config: AdapterConfig; kind: ConnectionKind; onChanged?: () => void }) {
+    const t = useTranslations();
     const terms = config.provided;
     const canWrite = useCan(PERMISSIONS.NOTIFICATIONS.WRITE);
     const [editing, setEditing] = useState(false);
@@ -35,38 +37,38 @@ export function ProvidedSection({ config, kind, onChanged }: { config: AdapterCo
     const stored = config.overview?.stored;
 
     const facts: { label: string; value: React.ReactNode }[] = [
-        { label: "Provided by", value: terms.providerName },
-        { label: destination ? "Address" : "Server and sender", value: `Kept by ${terms.providerName}` },
+        { label: t("common.providedByConnectionProvided"), value: terms.providerName },
+        { label: destination ? t("common.address") : t("adapter.serverAndSender"), value: t("adapter.keptBy", { providerName: terms.providerName }) },
         ...(destination
             ? [
-                  { label: "Your backups", value: stored ? `${stored.count.toLocaleString()} backups, ${formatBytes(stored.size, 1)}` : "None yet" },
-                  { label: "Encryption", value: terms.encryptedOnly ? "Required, with a key of your Vault" : "Your choice" },
+                  { label: t("common.yourBackups"), value: stored ? t("adapter.backupsConnectionProvided", { count: stored.count.toLocaleString(), size: formatBytes(stored.size, 1) }) : t("common.noneYet") },
+                  { label: t("backup.encrypt"), value: terms.encryptedOnly ? t("adapter.requiredWithAKeyOfYour") : t("adapter.yourChoice") },
               ]
             : terms.ownRecipients
-                ? [{ label: "Your recipients", value: recipients.length > 0 ? recipients.join(", ") : <span className="text-warning">None yet, nothing goes out</span> }]
-                : [{ label: "Recipients", value: `Set by ${terms.providerName}` }]),
+                ? [{ label: t("adapter.yourRecipients"), value: recipients.length > 0 ? recipients.join(", ") : <span className="text-warning">{t("adapter.noneYetNothingGoesOut")}</span> }]
+                : [{ label: t("adapter.recipients"), value: t("adapter.setBy", { providerName: terms.providerName }) }]),
     ];
 
     const test = async () => {
         setTesting(true);
         const result = await testChannelRecipients(config.id).catch(() => null);
         setTesting(false);
-        if (result?.success) toast.success(`A test went to ${result.data.recipients.join(", ")}`);
-        else toast.error(result && !result.success ? result.error : "The test did not go out.");
+        if (result?.success) toast.success(t("adapter.aTestWentTo", { value: result.data.recipients.join(", ") }));
+        else toast.error(result && !result.success ? result.error : t("adapter.theTestDidNotGoOut"));
     };
 
     return (
         <Section
-            title={`Provided by ${terms.providerName}`}
+            title={t("common.providedByConnectionProvidedAlt", { providerName: terms.providerName })}
             aside={terms.ownRecipients && canWrite ? (
                 <span className="inline-flex gap-2">
                     <Button variant="outline" size="sm" onClick={test} disabled={testing || recipients.length === 0}>
                         {testing ? <Loader2 className="animate-spin" /> : <Send />}
-                        Send a test
+                        {t("common.sendATest")}
                     </Button>
                     <Button variant="outline" size="sm" tone="edit" onClick={() => setEditing(true)}>
                         <Pencil />
-                        Recipients
+                        {t("adapter.recipients")}
                     </Button>
                 </span>
             ) : undefined}
@@ -74,8 +76,8 @@ export function ProvidedSection({ config, kind, onChanged }: { config: AdapterCo
             <FactList facts={facts} />
             <p className="text-xs text-muted-foreground">
                 {destination
-                    ? `Use it in your jobs. Your backups go to a folder of your own on it, which only this tenant sees. ${terms.providerName} changes it, and when it stops sharing it, your backups there go with it.`
-                    : `Name it in your notification templates. ${terms.providerName} keeps the server and the login, and changes them.`}
+                    ? t("adapter.useItInYourJobsYour", { providerName: terms.providerName })
+                    : t("adapter.nameItInYourNotificationTemplates", { providerName: terms.providerName })}
             </p>
             {editing && <RecipientsDialog config={config} initial={recipients} onOpenChange={setEditing} onSaved={onChanged} />}
         </Section>
@@ -84,6 +86,7 @@ export function ProvidedSection({ config, kind, onChanged }: { config: AdapterCo
 
 /** The recipients this tenant names for an email channel another tenant shares with it. */
 function RecipientsDialog({ config, initial, onOpenChange, onSaved }: { config: AdapterConfig; initial: string[]; onOpenChange: (open: boolean) => void; onSaved?: () => void }) {
+    const t = useTranslations();
     const [recipients, setRecipients] = useState(initial);
     const [saving, setSaving] = useState(false);
     const save = async () => {
@@ -91,10 +94,10 @@ function RecipientsDialog({ config, initial, onOpenChange, onSaved }: { config: 
         const result = await setChannelRecipients(config.id, recipients).catch(() => null);
         setSaving(false);
         if (!result || !result.success) {
-            toast.error(result && !result.success ? result.error : "The recipients could not be saved.");
+            toast.error(result && !result.success ? result.error : t("adapter.theRecipientsCouldNotBeSaved"));
             return;
         }
-        toast.success(`Saved the recipients of ${config.name}`);
+        toast.success(t("adapter.savedTheRecipientsOf", { name: config.name }));
         onOpenChange(false);
         onSaved?.();
     };
@@ -103,11 +106,11 @@ function RecipientsDialog({ config, initial, onOpenChange, onSaved }: { config: 
         <Dialog open onOpenChange={(open) => !saving && onOpenChange(open)}>
             <DialogContent tone="edit" showCloseButton={false} className={cn(DIALOG_SURFACE, "sm:max-w-lg")}>
                 <DialogHead tone="edit" icon={Mail}>
-                    <DialogTitle className="text-base">Recipients of {config.name}</DialogTitle>
-                    <DialogDescription className={dialogNoteClass("edit")}>For every job and template of this tenant that names it</DialogDescription>
+                    <DialogTitle className="text-base">{t("adapter.recipientsOf")} {config.name}</DialogTitle>
+                    <DialogDescription className={dialogNoteClass("edit")}>{t("adapter.forEveryJobAndTemplateOf")}</DialogDescription>
                 </DialogHead>
                 <div className="space-y-2 p-5">
-                    <Label htmlFor="channel-recipients">To</Label>
+                    <Label htmlFor="channel-recipients">{t("adapter.to")}</Label>
                     <TagInput
                         id="channel-recipients"
                         value={recipients}
@@ -116,14 +119,14 @@ function RecipientsDialog({ config, initial, onOpenChange, onSaved }: { config: 
                         validate={(address) => EMAIL.test(address)}
                     />
                     <p className="text-xs text-muted-foreground">
-                        Up to {MAX_RECIPIENTS} addresses. The mail goes out through the server and from the sender of {config.provided?.providerName ?? "the tenant that shares it"}.
+                        {t("adapter.upTo")} {MAX_RECIPIENTS} {t("adapter.addressesTheMailGoesOutThrough")} {config.provided?.providerName ?? t("adapter.theTenantThatSharesIt")}.
                     </p>
                 </div>
                 <div className={cn(DIALOG_FOOTER, "flex justify-end gap-2")}>
-                    <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
+                    <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>{t("common.cancel")}</Button>
                     <Button onClick={save} disabled={saving || unchanged}>
                         {saving && <Loader2 className="animate-spin" />}
-                        Save changes
+                        {t("jobs.save")}
                     </Button>
                 </div>
             </DialogContent>

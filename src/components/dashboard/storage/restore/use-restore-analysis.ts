@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyResolutionResult } from "@/components/common/encryption-key-resolution-dialog";
 import type { FileInfo } from "@/components/dashboard/storage/file-info";
@@ -52,6 +53,7 @@ interface AnalyzeResponse {
  * retry in the same tick as the answer already carries it.
  */
 export function useRestoreAnalysis(file: FileInfo | null, destinationId: string, wanted: { databases: boolean; files: boolean }, skip: boolean) {
+    const t = useTranslations();
     const keyRecovery = useEncryptionKeyRecovery();
     const { intercept: interceptKeyRequest } = keyRecovery;
     const keyOverrideRef = useRef<KeyOverrideBody>({});
@@ -76,7 +78,7 @@ export function useRestoreAnalysis(file: FileInfo | null, destinationId: string,
             if (await interceptKeyRequest(res, (result) => analyze(target, result))) return;
             const data: AnalyzeResponse = await res.json().catch(() => ({}));
             if (!res.ok) {
-                setAnalysis((current) => ({ ...current, loading: false, error: data.error ?? "This backup could not be read." }));
+                setAnalysis((current) => ({ ...current, loading: false, error: data.error ?? t("common.thisBackupCouldNotBeReadUseBackupContents") }));
                 return;
             }
             setAnalysis({
@@ -89,9 +91,9 @@ export function useRestoreAnalysis(file: FileInfo | null, destinationId: string,
                 chain: data.chain ?? null,
             });
         } catch (error: unknown) {
-            setAnalysis((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : "This backup could not be read." }));
+            setAnalysis((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : t("common.thisBackupCouldNotBeReadUseBackupContents") }));
         }
-    }, [destinationId, wanted.databases, wanted.files, interceptKeyRequest, applyKeyResolution]);
+    }, [destinationId, wanted.databases, wanted.files, interceptKeyRequest, applyKeyResolution, t]);
 
     // A config backup of DBackup has nothing to analyze, it restores as a whole.
     useEffect(() => {

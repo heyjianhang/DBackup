@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useImperativeHandle, useMemo, useState } from "react";
 import { ListChecks, Trash } from "lucide-react";
 import { createRetentionPolicy } from "@/app/actions/templates";
@@ -27,11 +29,11 @@ import { TEMPLATE_TABLE_IDS } from "./template-tables";
 import { useOpenFromLink } from "@/hooks/use-open-from-link";
 
 /** Why a policy cannot be deleted yet, or null. The server refuses it the same way. */
-function retentionBlocker(row: RetentionRow): string | null {
-    if (row.isSystem) return "Built in, it can be edited instead";
-    if (row.isDefault) return "The default, make another one the default first";
+function retentionBlocker(row: RetentionRow, t = english): string | null {
+    if (row.isSystem) return t("templates.builtInItCanBeEdited");
+    if (row.isDefault) return t("templates.theDefaultMakeAnotherOneThe");
     const holders = row.uses.filter((use) => use.how === "picked").length + row.prefills.length;
-    return holders > 0 ? `${count(holders, "destination")} still ${holders === 1 ? "uses" : "use"} it` : null;
+    return holders > 0 ? t("templates.stillIt", { count: count(holders, "destination", undefined, t), inflection: holders === 1 ? "uses" : "use" }) : null;
 }
 
 const inUse = (row: RetentionRow) => row.uses.length + row.prefills.length > 0;
@@ -41,6 +43,7 @@ const inUse = (row: RetentionRow) => row.uses.length + row.prefills.length > 0;
  * every dialog of a policy. A phone gets cards.
  */
 export function RetentionTab({ ref, model, isLoading, refresh, afterChange, cards, canManage, initialLayout }: TemplateTabProps) {
+    const t = useTranslations();
     const layout = useTableLayout(TEMPLATE_TABLE_IDS.retention, initialLayout);
     // The id stays after closing, so the panel keeps its content while it slides out.
     const [details, setDetails] = useState<{ id: string; open: boolean } | null>(null);
@@ -63,29 +66,29 @@ export function RetentionTab({ ref, model, isLoading, refresh, afterChange, card
     } : {}, [canManage]);
 
     const actionsOf = useCallback(
-        (row: RetentionRow, inPanel = false) => templateActions(row, handlers, { isDefault: row.isDefault, defaultTone: "warning", inPanel }),
-        [handlers]
+        (row: RetentionRow, inPanel = false) => templateActions(row, handlers, { isDefault: row.isDefault, defaultTone: "warning", inPanel }, t),
+        [handlers, t]
     );
     const open = useCallback((row: RetentionRow) => setDetails({ id: row.id, open: true }), []);
     // A link like the search in the header opens one with `?open=`.
     useOpenFromLink(rows, open);
-    const columns = useMemo(() => retentionColumns({ onOpen: open, renderActions: (row) => <BackupRowMenu name={row.name} groups={actionsOf(row)} /> }), [open, actionsOf]);
-    const filters = useMemo(() => retentionFilters(rows ?? []), [rows]);
+    const columns = useMemo(() => retentionColumns({ onOpen: open, renderActions: (row) => <BackupRowMenu name={row.name} groups={actionsOf(row)} /> }, t), [open, actionsOf, t]);
+    const filters = useMemo(() => retentionFilters(rows ?? [], t), [rows, t]);
     const bulkActions = useMemo<BulkAction<RetentionRow>[]>(() => canManage ? [{
         id: "delete",
-        labels: { verb: "delete", verbPast: "deleted", noun: "retention policy", nounPlural: "retention policies" },
+        labels: { verb: "delete", verbPast: "deleted", noun: t("templates.retentionPolicy"), nounPlural: t("templates.retentionPolicies") },
         icon: Trash,
         variant: "destructive",
         itemName: (row) => row.name,
-        itemDetail: (row) => describeConfig(row.config),
+        itemDetail: (row) => describeConfig(row.config, t),
         // Built-in and default policies, and the ones destinations picked, are listed apart and never sent.
-        ineligible: retentionBlocker,
+        ineligible: (item) => retentionBlocker(item, t),
         confirm: {
-            title: (selected) => `Delete ${count(selected.length, "retention policy", "retention policies")}?`,
-            confirmLabel: "Delete",
+            title: (selected) => t("common.deleteApiKeyConfirmDialogs", { name: count(selected.length, "retention policy", "retention policies", t) }),
+            confirmLabel: t("common.delete"),
         },
         run: (selected) => unwrapBulkAction(bulkDeleteRetentionPolicies(selected.map((row) => row.id))),
-    }] : [], [canManage]);
+    }] : [], [canManage, t]);
 
     const shown = details && rows ? rows.find((row) => row.id === details.id) ?? null : null;
     const done = (after: () => void) => () => {
@@ -103,9 +106,9 @@ export function RetentionTab({ ref, model, isLoading, refresh, afterChange, card
                 onRefresh={refresh}
                 columns={columns}
                 filters={filters}
-                searchPlaceholder="Search policies"
+                searchPlaceholder={t("templates.searchPolicies")}
                 inUse={inUse}
-                loadingLabel="Loading retention policies"
+                loadingLabel={t("templates.loadingRetentionPolicies")}
                 cards={cards}
                 selectable={canManage}
                 bulkActions={bulkActions}
@@ -116,17 +119,17 @@ export function RetentionTab({ ref, model, isLoading, refresh, afterChange, card
                     <TemplateCard
                         kind="retention"
                         name={row.name}
-                        sub={policySub(row)}
+                        sub={policySub(row, t)}
                         badges={(row.isDefault || row.isSystem) && <>{row.isDefault && <DefaultBadge />}{row.isSystem && <BuiltInBadge />}</>}
-                        what={<><span>{describeConfig(row.config)}</span><TierBar config={row.config} /></>}
-                        usage={<><DestinationStack uses={row.uses} />{row.uses.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{reachOf(row)}</p>}</>}
+                        what={<><span>{describeConfig(row.config, t)}</span><TierBar config={row.config} /></>}
+                        usage={<><DestinationStack uses={row.uses} />{row.uses.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{reachOf(row, t)}</p>}</>}
                         updatedAt={row.updatedAt}
                         onOpen={() => open(row)}
                         actions={<BackupRowMenu name={row.name} groups={actionsOf(row)} />}
                     />
                 )}
                 renderRowMenu={(row, bulk) => (
-                    <BackupContextMenu tile={<KindTile kind="retention" size="sm" />} title={row.name} note={describeConfig(row.config)} groups={actionsOf(row)} bulk={bulk} />
+                    <BackupContextMenu tile={<KindTile kind="retention" size="sm" />} title={row.name} note={describeConfig(row.config, t)} groups={actionsOf(row)} bulk={bulk} />
                 )}
             />
 
@@ -157,9 +160,9 @@ export function RetentionTab({ ref, model, isLoading, refresh, afterChange, card
             {copying && (
                 <TemplateDuplicateDialog
                     from={copying.name}
-                    noun="policy"
+                    noun={t("templates.policyRetentionTab")}
                     existingNames={(rows ?? []).map((row) => row.name)}
-                    facts={[{ icon: ListChecks, text: `The copy keeps ${keepsPhrase(copying.config)}. No destination uses it until one picks it.` }]}
+                    facts={[{ icon: ListChecks, text: t("templates.theCopyKeepsNoDestinationUses", { keepsPhrase: keepsPhrase(copying.config, t) }) }]}
                     create={(name) => createRetentionPolicy({ name, description: copying.description ?? undefined, config: copying.config })}
                     onClose={() => setCopying(null)}
                     onDone={done(() => setCopying(null))}

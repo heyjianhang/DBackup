@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -38,19 +39,20 @@ interface ListPagerProps {
 
 /** The footer of a paged list in a card: the range shown on the left, the pages on the right. */
 export function ListPager({ page, pageCount, pageSize, total, onPageChange, label }: ListPagerProps) {
+    const t = useTranslations();
     const first = page * pageSize + 1;
     const last = Math.min(total, (page + 1) * pageSize);
 
     return (
         <nav aria-label={label} className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
             <span className="text-xs tabular-nums text-muted-foreground">
-                {first}-{last} of {total.toLocaleString("en-US")}
+                {first}-{last} {t("common.of")} {total.toLocaleString("en-US")}
             </span>
             <div className="flex items-center gap-1">
                 <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Previous page"
+                    aria-label={t("common.previousPage")}
                     disabled={page === 0}
                     onClick={() => onPageChange(page - 1)}
                 >
@@ -66,7 +68,7 @@ export function ListPager({ page, pageCount, pageSize, total, onPageChange, labe
                             key={item.page}
                             variant={item.page === page ? "outline" : "ghost"}
                             size="icon-sm"
-                            aria-label={`Page ${item.page + 1}`}
+                            aria-label={t("widgets.page", { value: item.page + 1 })}
                             aria-current={item.page === page ? "page" : undefined}
                             className="tabular-nums"
                             onClick={() => onPageChange(item.page)}
@@ -78,7 +80,7 @@ export function ListPager({ page, pageCount, pageSize, total, onPageChange, labe
                 <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Next page"
+                    aria-label={t("common.nextPage")}
                     disabled={page >= pageCount - 1}
                     onClick={() => onPageChange(page + 1)}
                 >

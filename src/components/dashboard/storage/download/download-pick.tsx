@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { ArrowUpRight, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ interface PickGroupProps {
  * `SEARCH_FROM` entries on, below that the rows are quicker read than searched.
  */
 export function PickGroup({ label, icon: Icon, items, picked, onPicked, rowAction }: PickGroupProps) {
+    const t = useTranslations();
     const id = useId();
     const [term, setTerm] = useState("");
     const searchable = items.length >= SEARCH_FROM;
@@ -50,7 +52,7 @@ export function PickGroup({ label, icon: Icon, items, picked, onPicked, rowActio
                     checked={head}
                     onCheckedChange={() => onPicked(toggleShown(visible, picked, head !== true))}
                     disabled={visible.length === 0}
-                    aria-label={query ? `Pick the shown ${label.toLowerCase()}` : `Pick all ${label.toLowerCase()}`}
+                    aria-label={query ? t("download.pickTheShown", { value: label.toLowerCase() }) : t("download.pickAll", { value: label.toLowerCase() })}
                 />
                 <span className="text-sm font-semibold">{label}</span>
                 <span className="rounded-md bg-muted px-1.5 text-xs font-medium text-muted-foreground tabular-nums">{items.length}</span>
@@ -60,8 +62,8 @@ export function PickGroup({ label, icon: Icon, items, picked, onPicked, rowActio
                         <Input
                             value={term}
                             onChange={(event) => setTerm(event.target.value)}
-                            placeholder={`Search ${label.toLowerCase()}`}
-                            aria-label={`Search ${label.toLowerCase()}`}
+                            placeholder={t("common.search", { value: label.toLowerCase() })}
+                            aria-label={t("common.search", { value: label.toLowerCase() })}
                             autoComplete="off"
                             spellCheck={false}
                             className="h-8 pr-8 pl-8"
@@ -70,7 +72,7 @@ export function PickGroup({ label, icon: Icon, items, picked, onPicked, rowActio
                             <button
                                 type="button"
                                 onClick={() => setTerm("")}
-                                aria-label="Clear the search"
+                                aria-label={t("common.clearTheSearch")}
                                 className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                             >
                                 <X className="size-3.5" />
@@ -99,13 +101,13 @@ export function PickGroup({ label, icon: Icon, items, picked, onPicked, rowActio
                             </li>
                         );
                     })}
-                    {visible.length === 0 && <li className="px-2 py-3 text-center text-sm text-muted-foreground">Nothing matches.</li>}
+                    {visible.length === 0 && <li className="px-2 py-3 text-center text-sm text-muted-foreground">{t("common.nothingMatches")}</li>}
                 </ul>
             </ScrollArea>
 
             <p className="border-t bg-muted/30 px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                {query ? `${visible.length} of ${items.length} shown · ` : ""}
-                <span className="font-medium text-foreground">{chosen.length} of {items.length} picked</span>
+                {query ? t("download.ofShown", { count: visible.length, count2: items.length }) : ""}
+                <span className="font-medium text-foreground">{t("common.selectionCount", { selected: chosen.length, total: items.length })}</span>
                 {chosen.length > 0 && size !== null ? ` · ${formatBytes(size, 1)}` : ""}
             </p>
         </section>
@@ -114,10 +116,11 @@ export function PickGroup({ label, icon: Icon, items, picked, onPicked, rowActio
 
 /** Opens the files of a folder on the restore page, which picks and downloads single files. */
 export function SingleFilesButton({ onOpen, name }: { onOpen: () => void; name: string }) {
+    const t = useTranslations();
     return (
-        <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs" onClick={onOpen} aria-label={`Single files of ${name}`}>
+        <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs" onClick={onOpen} aria-label={t("download.singleFilesOf", { name })}>
             <ArrowUpRight className="size-3.5" />
-            Single files
+            {t("download.singleFiles")}
         </Button>
     );
 }

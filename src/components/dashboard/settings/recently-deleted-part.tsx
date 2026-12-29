@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArchiveRestore, Trash2 } from "lucide-react";
@@ -17,7 +18,7 @@ import { logger } from "@/lib/logging/logger";
 import { TRASH_KINDS, type TrashKind, type TrashRestoreResult, type TrashRow } from "@/services/trash/trash-types";
 import { PartFrame, useSettingsFrame } from "./settings-frame";
 import { RestoreAsDialog } from "./trash-dialogs";
-import { TRASH_KIND_INFO, TrashTile, trashActions, trashColumns, type TrashHandlers } from "./trash-columns";
+import { localizedTrashKindInfo, TrashTile, trashActions, trashColumns, type TrashHandlers } from "./trash-columns";
 
 const log = logger.child({ component: "recently-deleted-part" });
 
@@ -40,6 +41,7 @@ function failuresOf(result: TrashRestoreResult, names: Map<string, string>): Bul
  * good. Someone who may only read the settings sees the list without its buttons.
  */
 export function RecentlyDeletedPart({ rows }: { rows: TrashRow[] }) {
+    const t = useTranslations();
     const router = useRouter();
     const { readOnly } = useSettingsFrame();
     const [filter, setFilter] = useState<KindFilter>("all");
@@ -59,29 +61,29 @@ export function RecentlyDeletedPart({ rows }: { rows: TrashRow[] }) {
                 setConflict({ row, reason: clash.message });
                 return null;
             }
-            reportRestore(result.data, names);
+            reportRestore(result.data, names, t);
             setConflict(null);
             router.refresh();
             return null;
         } catch (error: unknown) {
             log.warn("Restoring a deleted record failed", { id: row.id }, wrapError(error));
-            return "It could not be restored.";
+            return t("settings.itCouldNotBeRestored");
         }
-    }, [names, router]);
+    }, [names, router, t]);
 
     const purge = async (row: TrashRow) => {
         setPending(true);
         try {
             const result = await purgeDeletedAction([row.id]);
             if (result.success) {
-                toast.success(`${row.name} is gone for good`);
+                toast.success(t("settings.isGoneForGood", { name: row.name }));
                 router.refresh();
             } else {
                 toast.error(result.error);
             }
         } catch (error: unknown) {
             log.warn("Deleting a record for good failed", { id: row.id }, wrapError(error));
-            toast.error("It could not be deleted.");
+            toast.error(t("common.itCouldNotBeDeleted"));
         } finally {
             setPending(false);
             setPurging(null);
@@ -97,11 +99,11 @@ export function RecentlyDeletedPart({ rows }: { rows: TrashRow[] }) {
         <>
             <Button variant="outline" size="sm" onClick={() => handlers.onRestore(row)}>
                 <ArchiveRestore />
-                Restore
+                {t("restore.data")}
             </Button>
-            <BackupRowMenu name={row.name} groups={trashActions(row, handlers)} />
+            <BackupRowMenu name={row.name} groups={trashActions(row, handlers, t)} />
         </>
-    )), [handlers, readOnly]);
+    ), t), [handlers, readOnly, t]);
 
     const bulkActions = useMemo<BulkAction<TrashRow>[]>(() => readOnly ? [] : [
         {
@@ -110,28 +112,28 @@ export function RecentlyDeletedPart({ rows }: { rows: TrashRow[] }) {
             icon: ArchiveRestore,
             tone: "create",
             itemName: (row) => row.name,
-            itemDetail: (row) => TRASH_KIND_INFO[row.kind].label,
+            itemDetail: (row) => localizedTrashKindInfo(t)[row.kind].label,
             run: async (selected) => {
                 const result = await restoreDeletedAction(selected.map((row) => row.id));
                 if (!result.success) throw new Error(result.error);
                 // What changed on the way, like a job that stays paused, is told apart from the count.
                 const notes = result.data.restored.flatMap((entry) => entry.notes.map((note) => `${entry.name}: ${note}`));
-                if (notes.length > 0) toast.warning("Some came back changed", { description: notes.join(" ") });
+                if (notes.length > 0) toast.warning(t("settings.someCameBackChanged"), { description: notes.join(" ") });
                 return { succeeded: result.data.restored.map((entry) => entry.id), failed: failuresOf(result.data, names) };
             },
         },
         {
             id: "purge",
             labels: { verb: "delete", verbPast: "deleted", ...ENTRY },
-            label: () => "Delete permanently",
+            label: () => t("trash.forever"),
             icon: Trash2,
             variant: "destructive",
             itemName: (row) => row.name,
-            itemDetail: (row) => TRASH_KIND_INFO[row.kind].label,
+            itemDetail: (row) => localizedTrashKindInfo(t)[row.kind].label,
             confirm: {
-                title: (selected) => `Delete ${selected.length === 1 ? "1 entry" : `${selected.length} entries`} permanently?`,
-                description: () => "They skip the rest of their time in Recently deleted. DBackup keeps no copy of them anywhere.",
-                confirmLabel: "Delete",
+                title: (selected) => t("settings.deletePermanently", { detail: selected.length === 1 ? t("settings.1Entry") : t("settings.entries", { count: selected.length }) }),
+                description: () => t("settings.theySkipTheRestOfTheir"),
+                confirmLabel: t("common.delete"),
             },
             run: async (selected) => {
                 const result = await purgeDeletedAction(selected.map((row) => row.id));
@@ -141,11 +143,11 @@ export function RecentlyDeletedPart({ rows }: { rows: TrashRow[] }) {
                 const reasons = new Map(result.data.failed.map((row) => [row.id, row.error]));
                 return {
                     succeeded: result.data.purged,
-                    failed: selected.filter((row) => !gone.has(row.id)).map((row) => ({ id: row.id, name: row.name, error: reasons.get(row.id) ?? "It is not in Recently deleted any more." })),
+                    failed: selected.filter((row) => !gone.has(row.id)).map((row) => ({ id: row.id, name: row.name, error: reasons.get(row.id) ?? t("settings.itIsNotInRecentlyDeleted") })),
                 };
             },
         },
-    ], [names, readOnly]);
+    ], [names, readOnly, t]);
 
     const shown = useMemo(() => (filter === "all" ? rows : rows.filter((row) => row.kind === filter)), [rows, filter]);
     const kinds = TRASH_KINDS.filter((kind) => rows.some((row) => row.kind === kind) || filter === kind);
@@ -155,8 +157,8 @@ export function RecentlyDeletedPart({ rows }: { rows: TrashRow[] }) {
             {rows.length === 0 ? (
                 <div className="m-4 flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-12 text-center md:m-6">
                     <ArchiveRestore className="size-6 text-muted-foreground" aria-hidden="true" />
-                    <p className="text-sm font-medium">Nothing was deleted lately</p>
-                    <p className="max-w-sm text-sm text-muted-foreground">A deleted key, saved login, connection, job or user waits here until Data retention lets go of it.</p>
+                    <p className="text-sm font-medium">{t("settings.nothingWasDeletedLately")}</p>
+                    <p className="max-w-sm text-sm text-muted-foreground">{t("settings.aDeletedKeySavedLoginConnection")}</p>
                 </div>
             ) : (
                 <DataTable
@@ -164,7 +166,7 @@ export function RecentlyDeletedPart({ rows }: { rows: TrashRow[] }) {
                     columns={columns}
                     data={shown}
                     searchKey="name"
-                    searchPlaceholder="Search deleted items"
+                    searchPlaceholder={t("settings.searchDeletedItems")}
                     getRowId={(row) => row.id}
                     enableRowSelection={!readOnly}
                     bulkActions={bulkActions}
@@ -173,20 +175,20 @@ export function RecentlyDeletedPart({ rows }: { rows: TrashRow[] }) {
                         <QuickFilter
                             value={filter}
                             onChange={setFilter}
-                            aria-label="Show the kinds"
+                            aria-label={t("settings.showTheKinds")}
                             options={[
-                                { value: "all", label: "All", count: rows.length },
-                                ...kinds.map((kind) => ({ value: kind, label: TRASH_KIND_INFO[kind].plural, count: rows.filter((row) => row.kind === kind).length })),
+                                { value: "all", label: t("history.all"), count: rows.length },
+                                ...kinds.map((kind) => ({ value: kind, label: localizedTrashKindInfo(t)[kind].plural, count: rows.filter((row) => row.kind === kind).length })),
                             ]}
                         />
                     }
                     renderRowMenu={readOnly ? undefined : (row, bulk) => (
-                        <BackupContextMenu tile={<TrashTile kind={row.kind} />} title={row.name} note={TRASH_KIND_INFO[row.kind].label} groups={trashActions(row, handlers)} bulk={bulk} />
+                        <BackupContextMenu tile={<TrashTile kind={row.kind} />} title={row.name} note={localizedTrashKindInfo(t)[row.kind].label} groups={trashActions(row, handlers, t)} bulk={bulk} />
                     )}
                 />
             )}
             <p className="px-4 py-4 text-xs text-muted-foreground md:px-6">
-                Only the kinds you may change show here: keys with the right to change the Vault, saved logins with the right to delete them, users with the right to change users, and so on. Restoring and deleting for good need the right to change the tenant settings as well.
+                {t("settings.onlyTheKindsYouMayChange")}
             </p>
 
             {conflict && (
@@ -198,14 +200,14 @@ export function RecentlyDeletedPart({ rows }: { rows: TrashRow[] }) {
                     onOpenChange={(open) => !open && setPurging(null)}
                     icon={Trash2}
                     destructive
-                    title={`Delete ${purging.name} permanently?`}
-                    note="Cannot be undone"
-                    description="It skips the rest of its time in Recently deleted. DBackup keeps no copy of it anywhere."
-                    confirmLabel="Delete permanently"
+                    title={t("settings.deletePermanently", { detail: purging.name })}
+                    note={t("restore.undo")}
+                    description={t("settings.itSkipsTheRestOfIts")}
+                    confirmLabel={t("trash.forever")}
                     isPending={pending}
                     onConfirm={() => void purge(purging)}
                 >
-                    <DialogItemList items={[{ name: purging.name, detail: TRASH_KIND_INFO[purging.kind].label, icon: TRASH_KIND_INFO[purging.kind].icon }]} />
+                    <DialogItemList items={[{ name: purging.name, detail: localizedTrashKindInfo(t)[purging.kind].label, icon: localizedTrashKindInfo(t)[purging.kind].icon }]} />
                 </ConfirmDialog>
             )}
         </PartFrame>

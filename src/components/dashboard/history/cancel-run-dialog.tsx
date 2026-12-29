@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { Square } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -9,10 +11,10 @@ import { cancelRun } from "./run-actions";
 type RunToCancel = Pick<RunRow, "id" | "name" | "type" | "status">;
 
 /** What a cancel does to the run, said before it happens. */
-export function cancelConsequence(run: RunToCancel): string {
-    if (run.status === "Pending") return "It has not started yet and leaves the queue.";
-    if (run.type === "Restore") return "The restore stops where it is, so the database it writes to may be left half restored.";
-    return "The run stops where it is and ends as cancelled.";
+export function cancelConsequence(run: RunToCancel, t = english): string {
+    if (run.status === "Pending") return t("cancel.queued");
+    if (run.type === "Restore") return t("cancel.restore");
+    return t("cancel.backup");
 }
 
 /**
@@ -20,13 +22,14 @@ export function cancelConsequence(run: RunToCancel): string {
  * leave a restore halfway through its database. Null closes it.
  */
 export function CancelRunDialog({ run, onClose, onCancelled }: { run: RunToCancel | null; onClose: () => void; onCancelled: () => void }) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
 
     const confirm = async () => {
         if (!run) return;
         setPending(true);
         // cancelRun says in a toast how it went and never throws.
-        const cancelled = await cancelRun(run.id);
+        const cancelled = await cancelRun(run.id, t);
         setPending(false);
         onClose();
         if (cancelled) onCancelled();
@@ -36,11 +39,11 @@ export function CancelRunDialog({ run, onClose, onCancelled }: { run: RunToCance
         <ConfirmDialog
             open={run !== null}
             onOpenChange={(open) => !open && onClose()}
-            title={run ? `Cancel ${run.name}?` : "Cancel the run?"}
-            description={run ? cancelConsequence(run) : undefined}
+            title={run ? t("cancel.title", { name: run.name }) : t("history.cancelTheRun")}
+            description={run ? cancelConsequence(run, t) : undefined}
             icon={Square}
-            confirmLabel="Cancel run"
-            cancelLabel={run?.status === "Pending" ? "Keep it waiting" : "Keep it running"}
+            confirmLabel={t("run.cancel")}
+            cancelLabel={run?.status === "Pending" ? t("cancel.wait") : t("cancel.keep")}
             destructive
             isPending={pending}
             onConfirm={() => void confirm()}

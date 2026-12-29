@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { CircleCheck, Eye, EyeOff, Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ interface ProviderFieldProps {
 
 /** One labelled field of a provider, like the credential fields: a secret one carries its own eye. */
 export function ProviderField({ label, value, onChange, placeholder, description, error, aside, mono, secret, type = "text", onBlur, autoFocus }: ProviderFieldProps) {
+    const t = useTranslations();
     const id = useId();
     const [shown, setShown] = useState(false);
     return (
@@ -58,7 +60,7 @@ export function ProviderField({ label, value, onChange, placeholder, description
                         variant="ghost"
                         size="icon-sm"
                         className="absolute top-1/2 right-1 size-7 -translate-y-1/2 text-muted-foreground"
-                        aria-label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+                        aria-label={shown ? t("common.hideSignInFields", { value: label.toLowerCase() }) : t("common.showSignInFields", { value: label.toLowerCase() })}
                         aria-pressed={shown}
                         onClick={() => setShown((current) => !current)}
                     >
@@ -75,15 +77,19 @@ export function ProviderField({ label, value, onChange, placeholder, description
     );
 }
 
-export const OptionalMark = () => <span className="text-xs text-muted-foreground">Optional</span>;
+export const OptionalMark = () => {
+    const t = useTranslations();
+    return <span className="text-xs text-muted-foreground">{t("common.optional")}</span>;
+};
 
 /** Whether the URL of a provider was reached, beside its label. */
 export function FoundMark({ state }: { state: "checking" | "found" | "failed" | null }) {
+    const t = useTranslations();
     if (state === "checking") {
         return (
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                Checking
+                {t("common.checking")}
             </span>
         );
     }
@@ -91,11 +97,11 @@ export function FoundMark({ state }: { state: "checking" | "found" | "failed" | 
         return (
             <span className="flex items-center gap-1 text-xs font-medium text-success">
                 <CircleCheck className="size-3.5" aria-hidden="true" />
-                Found
+                {t("signin.found")}
             </span>
         );
     }
-    if (state === "failed") return <span className="text-xs font-medium text-destructive">Not reached</span>;
+    if (state === "failed") return <span className="text-xs font-medium text-destructive">{t("signin.notReached")}</span>;
     return null;
 }
 
@@ -109,35 +115,36 @@ interface SavedSecretProps {
 
 /** The saved client secret, which the browser never gets: Replace swaps in a field for a new one. */
 export function SavedSecretField({ replacing, value, onReplace, onChange, error }: SavedSecretProps) {
+    const t = useTranslations();
     if (replacing) {
         return (
             <ProviderField
-                label="Client secret"
+                label={t("common.clientSecret")}
                 value={value}
                 onChange={onChange}
                 secret
                 autoFocus
                 aside={
                     <button type="button" onClick={() => onReplace(false)} className="rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50">
-                        Keep the saved one
+                        {t("signin.keepTheSavedOne")}
                     </button>
                 }
-                description="The new secret replaces the saved one when you save."
+                description={t("signin.theNewSecretReplacesTheSaved")}
                 error={error}
             />
         );
     }
     return (
         <div className="space-y-2">
-            <span className="text-sm leading-none font-medium">Client secret</span>
+            <span className="text-sm leading-none font-medium">{t("common.clientSecret")}</span>
             <div className="flex h-9 items-center gap-2.5 rounded-md border border-dashed pr-1 pl-3">
                 <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Saved, never shown again</span>
+                <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{t("signin.savedNeverShownAgain")}</span>
                 <Button type="button" variant="outline" size="sm" className="h-7" onClick={() => onReplace(true)}>
-                    Replace
+                    {t("common.replace")}
                 </Button>
             </div>
-            <p className="text-xs text-muted-foreground">DBackup keeps it encrypted and never sends it to the browser.</p>
+            <p className="text-xs text-muted-foreground">{t("signin.dBackupKeepsItEncryptedAndNever")}</p>
         </div>
     );
 }

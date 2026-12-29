@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useRef, useState } from "react";
 import { Copy, Loader2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,9 @@ interface CloneDialogProps {
  * name that is free and selected, so Enter clones right away and typing replaces it. The caller
  * mounts it while there is something to copy, so every copy starts from its own name.
  */
-export function CloneDialog({ title, from, label = "Copy", noun, existingNames, facts, confirmLabel, icon = Copy, isLoading = false, onConfirm, onClose }: CloneDialogProps) {
+export function CloneDialog({ title, from, label: labelProp, noun, existingNames, facts, confirmLabel, icon = Copy, isLoading = false, onConfirm, onClose }: CloneDialogProps) {
+    const t = useTranslations();
+    const label = labelProp ?? t("common.copy");
     const [name, setName] = useState(() => freeCopyName(from, label, existingNames));
     const field = useRef<HTMLInputElement>(null);
     const nameId = useId();
@@ -84,13 +87,13 @@ export function CloneDialog({ title, from, label = "Copy", noun, existingNames, 
                 <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
                     <DialogHead tone="create" icon={icon}>
                         <DialogTitle className="text-base">{title}</DialogTitle>
-                        <DialogDescription className={cn(dialogNoteClass("create"), "truncate")}>From {from}</DialogDescription>
+                        <DialogDescription className={cn(dialogNoteClass("create"), "truncate")}>{t("common.from")} {from}</DialogDescription>
                     </DialogHead>
 
                     <ScrollArea className={BODY_SCROLL}>
                         <div className="space-y-5 p-5">
                             <div className="space-y-2">
-                                <Label htmlFor={nameId}>Name</Label>
+                                <Label htmlFor={nameId}>{t("common.name")}</Label>
                                 <Input
                                     ref={field}
                                     id={nameId}
@@ -103,7 +106,7 @@ export function CloneDialog({ title, from, label = "Copy", noun, existingNames, 
                                 />
                                 {taken && (
                                     <p id={`${nameId}-message`} className="text-sm text-destructive">
-                                        A {noun} by this name exists already.
+                                        {t("common.a")} {noun} {t("common.byThisNameExistsAlready")}
                                     </p>
                                 )}
                             </div>
@@ -122,7 +125,7 @@ export function CloneDialog({ title, from, label = "Copy", noun, existingNames, 
 
                     <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                         <DialogClose asChild>
-                            <Button type="button" variant="ghost">Cancel</Button>
+                            <Button type="button" variant="ghost">{t("common.cancel")}</Button>
                         </DialogClose>
                         <Button type="submit" disabled={isLoading || !trimmed || taken}>
                             {isLoading && <Loader2 className="animate-spin" />}

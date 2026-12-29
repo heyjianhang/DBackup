@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -17,7 +18,10 @@ import { HOME_TENANT_ID } from "@/lib/tenant/home";
 import { firstOf, type PageSearchParams } from "../search-params";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Users & Groups" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("nav.users") };
+}
 
 /**
  * Users & Groups under Administration: the members of the open tenant with how they sign in, its
@@ -70,10 +74,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         apikeys: canReadApiKeys ? attention.apikeys : undefined,
     };
 
+    const t = await getTranslations();
     return (
         <div className="space-y-4 md:space-y-6">
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">Users & Groups</h1>
+            <h1 className="sr-only">{t("nav.users")}</h1>
             <Suspense fallback={null}>
                 <UsersClient
                     canReadUsers={canReadUsers}

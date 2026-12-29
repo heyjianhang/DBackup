@@ -1,12 +1,26 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { LANGUAGE_COOKIE, resolveLocale } from "@/i18n/locale";
+import { translator } from "@/i18n/translate";
 import { RotateCw, TriangleAlert } from "lucide-react";
 import { PageProblem, PageProblemScreen } from "@/components/layout/page-problem";
 import { Button } from "@/components/ui/button";
 import { wrapError } from "@/lib/logging/errors";
 import { logger } from "@/lib/logging/logger";
 import "./globals.css";
+
+// This boundary replaces the layout, including the language provider.
+const subscribe = () => () => {};
+function browserLanguage() {
+    let saved: string | undefined;
+    try {
+        saved = document.cookie.split("; ").find((part) => part.startsWith(`${LANGUAGE_COOKIE}=`))?.split("=")[1];
+    } catch {
+        // A browser can block cookie access on an error page.
+    }
+    return resolveLocale(saved, navigator.languages.join(","));
+}
 
 const log = logger.child({ component: "global-error" });
 
@@ -15,6 +29,8 @@ const log = logger.child({ component: "global-error" });
  * so it brings the styles itself and takes the theme the viewer picked from where next-themes keeps it.
  */
 export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+    const locale = useSyncExternalStore(subscribe, browserLanguage, () => "en" as const);
+    const t = translator(locale);
     useEffect(() => {
         log.error("The root layout failed", { digest: error.digest }, wrapError(error));
         let theme: string | null = null;
@@ -28,23 +44,23 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
     }, [error]);
 
     return (
-        <html lang="en" suppressHydrationWarning>
+        <html lang={locale} suppressHydrationWarning>
             <body className="antialiased">
                 <title>DBackup</title>
                 <PageProblemScreen>
                     <PageProblem
                         icon={TriangleAlert}
-                        title="DBackup could not start this page"
+                        title={t("common.startError")}
                         className="w-full max-w-lg"
-                        detail={error.digest ? `Error ID ${error.digest}` : undefined}
+                        detail={error.digest ? t("common.errorID", { digest: error.digest }) : undefined}
                         actions={
                             <Button onClick={() => retry()}>
                                 <RotateCw />
-                                Try again
+                                {t("common.tryAgain")}
                             </Button>
                         }
                     >
-                        Try again in a moment. If it keeps failing, the log of DBackup names the cause under the error ID below.
+                        {t("common.startErrorHelp")}
                     </PageProblem>
                 </PageProblemScreen>
             </body>

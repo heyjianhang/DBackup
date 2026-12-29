@@ -3,6 +3,7 @@
  * starts the job and waits for its run, and read the address and the key from secrets, so only the
  * job ID is in the file.
  */
+import { english, localized } from "@/i18n/translate";
 import type { TriggerExample, TriggerTarget } from "./api-trigger-examples";
 
 const github = ({ jobId }: TriggerTarget) => `# .github/workflows/backup.yml
@@ -106,12 +107,12 @@ const ansible = ({ baseUrl, jobId, apiKey }: TriggerTarget) => `# backup-playboo
         msg: "Backup {{ poll.json.data.status }}: {{ poll.json.data.error | default('see the run in DBackup', true) }}"
       when: poll.json.data.status != 'Success'`;
 
-export const PIPELINE_EXAMPLES: TriggerExample[] = [
+export const localizedPipelineExamples = localized<TriggerExample[]>((t) => [
     {
         id: "github",
         group: "pipeline",
         label: "GitHub Actions",
-        description: "Runs the job every night and on demand. Add the two secrets under Settings → Secrets and variables → Actions.",
+        description: t("jobs.runsTheJobEveryNightAnd"),
         files: [{ name: ".github/workflows/backup.yml", language: "yaml", code: github }],
         secrets: true,
     },
@@ -119,7 +120,7 @@ export const PIPELINE_EXAMPLES: TriggerExample[] = [
         id: "gitlab",
         group: "pipeline",
         label: "GitLab CI",
-        description: "Runs the job from a pipeline schedule and on demand. Add the two variables under Settings → CI/CD → Variables and mark the key as masked.",
+        description: t("jobs.runsTheJobFromAPipeline"),
         files: [{ name: ".gitlab-ci.yml", language: "yaml", code: gitlab }],
         secrets: true,
     },
@@ -127,7 +128,7 @@ export const PIPELINE_EXAMPLES: TriggerExample[] = [
         id: "azure",
         group: "pipeline",
         label: "Azure DevOps",
-        description: "Runs the job every night. Add the two variables under Pipelines → Edit → Variables and mark the key as secret.",
+        description: t("jobs.runsTheJobEveryNightAdd"),
         files: [{ name: "azure-pipelines.yml", language: "yaml", code: azure }],
         secrets: true,
     },
@@ -135,7 +136,8 @@ export const PIPELINE_EXAMPLES: TriggerExample[] = [
         id: "ansible",
         group: "pipeline",
         label: "Ansible",
-        description: "Starts the job, waits up to an hour for its run and fails the play unless the backup succeeded.",
+        description: t("jobs.startsTheJobWaitsUpTo"),
         files: [{ name: "backup-playbook.yml", language: "yaml", code: ansible }],
     },
-];
+]);
+export const PIPELINE_EXAMPLES = localizedPipelineExamples(english);

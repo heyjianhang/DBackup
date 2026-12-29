@@ -1,5 +1,8 @@
 "use client";
 
+import { taskSummary } from "@/i18n/system-task";
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Database, FileCog, Loader2, LockKeyhole, Play, Upload } from "lucide-react";
@@ -30,22 +33,23 @@ const TASK_ID = "system.config_backup";
 export const MAX_KEPT = 365;
 
 /** The words of the save bar, with the destination and the key by their names. */
-function fieldsOf(model: SettingsModel["configBackup"]) {
-    const destination = (id: string) => model.destinations.find((entry) => entry.id === id)?.name ?? (id ? "a destination that is gone" : "none");
-    const key = (id: string) => model.keys.find((entry) => entry.id === id)?.name ?? (id ? "a key that is gone" : "none");
-    const schedule = (cron: string) => describeSchedule(cron)?.text ?? cron;
+function fieldsOf(model: SettingsModel["configBackup"], t = english) {
+    const destination = (id: string) => model.destinations.find((entry) => entry.id === id)?.name ?? (id ? t("settings.aDestinationThatIsGone") : t("settings.noneValue"));
+    const key = (id: string) => model.keys.find((entry) => entry.id === id)?.name ?? (id ? t("settings.aKeyThatIsGone") : t("settings.noneValue"));
+    const schedule = (cron: string) => describeSchedule(cron, t)?.text ?? cron;
     return {
-        enabled: { label: "Back up the configuration" },
-        storageId: { label: "Destination", show: destination },
-        profileId: { label: "Encryption key", show: key },
-        schedule: { label: "Schedule", show: schedule },
-        retention: { label: "Keeps" },
-        includeStatistics: { label: "Include the history" },
+        enabled: { label: t("settings.backUpTheConfiguration") },
+        storageId: { label: t("job.destination"), show: destination },
+        profileId: { label: t("vault.key"), show: key },
+        schedule: { label: t("job.schedule"), show: schedule },
+        retention: { label: t("common.keeps") },
+        includeStatistics: { label: t("settings.includeTheHistory") },
     } satisfies { [K in keyof ConfigBackupSettings]?: { label: string; show?: (value: ConfigBackupSettings[K]) => string } };
 }
 
 /** Whether it ran, when and where to, or what went wrong, on top of the part. */
 function ConfigStatus({ model, enabled }: { model: SettingsModel["configBackup"]; enabled: boolean }) {
+    const t = useTranslations();
     const { lastRun, running } = model;
     const failed = lastRun && !lastRun.ok;
     const never = !lastRun;
@@ -58,25 +62,25 @@ function ConfigStatus({ model, enabled }: { model: SettingsModel["configBackup"]
             <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold">
-                        {running ? "Backing up now" : never ? "Never backed up" : failed ? "The last backup failed" : <>Backed up <RelativeTime date={lastRun.at} /></>}
+                        {running ? t("settings.backingUpNow") : never ? t("settings.neverBackedUp") : failed ? t("settings.theLastBackupFailed") : <>{t("common.backedUp")} <RelativeTime date={lastRun.at} /></>}
                     </p>
                     <Badge variant="outline" className={enabled ? "border-success/30 bg-success/10 text-success" : "border-warning/30 bg-warning/10 text-warning"}>
-                        {enabled ? "On" : "Off"}
+                        {enabled ? t("common.onState") : t("common.off")}
                     </Badge>
                 </div>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                     {failed
-                        ? lastRun.summary ?? "It did not finish."
+                        ? lastRun.summary ?? t("settings.itDidNotFinish")
                         : never || !enabled
-                            ? "Without it, a lost server means setting up every connection, job and user again."
-                            : lastRun.summary ?? "The file went to its destination."}
+                            ? t("settings.withoutItALostServerMeans")
+                            : lastRun.summary ? taskSummary(TASK_ID, lastRun.summary, t) : t("settings.theFileWentToItsDestination")}
                 </p>
             </div>
         </div>
     );
 }
 
-const READ_ONLY_NOTE = "You may look at the configuration backup. Only a platform admin changes or starts it, since the file holds every secret of the instance.";
+const localizedReadOnlyNote = localized((t) => t("settings.youMayLookAtTheConfiguration"));
 
 interface ConfigBackupPartProps {
     model: SettingsModel["configBackup"];
@@ -88,10 +92,11 @@ interface ConfigBackupPartProps {
  * platform admin changes or starts it, whatever else the viewer may change of the settings.
  */
 export function ConfigBackupPart(props: ConfigBackupPartProps) {
+    const t = useTranslations();
     const parent = useSettingsFrame();
     const frame = useMemo(
-        () => (props.isPlatformAdmin ? parent : { ...parent, readOnly: true, readOnlyNote: READ_ONLY_NOTE }),
-        [parent, props.isPlatformAdmin]
+        () => (props.isPlatformAdmin ? parent : { ...parent, readOnly: true, readOnlyNote: localizedReadOnlyNote(t) }),
+        [parent, props.isPlatformAdmin, t]
     );
     return (
         <SettingsFrameContext.Provider value={frame}>
@@ -101,6 +106,7 @@ export function ConfigBackupPart(props: ConfigBackupPartProps) {
 }
 
 function ConfigBackupForm({ model, isPlatformAdmin }: ConfigBackupPartProps) {
+    const t = useTranslations();
     const router = useRouter();
     const { readOnly } = useSettingsFrame();
     const form = usePartValues("config-backup", model.settings);
@@ -110,21 +116,21 @@ function ConfigBackupForm({ model, isPlatformAdmin }: ConfigBackupPartProps) {
     const [pickerKey, setPickerKey] = useState(0);
     const [restoring, setRestoring] = useState(false);
     const [starting, setStarting] = useState(false);
-    const fields = fieldsOf(model);
+    const fields = fieldsOf(model, t);
 
     const backUpNow = async () => {
         setStarting(true);
         try {
             const result = await runSystemTaskAction(TASK_ID);
             if (!result.success) {
-                toast.error(result.error || "The backup could not start.");
+                toast.error(result.error || t("settings.theBackupCouldNotStart"));
                 return;
             }
-            toast.success("The configuration backup started");
+            toast.success(t("settings.theConfigurationBackupStarted"));
             router.refresh();
         } catch (error: unknown) {
             log.warn("Starting the configuration backup failed", {}, wrapError(error));
-            toast.error("The backup could not start.");
+            toast.error(t("settings.theBackupCouldNotStart"));
         } finally {
             setStarting(false);
         }
@@ -132,14 +138,14 @@ function ConfigBackupForm({ model, isPlatformAdmin }: ConfigBackupPartProps) {
 
     const action = !readOnly && (
         <>
-            <Button variant="outline" size="sm" onClick={() => void backUpNow()} disabled={!form.base.enabled || form.dirty || model.running || starting} title={form.base.enabled ? undefined : "Switch it on and save first"}>
+            <Button variant="outline" size="sm" onClick={() => void backUpNow()} disabled={!form.base.enabled || form.dirty || model.running || starting} title={form.base.enabled ? undefined : t("settings.switchItOnAndSaveFirst")}>
                 {starting || model.running ? <Loader2 className="animate-spin" /> : <Play />}
-                Back up now
+                {t("common.backUpNow")}
             </Button>
             {isPlatformAdmin && (
                 <Button variant="outline" size="sm" onClick={() => setRestoring(true)} data-setting="config.restore">
                     <Upload />
-                    Restore from a file
+                    {t("settings.restoreFromAFile")}
                 </Button>
             )}
         </>
@@ -153,8 +159,8 @@ function ConfigBackupForm({ model, isPlatformAdmin }: ConfigBackupPartProps) {
                     <div data-setting="config.enabled">
                         <SwitchList>
                             <SwitchRow
-                                title="Back up the configuration"
-                                description="On the schedule below, to the destination below. The system task of the same name follows it."
+                                title={t("settings.backUpTheConfiguration")}
+                                description={t("settings.onTheScheduleBelowToThe")}
                                 checked={values.enabled}
                                 onCheckedChange={(checked) => set("enabled", checked)}
                             />
@@ -164,12 +170,11 @@ function ConfigBackupForm({ model, isPlatformAdmin }: ConfigBackupPartProps) {
                     <p className="flex gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
                         <Database className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                         <span>
-                            <span className="font-medium text-foreground">What the file holds:</span> the whole database. Connections, jobs, every template, keys and
-                            logins, users with their second factor and passkeys, groups, API keys, sign-in providers and the settings. Whatever a later version adds is in it too.
+                            <span className="font-medium text-foreground">{t("settings.whatTheFileHolds")}</span> {t("settings.theWholeDatabaseConnectionsJobsEvery")}
                         </span>
                     </p>
 
-                    <Field label="Destination" setting="config.destination" hint="The file goes into the folder config-backups there." error={save.errorOf("storageId")}>
+                    <Field label={t("job.destination")} setting="config.destination" hint={t("settings.theFileGoesIntoTheFolder")} error={save.errorOf("storageId")}>
                         {(id) => (
                             <ConnectionPicker
                                 id={id}
@@ -177,17 +182,17 @@ function ConfigBackupForm({ model, isPlatformAdmin }: ConfigBackupPartProps) {
                                 options={model.destinations}
                                 value={values.storageId}
                                 onChange={(storageId) => set("storageId", storageId)}
-                                placeholder="Pick a destination"
+                                placeholder={t("common.pickADestination")}
                                 className="max-w-md"
                             />
                         )}
                     </Field>
 
                     <Field
-                        label="Encryption key"
+                        label={t("vault.key")}
                         setting="config.key"
-                        hint="The file holds every login, so it is always encrypted. Keep the key in a recovery kit, or a lost server takes it with it."
-                        error={save.errorOf("profileId") ?? (values.enabled && !values.profileId ? "Pick an encryption key to back up the configuration." : null)}
+                        hint={t("settings.theFileHoldsEveryLoginSo")}
+                        error={save.errorOf("profileId") ?? (values.enabled && !values.profileId ? t("settings.pickAnEncryptionKeyToBack") : null)}
                     >
                         {(id) => (
                             <EncryptionKeyPicker
@@ -200,7 +205,7 @@ function ConfigBackupForm({ model, isPlatformAdmin }: ConfigBackupPartProps) {
                         )}
                     </Field>
 
-                    <Field label="Schedule" setting="config.schedule" error={save.errorOf("schedule")}>
+                    <Field label={t("job.schedule")} setting="config.schedule" error={save.errorOf("schedule")}>
                         {() => (
                             <div className="max-w-xl">
                                 <SchedulePicker key={pickerKey} value={values.schedule} onChange={(schedule) => set("schedule", schedule)} withClashes={false} />
@@ -208,7 +213,7 @@ function ConfigBackupForm({ model, isPlatformAdmin }: ConfigBackupPartProps) {
                         )}
                     </Field>
 
-                    <Field label="Keeps" setting="config.keeps" hint="The oldest file goes once there are more." error={save.errorOf("retention")}>
+                    <Field label={t("common.keeps")} setting="config.keeps" hint={t("settings.theOldestFileGoesOnceThere")} error={save.errorOf("retention")}>
                         {(id) => (
                             <NumberStepper
                                 id={id}
@@ -216,8 +221,8 @@ function ConfigBackupForm({ model, isPlatformAdmin }: ConfigBackupPartProps) {
                                 onValueChange={(retention) => set("retention", retention)}
                                 min={1}
                                 max={MAX_KEPT}
-                                decrementLabel="Keep fewer"
-                                incrementLabel="Keep more"
+                                decrementLabel={t("settings.keepFewer")}
+                                incrementLabel={t("settings.keepMore")}
                                 disabled={readOnly}
                             />
                         )}
@@ -226,8 +231,8 @@ function ConfigBackupForm({ model, isPlatformAdmin }: ConfigBackupPartProps) {
                     <SwitchList>
                         <div data-setting="config.history">
                             <SwitchRow
-                                title="Include the history"
-                                description="Runs, logs, the audit log and the storage history. Off, the copy leaves them out."
+                                title={t("settings.includeTheHistory")}
+                                description={t("settings.runsLogsTheAuditLogAnd")}
                                 checked={values.includeStatistics}
                                 onCheckedChange={(checked) => set("includeStatistics", checked)}
                             />
@@ -238,12 +243,12 @@ function ConfigBackupForm({ model, isPlatformAdmin }: ConfigBackupPartProps) {
                 {!isPlatformAdmin && (
                     <p data-setting="config.restore" className="flex items-center gap-2 text-sm text-muted-foreground">
                         <LockKeyhole className="size-4 shrink-0" aria-hidden="true" />
-                        Only a platform admin restores a configuration, since it brings back users, groups and sign-in providers.
+                        {t("settings.onlyAPlatformAdminRestoresA")}
                     </p>
                 )}
             </PartFrame>
             <SaveBar
-                changes={changesOf(form.base, values, fields)}
+                changes={changesOf(form.base, values, fields, t)}
                 saving={save.saving}
                 onDiscard={() => {
                     form.discard();

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { Bell, BellOff, Pencil, Send, Sparkles, TriangleAlert, X } from "lucide-react";
@@ -17,11 +19,11 @@ import { NotificationOverview, OutcomeChips } from "./notification-overview";
 import { TemplateField, jobCount, typeOf } from "./notification-template-field";
 import { useNotificationTemplates } from "./use-notification-templates";
 
-const EVENTS: { value: string; label: string }[] = [
-    { value: "SUCCESS|PARTIAL|FAILED", label: "After every run" },
-    { value: "PARTIAL|FAILED", label: "When a run fails or is partial" },
-    { value: "SUCCESS", label: "When a run succeeds" },
-];
+const localizedEvents = localized<{ value: string; label: string }[]>((t) => [
+    { value: "SUCCESS|PARTIAL|FAILED", label: t("common.afterEveryRun") },
+    { value: "PARTIAL|FAILED", label: t("jobs.whenARunFailsOrIs") },
+    { value: "SUCCESS", label: t("jobs.whenARunSucceeds") },
+]);
 
 const TILE = "flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground";
 
@@ -43,8 +45,9 @@ interface TemplateRowProps {
 
 /** A template on the job with its channels, each with the runs it hears about. */
 function TemplateRow({ template, others, onEdit, onRemove }: TemplateRowProps) {
+    const t = useTranslations();
     const count = template.channels.length;
-    const meta = [template.description, count === 1 ? "1 channel" : `${count} channels`, others === 0 ? "No other job uses it" : `Also used by ${jobCount(others)}`].filter(Boolean).join(" · ");
+    const meta = [template.description, count === 1 ? t("common.1Channel") : t("common.channelsJobPartNotifications", { count }), others === 0 ? t("jobs.noOtherJobUsesIt") : t("jobs.alsoUsedBy", { jobCount: jobCount(others, t) })].filter(Boolean).join(" · ");
     return (
         <div className="rounded-lg border p-3">
             <div className="flex items-center gap-3">
@@ -54,17 +57,17 @@ function TemplateRow({ template, others, onEdit, onRemove }: TemplateRowProps) {
                 <span className="grid min-w-0 flex-1 gap-0.5">
                     <span className="flex min-w-0 items-center gap-2">
                         <span className="truncate text-sm font-medium">{template.name}</span>
-                        {template.isDefault && <Badge variant="secondary">Default</Badge>}
+                        {template.isDefault && <Badge variant="secondary">{t("common.default")}</Badge>}
                     </span>
                     <span className="truncate text-xs text-muted-foreground">{meta}</span>
                 </span>
                 {onEdit && (
-                    <Button type="button" variant="outline" size="sm" onClick={onEdit} aria-label={`Edit ${template.name}`}>
+                    <Button type="button" variant="outline" size="sm" onClick={onEdit} aria-label={t("common.editConnectionForm", { noun: template.name })}>
                         <Pencil />
-                        Edit
+                        {t("common.edit")}
                     </Button>
                 )}
-                <Button type="button" variant="ghost" className="size-8 shrink-0 p-0 text-muted-foreground hover:text-destructive" onClick={onRemove} aria-label={`Remove ${template.name}`}>
+                <Button type="button" variant="ghost" className="size-8 shrink-0 p-0 text-muted-foreground hover:text-destructive" onClick={onRemove} aria-label={t("common.remove", { name: template.name })}>
                     <X />
                 </Button>
             </div>
@@ -90,6 +93,7 @@ function TemplateRow({ template, others, onEdit, onRemove }: TemplateRowProps) {
  * directly show on their own, with a way to turn them into a template.
  */
 export function NotificationsPart({ channels }: { channels: AdapterOption[] }) {
+    const t = useTranslations();
     const form = useFormContext<JobFormValues>();
     const { templates, loading, failed, saved } = useNotificationTemplates();
     const canWrite = useCan(PERMISSIONS.TEMPLATES.WRITE);
@@ -101,7 +105,7 @@ export function NotificationsPart({ channels }: { channels: AdapterOption[] }) {
     const savedIds = form.formState.defaultValues?.notificationTemplateIds ?? [];
 
     const picked = pickedIds.flatMap((id) => templates.filter((template) => template.id === id));
-    const direct = directIds.map((id) => channels.find((channel) => channel.id === id) ?? { id, name: "Unknown channel", adapterId: "" });
+    const direct = directIds.map((id) => channels.find((channel) => channel.id === id) ?? { id, name: t("jobs.unknownChannel"), adapterId: "" });
     const listeners = listenersOf(picked, direct, events);
 
     const setPicked = (ids: string[]) => form.setValue("notificationTemplateIds", ids, { shouldDirty: true });
@@ -123,7 +127,7 @@ export function NotificationsPart({ channels }: { channels: AdapterOption[] }) {
         setDialog({
             open: true,
             start: {
-                name: freeName(`${form.getValues("name").trim() || "Job"} notifications`, templates.map((template) => template.name)),
+                name: freeName(t("jobs.notifications", { value: form.getValues("name").trim() || t("common.job") }), templates.map((template) => template.name)),
                 channels: directIds.map((configId) => ({ configId, events: events.join("|") })),
             },
         });
@@ -134,15 +138,15 @@ export function NotificationsPart({ channels }: { channels: AdapterOption[] }) {
                 {loading ? (
                     pickedIds.map((id) => <Skeleton key={id} className="h-24 rounded-lg" />)
                 ) : failed ? (
-                    <p className="text-sm text-muted-foreground">The templates of the job could not be loaded.</p>
+                    <p className="text-sm text-muted-foreground">{t("jobs.theTemplatesOfTheJobCould")}</p>
                 ) : picked.length === 0 && direct.length === 0 ? (
                     <div className="grid justify-items-center gap-2 rounded-lg border border-dashed px-5 py-6 text-center">
                         <span className={TILE} aria-hidden="true">
                             <BellOff className="size-3.5" />
                         </span>
-                        <p className="text-sm font-medium">Nobody hears about this job</p>
+                        <p className="text-sm font-medium">{t("jobs.nobodyHearsAboutThisJob")}</p>
                         <p className="max-w-sm text-xs text-muted-foreground">
-                            A template names channels and after which runs each one gets a message. Without one a failed run goes unnoticed.
+                            {t("jobs.aTemplateNamesChannelsAndAfter")}
                         </p>
                     </div>
                 ) : (
@@ -170,11 +174,10 @@ export function NotificationsPart({ channels }: { channels: AdapterOption[] }) {
                 <div role="status" className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
                     <TriangleAlert className="size-4 shrink-0 text-warning" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
-                        {direct.map((channel) => channel.name).join(", ")} {direct.length === 1 ? "is" : "are"} also named directly. The templates replace them, so they
-                        never get a message.
+                        {direct.map((channel) => channel.name).join(", ")} {direct.length === 1 ? t("common.is") : t("common.are")} {t("jobs.alsoNamedDirectlyTheTemplatesReplace")}
                     </span>
                     <Button type="button" variant="outline" size="sm" className="h-7 border-warning/50 bg-card text-xs hover:bg-warning/15" onClick={() => setDirect([])}>
-                        Remove them
+                        {t("jobs.removeThem")}
                     </Button>
                 </div>
             )}
@@ -186,8 +189,8 @@ export function NotificationsPart({ channels }: { channels: AdapterOption[] }) {
                             <Send className="size-3.5" />
                         </span>
                         <span className="grid min-w-0 flex-1 gap-0.5">
-                            <span className="text-sm font-medium">Channels named directly</span>
-                            <span className="truncate text-xs text-muted-foreground">From the Quick Setup or an older version, without a template</span>
+                            <span className="text-sm font-medium">{t("jobs.channelsNamedDirectly")}</span>
+                            <span className="truncate text-xs text-muted-foreground">{t("jobs.fromTheQuickSetupOrAn")}</span>
                         </span>
                     </div>
                     <ul className="mt-2.5 space-y-1 border-t pt-2 sm:ml-11">
@@ -201,7 +204,7 @@ export function NotificationsPart({ channels }: { channels: AdapterOption[] }) {
                                     variant="ghost"
                                     className="ml-auto size-7 shrink-0 p-0 text-muted-foreground hover:text-destructive"
                                     onClick={() => setDirect(directIds.filter((id) => id !== channel.id))}
-                                    aria-label={`Remove ${channel.name}`}
+                                    aria-label={t("common.remove", { name: channel.name })}
                                 >
                                     <X />
                                 </Button>
@@ -210,14 +213,14 @@ export function NotificationsPart({ channels }: { channels: AdapterOption[] }) {
                     </ul>
                     <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:ml-11">
                         <Select
-                            value={EVENTS.some((option) => option.value === events.join("|")) ? events.join("|") : EVENTS[0].value}
+                            value={localizedEvents(t).some((option) => option.value === events.join("|")) ? events.join("|") : localizedEvents(t)[0].value}
                             onValueChange={(value) => form.setValue("notificationEvents", value.split("|") as JobFormValues["notificationEvents"], { shouldDirty: true })}
                         >
-                            <SelectTrigger size="sm" className="w-auto" aria-label="When they are told">
+                            <SelectTrigger size="sm" className="w-auto" aria-label={t("jobs.whenTheyAreTold")}>
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                                {EVENTS.map((option) => (
+                                {localizedEvents(t).map((option) => (
                                     <SelectItem key={option.value} value={option.value}>
                                         {option.label}
                                     </SelectItem>
@@ -227,7 +230,7 @@ export function NotificationsPart({ channels }: { channels: AdapterOption[] }) {
                         {canWrite && (
                             <Button type="button" variant="outline" size="sm" onClick={makeTemplate}>
                                 <Sparkles />
-                                Make a template of them
+                                {t("jobs.makeATemplateOfThem")}
                             </Button>
                         )}
                     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useImperativeHandle, useMemo, useState } from "react";
 import { Bell, Trash } from "lucide-react";
 import { toast } from "sonner";
@@ -30,9 +32,9 @@ import { useOpenFromLink } from "@/hooks/use-open-from-link";
 const log = logger.child({ component: "NotificationTab" });
 
 /** Why a template cannot be deleted yet, or null. The server refuses it the same way. */
-function notificationBlocker(row: NotificationRow): string | null {
-    if (row.isSystem) return "Built in";
-    return row.jobIds.length > 0 ? `${count(row.jobIds.length, "job")} still ${row.jobIds.length === 1 ? "uses" : "use"} it` : null;
+function notificationBlocker(row: NotificationRow, t = english): string | null {
+    if (row.isSystem) return t("common.builtIn");
+    return row.jobIds.length > 0 ? t("templates.stillIt", { count: count(row.jobIds.length, "job", undefined, t), inflection: row.jobIds.length === 1 ? "uses" : "use" }) : null;
 }
 
 const inUse = (row: NotificationRow) => row.jobIds.length > 0;
@@ -42,6 +44,7 @@ const inUse = (row: NotificationRow) => row.jobIds.length > 0;
  * who hears about which run, and every dialog of a template. A phone gets cards.
  */
 export function NotificationTab({ ref, model, isLoading, refresh, afterChange, cards, canManage, initialLayout }: TemplateTabProps) {
+    const t = useTranslations();
     const layout = useTableLayout(TEMPLATE_TABLE_IDS.notifications, initialLayout);
     const [details, setDetails] = useState<{ id: string; open: boolean } | null>(null);
     const [form, setForm] = useState<{ open: boolean; template?: NotificationRow }>({ open: false });
@@ -58,16 +61,16 @@ export function NotificationTab({ ref, model, isLoading, refresh, afterChange, c
         try {
             const result = on ? await setDefaultNotificationTemplate(row.id) : await unsetDefaultNotificationTemplate();
             if (!result.success) {
-                toast.error(result.error || "The default could not be changed.");
+                toast.error(result.error || t("templates.theDefaultCouldNotBeChanged"));
                 return;
             }
-            toast.success(on ? `New jobs start with ${row.name} now` : "New jobs start without a notification template now");
+            toast.success(on ? t("templates.newJobsStartWithNow", { name: row.name }) : t("templates.newJobsStartWithoutANotification"));
             afterChange();
         } catch (error: unknown) {
             log.warn("The default notification template could not be changed", { templateId: row.id }, wrapError(error));
-            toast.error("The default could not be changed.");
+            toast.error(t("templates.theDefaultCouldNotBeChanged"));
         }
-    }, [afterChange]);
+    }, [afterChange, t]);
 
     const handlers = useMemo<TemplateActionHandlers<NotificationRow>>(() => canManage ? {
         onEdit: (row) => setForm({ open: true, template: row }),
@@ -78,29 +81,29 @@ export function NotificationTab({ ref, model, isLoading, refresh, afterChange, c
     } : {}, [canManage, setDefault]);
 
     const actionsOf = useCallback(
-        (row: NotificationRow, inPanel = false) => templateActions(row, handlers, { isDefault: row.isDefault, editable: !row.isSystem, defaultLabel: "Default for new jobs", inPanel }),
-        [handlers]
+        (row: NotificationRow, inPanel = false) => templateActions(row, handlers, { isDefault: row.isDefault, editable: !row.isSystem, defaultLabel: t("templates.defaultForNewJobs"), inPanel }, t),
+        [handlers, t]
     );
     const open = useCallback((row: NotificationRow) => setDetails({ id: row.id, open: true }), []);
     // A link like the search in the header opens one with `?open=`.
     useOpenFromLink(rows, open);
     const columns = useMemo(
-        () => notificationColumns({ jobs, onOpen: open, renderActions: (row) => <BackupRowMenu name={row.name} groups={actionsOf(row)} /> }),
-        [jobs, open, actionsOf]
+        () => notificationColumns({ jobs, onOpen: open, renderActions: (row) => <BackupRowMenu name={row.name} groups={actionsOf(row)} /> }, t),
+        [jobs, open, actionsOf, t]
     );
-    const filters = useMemo(() => notificationFilters(rows ?? [], jobs), [rows, jobs]);
+    const filters = useMemo(() => notificationFilters(rows ?? [], jobs, t), [rows, jobs, t]);
     const bulkActions = useMemo<BulkAction<NotificationRow>[]>(() => canManage ? [{
         id: "delete",
-        labels: { verb: "delete", verbPast: "deleted", noun: "notification template" },
+        labels: { verb: "delete", verbPast: "deleted", noun: t("templates.notificationTemplate") },
         icon: Trash,
         variant: "destructive",
         itemName: (row) => row.name,
-        itemDetail: (row) => count(row.channels.length, "channel"),
+        itemDetail: (row) => count(row.channels.length, "channel", undefined, t),
         // Built-in templates and the ones jobs send through are listed apart and never sent.
-        ineligible: notificationBlocker,
-        confirm: { title: (selected) => `Delete ${count(selected.length, "notification template")}?`, confirmLabel: "Delete" },
+        ineligible: (item) => notificationBlocker(item, t),
+        confirm: { title: (selected) => t("common.deleteApiKeyConfirmDialogs", { name: count(selected.length, "notification template", undefined, t) }), confirmLabel: t("common.delete") },
         run: (selected) => unwrapBulkAction(bulkDeleteNotificationTemplates(selected.map((row) => row.id))),
-    }] : [], [canManage]);
+    }] : [], [canManage, t]);
 
     const shown = details && rows ? rows.find((row) => row.id === details.id) ?? null : null;
     const done = (after: () => void) => () => {
@@ -118,9 +121,9 @@ export function NotificationTab({ ref, model, isLoading, refresh, afterChange, c
                 onRefresh={refresh}
                 columns={columns}
                 filters={filters}
-                searchPlaceholder="Search templates"
+                searchPlaceholder={t("templates.searchTemplates")}
                 inUse={inUse}
-                loadingLabel="Loading notification templates"
+                loadingLabel={t("templates.loadingNotificationTemplates")}
                 cards={cards}
                 selectable={canManage}
                 bulkActions={bulkActions}
@@ -131,7 +134,7 @@ export function NotificationTab({ ref, model, isLoading, refresh, afterChange, c
                     <TemplateCard
                         kind="notification"
                         name={row.name}
-                        sub={row.description || count(row.channels.length, "channel")}
+                        sub={row.description || count(row.channels.length, "channel", undefined, t)}
                         badges={(row.isDefault || row.isSystem) && <>{row.isDefault && <DefaultBadge />}{row.isSystem && <BuiltInBadge />}</>}
                         what={<ChannelRuns row={row} />}
                         usage={<JobsStack jobs={sendersOf(row, jobs)} />}
@@ -141,7 +144,7 @@ export function NotificationTab({ ref, model, isLoading, refresh, afterChange, c
                     />
                 )}
                 renderRowMenu={(row, bulk) => (
-                    <BackupContextMenu tile={<KindTile kind="notification" size="sm" />} title={row.name} note={count(row.channels.length, "channel")} groups={actionsOf(row)} bulk={bulk} />
+                    <BackupContextMenu tile={<KindTile kind="notification" size="sm" />} title={row.name} note={count(row.channels.length, "channel", undefined, t)} groups={actionsOf(row)} bulk={bulk} />
                 )}
             />
 
@@ -165,9 +168,9 @@ export function NotificationTab({ ref, model, isLoading, refresh, afterChange, c
             {copying && (
                 <TemplateDuplicateDialog
                     from={copying.name}
-                    noun="template"
+                    noun={t("templates.templateNamingTab")}
                     existingNames={(rows ?? []).map((row) => row.name)}
-                    facts={[{ icon: Bell, text: `The copy sends through ${count(copying.channels.length, "channel")} after the same runs. No job uses it until one picks it.` }]}
+                    facts={[{ icon: Bell, text: t("templates.theCopySendsThroughAfterThe", { count: count(copying.channels.length, "channel", undefined, t) }) }]}
                     create={(name) =>
                         createNotificationTemplate({
                             name,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { Building2, MoreHorizontal } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -27,6 +28,7 @@ interface SharedServerMenuProps {
 }
 
 function Head({ terms, adapterId }: { terms: SharedServerTerms; adapterId: string }) {
+    const t = useTranslations();
     return (
         <RowMenuHead
             tile={
@@ -35,7 +37,7 @@ function Head({ terms, adapterId }: { terms: SharedServerTerms; adapterId: strin
                 </span>
             }
             title={terms.serverName}
-            note={`from ${terms.providerName} · ${databasesYours(terms.databases.length)}`}
+            note={t("adapter.from", { providerName: terms.providerName, databasesYours: databasesYours(terms.databases.length, t) })}
         />
     );
 }
@@ -54,10 +56,11 @@ export function EntryContent({ entry }: { entry: SharedMenuEntry }) {
 }
 
 export function MenuFoot({ terms }: { terms: Pick<SharedServerTerms, "providerName"> }) {
+    const t = useTranslations();
     return (
         <div className="-mx-1 -mb-1 mt-1 flex gap-2 border-t bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
             <Building2 className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            <span>{providerKeepsNote(terms)}</span>
+            <span>{providerKeepsNote(terms, t)}</span>
         </div>
     );
 }
@@ -79,13 +82,14 @@ export function DropdownEntries({ groups }: { groups: SharedMenuGroup[] }) {
 
 /** The button at the end of the row, the way in for keyboard and touch. */
 export function SharedServerRowMenu({ terms, adapterId, groups }: SharedServerMenuProps) {
+    const t = useTranslations();
     return (
         // Not modal, so a dialog opened from an item gets focus and pointer events back cleanly.
         <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="h-8 w-8 p-0">
                     <MoreHorizontal className="h-4 w-4" />
-                    <span className="sr-only">Open menu for {terms.serverName}</span>
+                    <span className="sr-only">{t("common.openMenuFor")} {terms.serverName}</span>
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">

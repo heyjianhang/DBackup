@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import { CalendarClock, Plus } from "lucide-react";
 import type { SchedulePreset } from "@prisma/client";
@@ -21,18 +23,18 @@ type ListedPreset = SchedulePreset & { _count?: { jobs: number } };
 
 const byName = (a: SchedulePreset, b: SchedulePreset) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 
-function usage(preset: ListedPreset): string {
+function usage(preset: ListedPreset, t = english): string {
     const count = preset._count?.jobs ?? 0;
-    if (count === 0) return "Not used yet";
-    return count === 1 ? "Used by 1 job" : `Used by ${count} jobs`;
+    if (count === 0) return t("common.notUsedYet");
+    return count === 1 ? t("common.usedBy1Job") : t("common.usedByJobs", { jobs: count });
 }
 
-function entryOf(preset: ListedPreset): PickEntry {
-    const when = describeSchedule(preset.schedule).text;
+function entryOf(preset: ListedPreset, t = english): PickEntry {
+    const when = describeSchedule(preset.schedule, t).text;
     return {
         id: preset.id,
         name: preset.name,
-        meta: `${when} · ${usage(preset)}`,
+        meta: `${when} · ${usage(preset, t)}`,
         keywords: [when, ...(preset.description ? [preset.description] : [])],
     };
 }
@@ -51,6 +53,7 @@ interface SchedulePresetFieldProps extends Omit<React.ComponentProps<typeof Butt
  * viewer who may not write templates.
  */
 export function SchedulePresetField({ value, onChange, jobId, ...props }: SchedulePresetFieldProps) {
+    const t = useTranslations();
     const [presets, setPresets] = useState<ListedPreset[]>([]);
     const [loading, setLoading] = useState(true);
     const [open, setOpen] = useState(false);
@@ -87,14 +90,14 @@ export function SchedulePresetField({ value, onChange, jobId, ...props }: Schedu
                 <PopoverTrigger asChild>
                     <PickTrigger icon={CalendarClock} loading={loading} disabled={loading} aria-expanded={open} {...props}>
                         {loading ? (
-                            <span className="text-muted-foreground">Loading...</span>
+                            <span className="text-muted-foreground">{t("common.loading")}</span>
                         ) : current ? (
                             <>
                                 <span className="truncate">{current.name}</span>
-                                <span className="hidden truncate text-xs text-muted-foreground sm:inline">{describeSchedule(current.schedule).text}</span>
+                                <span className="hidden truncate text-xs text-muted-foreground sm:inline">{describeSchedule(current.schedule, t).text}</span>
                             </>
                         ) : (
-                            <span className="truncate text-muted-foreground">{presets.length === 0 ? "No preset yet" : "Pick from Templates"}</span>
+                            <span className="truncate text-muted-foreground">{presets.length === 0 ? t("jobs.noPresetYet") : t("common.pickFromTemplates")}</span>
                         )}
                     </PickTrigger>
                 </PopoverTrigger>
@@ -102,18 +105,18 @@ export function SchedulePresetField({ value, onChange, jobId, ...props }: Schedu
                 <PopoverContent tone="pick" align="start" className="w-(--radix-popover-trigger-width) min-w-80 overflow-hidden p-0">
                     <PickList
                         icon={CalendarClock}
-                        title="Pick from Templates"
-                        note="Schedule presets"
-                        groups={[{ entries: presets.map(entryOf) }]}
+                        title={t("common.pickFromTemplates")}
+                        note={t("common.schedulePresets")}
+                        groups={[{ entries: presets.map((item) => entryOf(item, t)) }]}
                         value={value}
-                        emptyText={presets.length === 0 ? "There is no schedule preset yet." : "Nothing matches."}
+                        emptyText={presets.length === 0 ? t("jobs.thereIsNoSchedulePresetYet") : t("common.nothingMatches")}
                         onPick={(id) => {
                             const preset = presets.find((entry) => entry.id === id);
                             if (preset) onChange(preset);
                             setOpen(false);
                         }}
                         onEdit={canWrite ? (id) => openDialog(presets.find((entry) => entry.id === id)) : undefined}
-                        createLabel="New preset"
+                        createLabel={t("common.newPreset")}
                         onCreate={canWrite ? () => openDialog() : undefined}
                     />
                 </PopoverContent>
@@ -121,7 +124,7 @@ export function SchedulePresetField({ value, onChange, jobId, ...props }: Schedu
             {canWrite && (
                 <Button type="button" variant="outline" onClick={() => openDialog()}>
                     <Plus />
-                    New
+                    {t("restore.new")}
                 </Button>
             )}
 

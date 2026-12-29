@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import { FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ interface DirectoryBrowseDialogProps {
  * the path field shows something. The two are swapped at this boundary only.
  */
 export function DirectoryBrowseDialog({ open, onOpenChange, configId, connectionName, initialRows, onConfirm }: DirectoryBrowseDialogProps) {
+    const t = useTranslations();
     const [rows, setRows] = useState<DirectoryTreeRow[]>([]);
 
     useEffect(() => {
@@ -37,15 +39,15 @@ export function DirectoryBrowseDialog({ open, onOpenChange, configId, connection
     }, [open]);
 
     const everything = rows.length === 1 && rows[0].path === "";
-    const confirmLabel = everything ? "Back up everything" : rows.length > 1 ? `Use ${rows.length} folders` : "Use this folder";
+    const confirmLabel = everything ? t("jobs.backUpEverything") : rows.length > 1 ? t("jobs.useFolders", { count: rows.length }) : t("common.useThisFolder");
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent tone="pick" showCloseButton={false} className={cn(DIALOG_SURFACE, "flex h-[min(80vh,44rem)] flex-col sm:max-w-3xl")}>
                 <DialogHead tone="pick" icon={FolderOpen}>
-                    <DialogTitle className="text-base">Pick from {connectionName}</DialogTitle>
+                    <DialogTitle className="text-base">{t("jobs.pickFrom")} {connectionName}</DialogTitle>
                     <DialogDescription className={cn(dialogNoteClass("pick"), "truncate")}>
-                        Tick the folders to back up, or the root for everything
+                        {t("jobs.tickTheFoldersToBackUp")}
                     </DialogDescription>
                 </DialogHead>
                 <ScrollArea className="min-h-0 flex-1">
@@ -54,10 +56,10 @@ export function DirectoryBrowseDialog({ open, onOpenChange, configId, connection
                     </div>
                 </ScrollArea>
                 <div className={cn(DIALOG_FOOTER, "flex items-center justify-between gap-3")}>
-                    <span className="text-xs text-muted-foreground">{rows.length === 0 ? `Nothing ticked yet` : `${rows.length} ticked`}</span>
+                    <span className="text-xs text-muted-foreground">{rows.length === 0 ? t("jobs.nothingTickedYet") : t("jobs.ticked", { count: rows.length })}</span>
                     <div className="flex gap-2">
                         <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                            Cancel
+                            {t("common.cancel")}
                         </Button>
                         <Button
                             type="button"

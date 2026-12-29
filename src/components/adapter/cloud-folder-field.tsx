@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { FolderOpen } from "lucide-react";
@@ -53,6 +54,7 @@ export function CloudFolderField({ adapterId, authorized, credentialId, descript
     /** What the folder is for, shown once the browser can be used. */
     description?: string;
 }) {
+    const t = useTranslations();
     const { setValue, watch } = useFormContext();
     const id = useId();
     const [browsing, setBrowsing] = useState(false);
@@ -63,7 +65,7 @@ export function CloudFolderField({ adapterId, authorized, credentialId, descript
     const value: string = watch(key) || "";
     const name = (watch("name") as string | undefined)?.trim();
     const drive = DRIVES[adapterId];
-    const driveName = drive?.name ?? "the drive";
+    const driveName = drive?.name ?? t("adapter.theDrive");
     const canBrowse = !!drive && authorized && !!credentialId;
 
     const pick = (next: string, picked?: string) => {
@@ -73,7 +75,7 @@ export function CloudFolderField({ adapterId, authorized, credentialId, descript
 
     const list = async (browsePath: string): Promise<FolderLevel> => {
         const answer = await askDrive(adapterId, { credentialId, [drive.folderKey]: browsePath });
-        if (!answer?.success || !answer.data?.entries) return { error: answer?.error || `The folders of ${driveName} could not be listed.` };
+        if (!answer?.success || !answer.data?.entries) return { error: answer?.error || t("adapter.theFoldersOfCouldNotBe", { driveName }) };
         return { entries: answer.data.entries.map((entry) => ({ name: entry.name, path: entry.path })), unsupported: false };
     };
     // A Google Drive field holds an ID, which its route turns into the folders on the way down.
@@ -88,21 +90,21 @@ export function CloudFolderField({ adapterId, authorized, credentialId, descript
     };
 
     let note = description;
-    if (!canBrowse) note = `Authorize ${driveName} first to browse its folders.`;
-    else if (isGoogle && folderName && value) note = `Picked: ${folderName}`;
+    if (!canBrowse) note = t("adapter.authorizeFirstToBrowseItsFolders", { driveName });
+    else if (isGoogle && folderName && value) note = t("adapter.picked", { folderName });
 
     return (
         <div className="grid gap-2">
             <div className="flex items-baseline justify-between gap-3">
-                <Label htmlFor={id}>{isGoogle ? "Folder ID" : "Folder"}</Label>
-                <span className="text-xs text-muted-foreground">Optional</span>
+                <Label htmlFor={id}>{isGoogle ? t("adapter.folderID") : t("job.folder")}</Label>
+                <span className="text-xs text-muted-foreground">{t("common.optional")}</span>
             </div>
             <div className="flex gap-2">
                 <Input
                     id={id}
                     value={value}
                     onChange={(event) => pick(event.target.value)}
-                    placeholder={isGoogle ? "Leave empty for My Drive" : "Leave empty for the top folder, or like /backups"}
+                    placeholder={isGoogle ? t("adapter.leaveEmptyForMyDrive") : t("adapter.leaveEmptyForTheTopFolder")}
                     className="font-mono text-sm"
                 />
                 <Button
@@ -111,7 +113,7 @@ export function CloudFolderField({ adapterId, authorized, credentialId, descript
                     size="icon"
                     onClick={() => setBrowsing(true)}
                     disabled={!canBrowse}
-                    aria-label={`Browse ${driveName} folders`}
+                    aria-label={t("adapter.browseFolders", { driveName })}
                 >
                     <FolderOpen />
                 </Button>
@@ -124,7 +126,7 @@ export function CloudFolderField({ adapterId, authorized, credentialId, descript
                     onOpenChange={setBrowsing}
                     list={list}
                     configName={name ? `${name} · ${driveName}` : driveName}
-                    title="Pick the folder"
+                    title={t("adapter.pickTheFolder")}
                     initialPath={isGoogle ? "" : value}
                     locate={isGoogle && value ? locate : undefined}
                     onSelect={choose}

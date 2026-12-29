@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Play } from "lucide-react";
@@ -29,15 +31,15 @@ const AGE_CHOICES = [0, 7, 14, 30, 90, 180, 365] as const;
 const SIZE_CHOICES = [0, 100, 500, 1024, 5120, 10240, 51200] as const;
 
 /** "No limit", "30 days", "1 year". */
-export function ageText(days: number): string {
-    if (days === 0) return "No limit";
-    if (days % 365 === 0) return days === 365 ? "1 year" : `${days / 365} years`;
-    return days === 1 ? "1 day" : `${days} days`;
+export function ageText(days: number, t = english): string {
+    if (days === 0) return t("common.noLimit");
+    if (days % 365 === 0) return days === 365 ? t("settings.1Year") : t("common.years", { value: days / 365 });
+    return days === 1 ? t("common.1Day") : t("common.days", { days });
 }
 
 /** "No limit", "500 MB", "5 GB". */
-export function sizeText(megabytes: number): string {
-    if (megabytes === 0) return "No limit";
+export function sizeText(megabytes: number, t = english): string {
+    if (megabytes === 0) return t("common.noLimit");
     return megabytes % 1024 === 0 ? `${megabytes / 1024} GB` : `${megabytes} MB`;
 }
 
@@ -78,13 +80,14 @@ interface TaskFormProps {
 }
 
 function TaskForm({ task, integrity, saving, onSavingChange, onClose, onRun }: TaskFormProps) {
+    const t = useTranslations();
     const router = useRouter();
     const [initial] = useState<TaskValues>(() => ({ enabled: task.enabled, runOnStartup: task.runOnStartup, schedule: task.schedule, integrity }));
     const [values, setValues] = useState<TaskValues>(initial);
     const [problem, setProblem] = useState<{ field?: string; message: string } | null>(null);
     const isIntegrity = task.id === INTEGRITY_TASK;
     const dirty = JSON.stringify(values) !== JSON.stringify(initial);
-    const followed = task.follows ? partOf(task.follows.part).label : null;
+    const followed = task.follows ? partOf(task.follows.part, t).label : null;
 
     const set = <K extends keyof TaskValues>(key: K, value: TaskValues[K]) => {
         setValues((current) => ({ ...current, [key]: value }));
@@ -108,12 +111,12 @@ function TaskForm({ task, integrity, saving, onSavingChange, onClose, onRun }: T
                 toast.error(result.error);
                 return;
             }
-            toast.success(`${task.name} saved`);
+            toast.success(t("common.saved", { trimmed: task.name }));
             router.refresh();
             onClose();
         } catch (error: unknown) {
             log.warn("Saving a system task failed", { taskId: task.id }, wrapError(error));
-            toast.error("The task could not be saved.");
+            toast.error(t("settings.theTaskCouldNotBeSaved"));
         } finally {
             onSavingChange(false);
         }
@@ -124,8 +127,8 @@ function TaskForm({ task, integrity, saving, onSavingChange, onClose, onRun }: T
     return (
         <form onSubmit={(event) => void submit(event)} noValidate className="flex min-h-0 flex-1 flex-col">
             <DialogHead tone="edit" icon={taskIcon(task.id)}>
-                <DialogTitle className="truncate text-base">Edit {task.name}</DialogTitle>
-                <DialogDescription className={dialogNoteClass("edit")}>A change applies to the next run</DialogDescription>
+                <DialogTitle className="truncate text-base">{t("common.edit")} {task.name}</DialogTitle>
+                <DialogDescription className={dialogNoteClass("edit")}>{t("settings.aChangeAppliesToTheNextTaskDialog")}</DialogDescription>
             </DialogHead>
 
             <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:max-h-[calc(90dvh-9rem)]">
@@ -135,14 +138,14 @@ function TaskForm({ task, integrity, saving, onSavingChange, onClose, onRun }: T
                     <div className="space-y-2">
                         <SwitchList>
                             <SwitchRow
-                                title="Run on the schedule"
-                                description={followed ? `The same switch as ${task.follows?.setting} under ${followed}.` : values.enabled ? "It runs on the schedule below." : "Off, it only runs with Run now."}
+                                title={t("settings.runOnTheSchedule")}
+                                description={followed ? t("settings.theSameSwitchAsUnder", { setting: task.follows?.setting, followed }) : values.enabled ? t("settings.itRunsOnTheScheduleBelow") : t("settings.offItOnlyRunsWithRun")}
                                 checked={values.enabled}
                                 onCheckedChange={(checked) => set("enabled", checked)}
                             />
                             <SwitchRow
-                                title="Run when DBackup starts"
-                                description="Ten seconds after a start, while it runs on its schedule."
+                                title={t("settings.runWhenDBackupStarts")}
+                                description={t("settings.tenSecondsAfterAStartWhile")}
                                 checked={values.runOnStartup}
                                 onCheckedChange={(checked) => set("runOnStartup", checked)}
                             />
@@ -151,7 +154,7 @@ function TaskForm({ task, integrity, saving, onSavingChange, onClose, onRun }: T
                     </div>
 
                     <div className="space-y-2">
-                        <p className="text-sm font-medium">Schedule</p>
+                        <p className="text-sm font-medium">{t("job.schedule")}</p>
                         <SchedulePicker value={values.schedule} onChange={(schedule) => set("schedule", schedule)} withClashes={false} />
                         {errorOf("schedule") && <p className="text-xs text-destructive">{errorOf("schedule")}</p>}
                     </div>
@@ -159,53 +162,53 @@ function TaskForm({ task, integrity, saving, onSavingChange, onClose, onRun }: T
                     {isIntegrity && (
                         <div className="space-y-4">
                             <div className="space-y-2">
-                                <p className="text-sm font-medium">What it checks</p>
+                                <p className="text-sm font-medium">{t("settings.whatItChecks")}</p>
                                 <ChoiceCards
                                     value={values.integrity.scanMode}
                                     onValueChange={(mode) => setIntegrity("scanMode", mode === "destinations" ? "destinations" : "jobs")}
                                     options={[
-                                        { value: "jobs", title: "Backups of jobs", description: "Only files that belong to a job, and it skips what a job or a destination skips." },
-                                        { value: "destinations", title: "Every file", description: "Every file of every destination, and it skips what a destination skips." },
+                                        { value: "jobs", title: t("settings.backupsOfJobs"), description: t("settings.onlyFilesThatBelongToA") },
+                                        { value: "destinations", title: t("settings.everyFile"), description: t("settings.everyFileOfEveryDestinationAnd") },
                                     ]}
-                                    aria-label="What it checks"
+                                    aria-label={t("settings.whatItChecks")}
                                 />
                             </div>
                             <SwitchList>
                                 <SwitchRow
-                                    title="Skip backups that passed"
-                                    description="Checks only backups never checked or failed before."
+                                    title={t("settings.skipBackupsThatPassed")}
+                                    description={t("settings.checksOnlyBackupsNeverCheckedOr")}
                                     checked={values.integrity.skipPassed}
                                     onCheckedChange={(checked) => setIntegrity("skipPassed", checked)}
                                 />
                             </SwitchList>
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
-                                    <Label htmlFor="integrity-age">Only backups newer than</Label>
+                                    <Label htmlFor="integrity-age">{t("settings.onlyBackupsNewerThan")}</Label>
                                     <Select value={String(values.integrity.maxAgeDays)} onValueChange={(days) => setIntegrity("maxAgeDays", Number(days))}>
                                         <SelectTrigger id="integrity-age" className="w-full">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {withSaved(AGE_CHOICES, values.integrity.maxAgeDays).map((days) => (
-                                                <SelectItem key={days} value={String(days)}>{ageText(days)}</SelectItem>
+                                                <SelectItem key={days} value={String(days)}>{ageText(days, t)}</SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
-                                    <p className="text-xs text-muted-foreground">Older ones count as skipped.</p>
+                                    <p className="text-xs text-muted-foreground">{t("settings.olderOnesCountAsSkipped")}</p>
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="integrity-size">Skip files larger than</Label>
+                                    <Label htmlFor="integrity-size">{t("settings.skipFilesLargerThan")}</Label>
                                     <Select value={String(values.integrity.maxFileSizeMb)} onValueChange={(size) => setIntegrity("maxFileSizeMb", Number(size))}>
                                         <SelectTrigger id="integrity-size" className="w-full">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {withSaved(SIZE_CHOICES, values.integrity.maxFileSizeMb).map((size) => (
-                                                <SelectItem key={size} value={String(size)}>{sizeText(size)}</SelectItem>
+                                                <SelectItem key={size} value={String(size)}>{sizeText(size, t)}</SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
-                                    <p className="text-xs text-muted-foreground">A destination without a checksum of its own downloads each file.</p>
+                                    <p className="text-xs text-muted-foreground">{t("settings.aDestinationWithoutAChecksumOf")}</p>
                                 </div>
                             </div>
                         </div>
@@ -222,18 +225,18 @@ function TaskForm({ task, integrity, saving, onSavingChange, onClose, onRun }: T
                         onClose();
                     }}
                     disabled={saving || dirty || task.running}
-                    title={dirty ? "Save first" : undefined}
+                    title={dirty ? t("settings.saveFirst") : undefined}
                 >
                     <Play />
-                    Run now
+                    {t("job.trigger")}
                 </Button>
                 <div className="ml-auto flex gap-2">
                     <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
-                        Cancel
+                        {t("common.cancel")}
                     </Button>
                     <Button type="submit" disabled={saving}>
                         {saving && <Loader2 className="animate-spin" />}
-                        Save changes
+                        {t("jobs.save")}
                     </Button>
                 </div>
             </div>

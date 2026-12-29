@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Globe } from "lucide-react";
@@ -35,6 +36,7 @@ interface TenantNotificationsPartProps {
  * its data through the notifications of the platform, which this part leads to.
  */
 export function TenantNotificationsPart({ model, openEventId, onOpened }: TenantNotificationsPartProps) {
+    const t = useTranslations();
     const api = useMemo(() => tenantNotificationsApi(model.tenant.id), [model.tenant.id]);
     if (!model.notifications) {
         return (
@@ -42,15 +44,15 @@ export function TenantNotificationsPart({ model, openEventId, onOpened }: Tenant
                 <div data-setting="tenant-notifications.events" className="flex max-w-2xl flex-col gap-3 rounded-lg border bg-muted/30 p-4 sm:flex-row sm:items-start">
                     <Globe className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <div className="min-w-0 flex-1 space-y-1 text-sm">
-                        <p className="font-medium">{model.tenant.name} reports through the notifications of the platform</p>
+                        <p className="font-medium">{model.tenant.name} {t("tenantsettings.reportsThroughTheNotificationsOfThe")}</p>
                         <p className="text-muted-foreground">
-                            The home tenant holds what the platform owns, so its restores, destinations and connections go to the channels of Platform settings, Notifications. Its backups report per job.
+                            {t("tenantsettings.theHomeTenantHoldsWhatThe")}
                         </p>
                     </div>
                     {model.isPlatformAdmin && (
                         <Button variant="outline" size="sm" className="w-full sm:w-auto" asChild>
                             <Link href="/dashboard/platform/settings?part=notifications">
-                                Open them
+                                {t("tenantsettings.openThem")}
                                 <ArrowUpRight />
                             </Link>
                         </Button>

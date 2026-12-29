@@ -57,7 +57,11 @@ export interface ProfileModel {
 /** What a platform admin may do in All tenants, after what that view lets them do. */
 const ALL_TENANTS_NOTE = "Changes the connections, jobs and backups of a tenant after opening it, with every permission there.";
 
-export async function getProfileModel(userId: string, viewer: { permissions: string[]; isPlatformAdmin: boolean; tenantId: string | null; allTenants: boolean }): Promise<ProfileModel> {
+export async function getProfileModel(
+    userId: string,
+    viewer: { permissions: string[]; isPlatformAdmin: boolean; tenantId: string | null; allTenants: boolean },
+    wording = { describe: accessSentences, allTenantsNote: ALL_TENANTS_NOTE },
+): Promise<ProfileModel> {
     const { permissions, isPlatformAdmin, allTenants } = viewer;
     const [user, hasPassword, providers, linked, sessions, colors, passwordPolicy] = await Promise.all([
         prisma.user.findUniqueOrThrow({
@@ -83,8 +87,8 @@ export async function getProfileModel(userId: string, viewer: { permissions: str
     // view allows, not everything. Only a platform admin has every permission in a tenant opened
     // from there, someone of a platform group what their groups give in it.
     const access = allTenants
-        ? [...accessSentences(summarizeAccess(permissions, false)), ...(isPlatformAdmin ? [ALL_TENANTS_NOTE] : [])]
-        : accessSentences(summarizeAccess(permissions, isPlatformAdmin));
+        ? [...wording.describe(summarizeAccess(permissions, false)), ...(isPlatformAdmin ? [wording.allTenantsNote] : [])]
+        : wording.describe(summarizeAccess(permissions, isPlatformAdmin));
 
     return {
         user: { ...rest, twoFactorEnabled: !!rest.twoFactorEnabled, passkeyTwoFactor: !!rest.passkeyTwoFactor },

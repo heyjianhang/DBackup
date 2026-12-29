@@ -1,5 +1,8 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
+import { starterLabel } from "./starter-label";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Building2, CalendarClock, Play, ScrollText, Square } from "lucide-react";
@@ -31,7 +34,7 @@ export interface RunsAccess {
     canOpenBackups: boolean;
 }
 
-async function loadRuns(query: PagedQuery, quick: RunQuick): Promise<RunPage> {
+async function loadRuns(query: PagedQuery, quick: RunQuick, t = english): Promise<RunPage> {
     const params = new URLSearchParams();
     params.set("page", String(query.pagination.pageIndex + 1));
     params.set("pageSize", String(query.pagination.pageSize));
@@ -44,7 +47,7 @@ async function loadRuns(query: PagedQuery, quick: RunQuick): Promise<RunPage> {
     if (search) params.set("search", search);
     const response = await fetch(`/api/history/runs?${params.toString()}`);
     const body = await response.json();
-    if (!response.ok || !body.success) throw new Error(body.error ?? `The runs request failed with ${response.status}`);
+    if (!response.ok || !body.success) throw new Error(body.error ?? t("history.theRunsRequestFailedWith", { status: response.status }));
     return body.data as RunPage;
 }
 
@@ -59,6 +62,7 @@ const tenantOfRun = (row: RunRow) => row.tenantId;
  * cancelled.
  */
 export function RunsTab({ cards, access }: { cards: boolean; access: RunsAccess }) {
+    const t = useTranslations();
     const router = useRouter();
     // Without rows, since the server pages the list, the Tenant filter offers every tenant.
     const { allTenants, nameOf, column: tenantColumn, filter: tenantFilter } = useTenantColumns(tenantOfRun);
@@ -71,12 +75,12 @@ export function RunsTab({ cards, access }: { cards: boolean; access: RunsAccess 
     const [cancelling, setCancelling] = useState<RunRow | null>(null);
 
     const load = useCallback(async (query: PagedQuery) => {
-        const data = await loadRuns(query, quick);
+        const data = await loadRuns(query, quick, t);
         setPage(data);
         // A live run on the page is followed closely, the rest of the list at an easy pace.
         setPollMs(data.rows.some(isLive) ? 2000 : 5000);
         return { rows: data.rows, total: data.total };
-    }, [quick]);
+    }, [quick, t]);
     const list = usePagedList<RunRow>({ load, enabled: true, pollMs });
     const { setPagination } = list;
     const now = useNow(list.rows.some(isLive));
@@ -92,31 +96,31 @@ export function RunsTab({ cards, access }: { cards: boolean; access: RunsAccess 
         const tenantName = allTenants ? nameOf(row.tenantId) : null;
         return [{
             actions: [
-                { id: "open", label: "Open run", icon: ScrollText, onSelect: () => open(row), tone: "neutral" },
+                { id: "open", label: t("history.details"), icon: ScrollText, onSelect: () => open(row), tone: "neutral" },
                 ...(tenantName
-                    ? [{ id: "open-in-tenant", label: `Open in ${tenantName}`, icon: Building2, onSelect: () => openRecord(row.tenantId, runHref(row.id), () => open(row)), tone: "neutral" as const }]
+                    ? [{ id: "open-in-tenant", label: t("common.openIn", { tenantNameOf: tenantName }), icon: Building2, onSelect: () => openRecord(row.tenantId, runHref(row.id), () => open(row)), tone: "neutral" as const }]
                     : []),
                 ...(row.jobId && access.canOpenJobs
-                    ? [{ id: "job", label: "Open job", icon: CalendarClock, onSelect: () => router.push(`/dashboard/jobs?job=${encodeURIComponent(row.jobId!)}`), tone: "neutral" as const }]
+                    ? [{ id: "job", label: t("history.job"), icon: CalendarClock, onSelect: () => router.push(`/dashboard/jobs?job=${encodeURIComponent(row.jobId!)}`), tone: "neutral" as const }]
                     : []),
                 ...(row.jobId && row.type === "Backup" && access.canOpenBackups
-                    ? [{ id: "backups", label: "Open backups", icon: Archive, onSelect: () => router.push(`/dashboard/backups?job=${encodeURIComponent(row.jobId!)}`), tone: "neutral" as const }]
+                    ? [{ id: "backups", label: t("history.backups"), icon: Archive, onSelect: () => router.push(`/dashboard/backups?job=${encodeURIComponent(row.jobId!)}`), tone: "neutral" as const }]
                     : []),
                 ...(row.jobId && row.type === "Backup" && canExecute && !live
-                    ? [{ id: "again", label: runAgainLabel(row), icon: Play, onSelect: () => void startRun(row.jobId!, row.name).then(() => list.refresh()), tone: "neutral" as const }]
+                    ? [{ id: "again", label: runAgainLabel(row, t), icon: Play, onSelect: () => void startRun(row.jobId!, row.name, t).then(() => list.refresh()), tone: "neutral" as const }]
                     : []),
                 ...(live && !allTenants && access.cancels.includes(row.type)
-                    ? [{ id: "cancel", label: "Cancel run", icon: Square, onSelect: () => setCancelling(row), tone: "destructive" as const }]
+                    ? [{ id: "cancel", label: t("run.cancel"), icon: Square, onSelect: () => setCancelling(row), tone: "destructive" as const }]
                     : []),
             ],
         }];
-    }, [access, canExecute, allTenants, nameOf, open, openRecord, router, list]);
+    }, [access, canExecute, allTenants, nameOf, open, openRecord, router, list, t]);
 
     const columns = useMemo(
-        () => withTenantColumn(runColumns({ now, renderActions: (row) => <BackupRowMenu name={row.name} groups={groupsFor(row)} /> }), tenantColumn),
-        [now, groupsFor, tenantColumn]
+        () => withTenantColumn(runColumns({ now, renderActions: (row) => <BackupRowMenu name={row.name} groups={groupsFor(row)} /> }, t), tenantColumn),
+        [now, groupsFor, tenantColumn, t]
     );
-    const filters = useMemo(() => runFilters(page, tenantFilter ? { filter: tenantFilter, nameOf } : null), [page, tenantFilter, nameOf]);
+    const filters = useMemo(() => runFilters(page, tenantFilter ? { filter: tenantFilter, nameOf } : null, t), [page, tenantFilter, nameOf, t]);
     const status = page?.facets.status ?? {};
     const quickCount = (value: RunQuick) => !page
         ? undefined
@@ -132,7 +136,7 @@ export function RunsTab({ cards, access }: { cards: boolean; access: RunsAccess 
                 columns={columns}
                 data={list.rows}
                 searchKey="run"
-                searchPlaceholder="Search runs"
+                searchPlaceholder={t("history.searchRuns")}
                 filterableColumns={filters}
                 initialColumnVisibility={{ type: false, job: false, by: false }}
                 manualPagination
@@ -160,14 +164,14 @@ export function RunsTab({ cards, access }: { cards: boolean; access: RunsAccess 
                 )}
                 toolbarExtra={(
                     <QuickFilter
-                        aria-label="Filter the runs"
+                        aria-label={t("history.filterTheRuns")}
                         value={quick}
                         onChange={setQuick}
                         options={[
-                            { value: "all", label: "All", count: quickCount("all") },
-                            { value: "failed", label: "Failed", dot: "bg-destructive", count: quickCount("failed") },
-                            { value: "partial", label: "Partial", dot: "bg-warning", count: quickCount("partial") },
-                            { value: "running", label: "Running", dot: "bg-muted-foreground", count: quickCount("running") },
+                            { value: "all", label: t("history.all"), count: quickCount("all") },
+                            { value: "failed", label: t("run.failed"), dot: "bg-destructive", count: quickCount("failed") },
+                            { value: "partial", label: t("run.partial"), dot: "bg-warning", count: quickCount("partial") },
+                            { value: "running", label: t("run.running"), dot: "bg-muted-foreground", count: quickCount("running") },
                         ]}
                     />
                 )}
@@ -175,7 +179,7 @@ export function RunsTab({ cards, access }: { cards: boolean; access: RunsAccess 
                     <BackupContextMenu
                         tile={<RunTile row={row} />}
                         title={row.name}
-                        note={[typeLabel(row.type), row.starter.label, allTenants ? nameOf(row.tenantId) : null].filter(Boolean).join(" · ")}
+                        note={[typeLabel(row.type, t), starterLabel(row.starter.key, row.starter.label, t), allTenants ? nameOf(row.tenantId) : null].filter(Boolean).join(" · ")}
                         groups={groupsFor(row)}
                         bulk={null}
                     />

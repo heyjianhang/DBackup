@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useMemo, useState } from "react";
 import { CircleCheck, CircleSlash, Filter, Loader2, Pencil } from "lucide-react";
 import type { ExcludePatternPreset } from "@prisma/client";
@@ -73,6 +74,7 @@ function relative(path: string): string {
 
 /** Whether the backup skips a path, and the pattern that makes it. */
 function PathCheck({ entries }: { entries: { pattern: string; from: string }[] }) {
+    const t = useTranslations();
     const [path, setPath] = useState("");
     const id = useId();
     const probe = relative(path);
@@ -80,24 +82,24 @@ function PathCheck({ entries }: { entries: { pattern: string; from: string }[] }
     const match = probe ? entries.find((entry) => !excludePatternProblem(entry.pattern) && matchesExcludePattern(probe, entry.pattern)) : undefined;
     return (
         <div className="space-y-2">
-            <Label htmlFor={id}>Check a path</Label>
+            <Label htmlFor={id}>{t("settings.checkAPath")}</Label>
             <Input id={id} value={path} onChange={(event) => setPath(event.target.value)} placeholder="app/node_modules/react/index.js" autoComplete="off" spellCheck={false} className="font-mono text-sm" />
             {probe && (
                 <div role="status" className="flex gap-2.5 rounded-lg border bg-muted/30 px-3 py-2">
                     {match ? <CircleSlash className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> : <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />}
                     <div className="min-w-0 text-sm">
-                        <p className="font-medium">{match ? "Skipped" : "Backed up"}</p>
+                        <p className="font-medium">{match ? t("common.skipped") : t("common.backedUp")}</p>
                         <p className="text-xs text-muted-foreground">
                             {match ? (
-                                <>by <span className="font-mono text-foreground">{match.pattern}</span> of {match.from}</>
+                                <>{t("common.byAssignmentTimelineDetail")} <span className="font-mono text-foreground">{match.pattern}</span> {t("common.of")} {match.from}</>
                             ) : (
-                                "No pattern of the preset matches it."
+                                t("settings.noPatternOfThePresetMatches")
                             )}
                         </p>
                     </div>
                 </div>
             )}
-            <p className="text-xs text-muted-foreground">A path inside the folder, the way the backup sees it.</p>
+            <p className="text-xs text-muted-foreground">{t("settings.aPathInsideTheFolderThe")}</p>
         </div>
     );
 }
@@ -110,6 +112,7 @@ interface PresetFormProps {
 
 /** The content of the dialog, mounted on every open, so it always starts from the saved preset. */
 function PresetForm({ preset, usedBy, onSuccess }: PresetFormProps) {
+    const t = useTranslations();
     const [name, setName] = useState(preset?.name ?? "");
     const [description, setDescription] = useState(preset?.description ?? "");
     const [ownText, setOwnText] = useState(() => listOf(preset?.patterns).join("\n"));
@@ -137,15 +140,15 @@ function PresetForm({ preset, usedBy, onSuccess }: PresetFormProps) {
         try {
             const res = preset ? await updateExcludePatternPreset(preset.id, input) : await createExcludePatternPreset(input);
             if (res.success && res.data) {
-                toast.success(preset ? "Exclude preset updated" : "Exclude preset created");
+                toast.success(preset ? t("settings.excludePresetUpdated") : t("settings.excludePresetCreated"));
                 onSuccess(res.data);
                 return;
             }
-            toast.error(res.error || "The preset could not be saved.");
+            toast.error(res.error || t("settings.thePresetCouldNotBeSaved"));
         } catch (error: unknown) {
             // Without the right to write templates the action throws instead of answering.
             log.warn("Exclude preset could not be saved", {}, wrapError(error));
-            toast.error("The preset could not be saved.");
+            toast.error(t("settings.thePresetCouldNotBeSaved"));
         }
         setIsSaving(false);
     };
@@ -156,13 +159,13 @@ function PresetForm({ preset, usedBy, onSuccess }: PresetFormProps) {
     return (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
             <DialogHead tone={tone} icon={preset ? Pencil : Filter} className="px-5 py-4">
-                <DialogTitle className="truncate text-base">{preset ? `Edit ${preset.name}` : "New exclude preset"}</DialogTitle>
+                <DialogTitle className="truncate text-base">{preset ? t("common.editConnectionForm", { noun: preset.name }) : t("settings.newExcludePreset")}</DialogTitle>
                 <DialogDescription className={cn(dialogNoteClass(tone), "truncate")}>
                     {preset
                         ? usedBy && usedBy.length > 0
-                            ? `A change reaches its ${usedBy.length === 1 ? "folder" : `${usedBy.length} folders`} at their next run`
-                            : "A change reaches every folder that uses it at its next run"
-                        : "What the backup of a folder skips"}
+                            ? t("settings.aChangeReachesItsAtTheir", { detail: usedBy.length === 1 ? "folder" : t("settings.folders", { count: usedBy.length }) })
+                            : t("settings.aChangeReachesEveryFolderThat")
+                        : t("settings.whatTheBackupOfAFolder")}
                 </DialogDescription>
             </DialogHead>
 
@@ -170,7 +173,7 @@ function PresetForm({ preset, usedBy, onSuccess }: PresetFormProps) {
                 <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
                     <div className="min-w-0 space-y-5">
                         <div className="space-y-2">
-                            <Label htmlFor={nameId}>Name</Label>
+                            <Label htmlFor={nameId}>{t("common.name")}</Label>
                             <Input
                                 id={nameId}
                                 value={name}
@@ -178,22 +181,22 @@ function PresetForm({ preset, usedBy, onSuccess }: PresetFormProps) {
                                     setName(event.target.value);
                                     setNameMissing(false);
                                 }}
-                                placeholder="e.g. Node.js project"
+                                placeholder={t("settings.eGNodeJsProject")}
                                 autoComplete="off"
                                 aria-invalid={nameMissing || undefined}
                                 aria-describedby={nameMissing ? `${nameId}-message` : undefined}
                             />
-                            {nameMissing && <p id={`${nameId}-message`} className="text-sm text-destructive">Give the preset a name.</p>}
+                            {nameMissing && <p id={`${nameId}-message`} className="text-sm text-destructive">{t("settings.giveThePresetAName")}</p>}
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor={`${nameId}-description`}>Description</Label>
-                            <Input id={`${nameId}-description`} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Optional, like which folders it is meant for" autoComplete="off" />
+                            <Label htmlFor={`${nameId}-description`}>{t("common.description")}</Label>
+                            <Input id={`${nameId}-description`} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t("settings.optionalLikeWhichFoldersItIs")} autoComplete="off" />
                         </div>
 
                         <div className="space-y-2">
                             <div className="flex items-baseline justify-between gap-3">
-                                <p className="text-sm font-medium">Groups of DBackup</p>
-                                <span className="text-xs text-muted-foreground">a click on a pattern leaves it out</span>
+                                <p className="text-sm font-medium">{t("settings.groupsOfDBackup")}</p>
+                                <span className="text-xs text-muted-foreground">{t("settings.aClickOnAPatternLeaves")}</span>
                             </div>
                             <ul className="divide-y rounded-lg border">
                                 {EXCLUDE_GROUPS.map((group) => {
@@ -207,7 +210,7 @@ function PresetForm({ preset, usedBy, onSuccess }: PresetFormProps) {
                                                     <span className="block text-sm font-medium">{group.label}</span>
                                                     <span className="block text-xs text-muted-foreground">{group.description}</span>
                                                 </span>
-                                                {active && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{kept} of {group.patterns.length}</span>}
+                                                {active && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{kept} {t("common.of")} {group.patterns.length}</span>}
                                             </label>
                                             {active && (
                                                 <div className="mt-2 flex flex-wrap gap-1 pl-7">
@@ -218,7 +221,7 @@ function PresetForm({ preset, usedBy, onSuccess }: PresetFormProps) {
                                                                 key={pattern}
                                                                 type="button"
                                                                 aria-pressed={!off}
-                                                                title={off ? "Skip it again" : "Leave it out"}
+                                                                title={off ? t("settings.skipItAgain") : t("settings.leaveItOut")}
                                                                 onClick={() => togglePattern(pattern)}
                                                                 className={cn(
                                                                     "rounded-md border px-1.5 py-0.5 font-mono text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-tone-ring/50",
@@ -239,24 +242,24 @@ function PresetForm({ preset, usedBy, onSuccess }: PresetFormProps) {
 
                         <div className="space-y-2">
                             <Label htmlFor={`${nameId}-own`}>
-                                Its own patterns <span className="font-normal text-muted-foreground">one a line</span>
+                                {t("common.itsOwnPatterns")} <span className="font-normal text-muted-foreground">{t("settings.oneALine")}</span>
                             </Label>
                             <Textarea id={`${nameId}-own`} value={ownText} onChange={(event) => setOwnText(event.target.value)} placeholder={"*.log\ncoverage/**"} rows={4} className="font-mono text-sm" />
                         </div>
                     </div>
 
-                    <section className="min-w-0 space-y-5 border-t pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6" aria-label="What it skips">
+                    <section className="min-w-0 space-y-5 border-t pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6" aria-label={t("common.whatItSkips")}>
                         <div className="space-y-2">
                             <div className="flex items-baseline justify-between gap-3">
-                                <p className="text-sm font-semibold">What it skips</p>
-                                <span className="text-xs text-muted-foreground tabular-nums">{entries.length === 1 ? "1 pattern" : `${entries.length} patterns`}</span>
+                                <p className="text-sm font-semibold">{t("common.whatItSkips")}</p>
+                                <span className="text-xs text-muted-foreground tabular-nums">{entries.length === 1 ? t("settings.1Pattern") : t("settings.patterns", { count: entries.length })}</span>
                             </div>
                             {entries.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">Nothing yet. Pick a group or write a pattern.</p>
+                                <p className="text-sm text-muted-foreground">{t("settings.nothingYetPickAGroupOr")}</p>
                             ) : (
                                 <div className="flex flex-wrap gap-1">
                                     {entries.map((entry) => (
-                                        <span key={entry.pattern} className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs" title={`from ${entry.from}`}>
+                                        <span key={entry.pattern} className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs" title={t("common.fromNotificationOverview", { value: entry.from })}>
                                             {entry.pattern}
                                         </span>
                                     ))}
@@ -268,7 +271,7 @@ function PresetForm({ preset, usedBy, onSuccess }: PresetFormProps) {
 
                         {usedBy && usedBy.length > 0 && (
                             <div className="space-y-2">
-                                <p className="text-sm font-semibold">Used by {usedBy.length === 1 ? "1 folder" : `${usedBy.length} folders`}</p>
+                                <p className="text-sm font-semibold">{t("common.usedByConnectionColumns")} {usedBy.length === 1 ? t("settings.1Folder") : t("settings.folders", { count: usedBy.length })}</p>
                                 <ul className="divide-y rounded-lg border">
                                     {usedBy.map((folder) => (
                                         <li key={folder.key} className="flex min-w-0 items-center gap-2.5 px-3 py-2">
@@ -288,11 +291,11 @@ function PresetForm({ preset, usedBy, onSuccess }: PresetFormProps) {
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                 <DialogClose asChild>
-                    <Button type="button" variant="ghost">Cancel</Button>
+                    <Button type="button" variant="ghost">{t("common.cancel")}</Button>
                 </DialogClose>
                 <Button type="submit" disabled={isSaving}>
                     {isSaving && <Loader2 className="animate-spin" />}
-                    {preset ? "Save changes" : "Create preset"}
+                    {preset ? t("jobs.save") : t("settings.createPreset")}
                 </Button>
             </div>
         </form>

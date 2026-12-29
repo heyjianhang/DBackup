@@ -1,5 +1,7 @@
 "use client";
 
+import { localizedPasswordProblem } from "@/i18n/password";
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { DIALOG_FOOTER, DIALOG_SURFACE, DialogHead, dialogNoteClass } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { passwordProblem, type PasswordRules } from "@/lib/auth/password-policy";
+import type { PasswordRules } from "@/lib/auth/password-policy";
 import { wrapError } from "@/lib/logging/errors";
 import { logger } from "@/lib/logging/logger";
 import { cn } from "@/lib/utils";
@@ -34,6 +36,7 @@ interface UserPasswordDialogProps {
  * with SSO gets a password as a second way in.
  */
 export function UserPasswordDialog({ user, rules, onClose, onDone }: UserPasswordDialogProps) {
+    const t = useTranslations();
     const [password, setPassword] = useState("");
     const [signOut, setSignOut] = useState(true);
     const [problem, setProblem] = useState<string | null>(null);
@@ -43,21 +46,21 @@ export function UserPasswordDialog({ user, rules, onClose, onDone }: UserPasswor
 
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
-        const broken = password ? rules && passwordProblem(password, rules, user) : "Enter a password, or click Generate.";
+        const broken = password ? rules && localizedPasswordProblem(password, rules, user, t) : t("users.enterAPasswordOrClickGenerate");
         if (broken) return setProblem(broken);
         setSaving(true);
         try {
             const result = await setUserPassword(user.id, { password, signOut });
             if (result.success) {
                 const ended = result.data?.signedOut ?? 0;
-                toast.success(ended > 0 ? `New password set, ${ended} ${ended === 1 ? "session" : "sessions"} ended` : "New password set");
+                toast.success(ended > 0 ? t("users.newPasswordSetEnded", { ended, value: t.unit(ended, "session", "sessions") }) : t("users.newPasswordSet"));
                 onDone();
                 return;
             }
-            toast.error(result.error || "The password could not be set.");
+            toast.error(result.error || t("users.thePasswordCouldNotBeSet"));
         } catch (error) {
             log.warn("Setting a password failed", { userId: user.id }, wrapError(error));
-            toast.error("The password could not be set.");
+            toast.error(t("users.thePasswordCouldNotBeSet"));
         }
         setSaving(false);
     };
@@ -67,15 +70,15 @@ export function UserPasswordDialog({ user, rules, onClose, onDone }: UserPasswor
             <DialogContent tone="edit" showCloseButton={false} className={DIALOG_SURFACE}>
                 <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
                     <DialogHead tone="edit" icon={KeyRound}>
-                        <DialogTitle className="truncate text-base">{had ? `New password for ${user.name}` : `A password for ${user.name}`}</DialogTitle>
+                        <DialogTitle className="truncate text-base">{had ? t("users.newPasswordFor", { name: user.name }) : t("users.aPasswordFor", { name: user.name })}</DialogTitle>
                         <DialogDescription className={dialogNoteClass("edit")}>
-                            {had ? "The old one stops working" : "A second way in besides single sign-on"}
+                            {had ? t("users.theOldOneStopsWorking") : t("users.aSecondWayInBesidesSingle")}
                         </DialogDescription>
                     </DialogHead>
 
                     <div className="space-y-5 p-5">
                         <div className="space-y-2">
-                            <Label htmlFor={fieldId}>Password</Label>
+                            <Label htmlFor={fieldId}>{t("common.password")}</Label>
                             <PasswordField
                                 id={fieldId}
                                 value={password}
@@ -93,15 +96,15 @@ export function UserPasswordDialog({ user, rules, onClose, onDone }: UserPasswor
                                 <p id={`${fieldId}-hint`} className="text-sm text-destructive">{problem}</p>
                             ) : (
                                 <p id={`${fieldId}-hint`} className="text-xs text-muted-foreground">
-                                    Hand it to them. They change it under Profile after they sign in.
+                                    {t("users.handItToThemTheyChangeUserPasswordDialog")}
                                 </p>
                             )}
                         </div>
                         {user.sessions > 0 && (
                             <SwitchList>
                                 <SwitchRow
-                                    title="Sign them out everywhere"
-                                    description={`${user.sessions} ${user.sessions === 1 ? "browser signs" : "browsers sign"} in again, with the new password`}
+                                    title={t("users.signThemOutEverywhere")}
+                                    description={t("users.inAgainWithTheNewPassword", { sessions: user.sessions, inflection: user.sessions === 1 ? "browser signs" : "browsers sign" })}
                                     checked={signOut}
                                     onCheckedChange={setSignOut}
                                 />
@@ -111,11 +114,11 @@ export function UserPasswordDialog({ user, rules, onClose, onDone }: UserPasswor
 
                     <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                         <DialogClose asChild>
-                            <Button type="button" variant="ghost" disabled={saving}>Cancel</Button>
+                            <Button type="button" variant="ghost" disabled={saving}>{t("common.cancel")}</Button>
                         </DialogClose>
                         <Button type="submit" disabled={saving}>
                             {saving && <Loader2 className="animate-spin" />}
-                            Set password
+                            {t("users.setPassword")}
                         </Button>
                     </div>
                 </form>

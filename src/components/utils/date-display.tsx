@@ -1,5 +1,7 @@
 "use client"
 
+import { zhCN } from "date-fns/locale/zh-CN"
+import { useTranslations } from "@/i18n/client"
 import { useSession } from "@/lib/auth/client"
 import { formatInTimeZone } from "date-fns-tz"
 
@@ -11,6 +13,7 @@ interface DateDisplayProps {
 }
 
 export function DateDisplay({ date, format = "Pp", className, timezone }: DateDisplayProps) {
+  const { locale } = useTranslations()
   const { data: session } = useSession()
   // Use provided timezone (system), or fall back to user's timezone, or browser default
   // @ts-expect-error - types might not be generated yet
@@ -45,7 +48,7 @@ export function DateDisplay({ date, format = "Pp", className, timezone }: DateDi
 
   // Convert and format the date
   // Note: formatInTimeZone handles the "conversion" (displaying the instant in that TZ)
-  const formattedDate = formatInTimeZone(dateObj, userTimezone, usedFormat)
+  const formattedDate = formatInTimeZone(dateObj, userTimezone, usedFormat, { locale: locale === "zh-CN" ? zhCN : undefined })
 
   return <time dateTime={dateObj.toISOString()} className={className} suppressHydrationWarning>{formattedDate}</time>
 }

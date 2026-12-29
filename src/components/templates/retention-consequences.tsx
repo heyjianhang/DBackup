@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useMemo } from "react";
 import { TriangleAlert } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -18,15 +20,15 @@ export interface Consequence {
     paused: boolean;
 }
 
-const plural = (value: number, noun: string) => `${value.toLocaleString()} ${value === 1 ? noun : `${noun}s`}`;
+const plural = (value: number, noun: string, t = english) => t.count(value, noun);
 
 /** What the next run of each job removes at its destinations under a policy, the most first. */
-export function consequencesOf(targets: RetentionTargets, config: RetentionConfiguration, now = Date.now()): Consequence[] {
+export function consequencesOf(targets: RetentionTargets, config: RetentionConfiguration, now = Date.now(), t = english): Consequence[] {
     return targets.targets
         .map((target) => ({
             key: `${target.jobId}-${target.destinationId}`,
             adapterId: target.adapterId,
-            name: `${target.destinationName} of ${target.jobName}`,
+            name: t("common.ofSharedServerActions", { backups: target.destinationName, namesFor: target.jobName }),
             holds: target.backups.length,
             removes: removedByNextRun(target, config, targets.timezone, now),
             paused: target.nextRun === null,
@@ -41,6 +43,7 @@ export function totalRemoved(rows: Consequence[]): { backups: number; destinatio
 }
 
 function Row({ row }: { row: Consequence }) {
+    const t = useTranslations();
     const keeps = row.holds - row.removes;
     return (
         <li className="px-3 py-2.5">
@@ -48,7 +51,7 @@ function Row({ row }: { row: Consequence }) {
                 <AdapterIcon adapterId={row.adapterId} className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium" title={row.name}>{row.name}</span>
                 <span className={cn("shrink-0 text-xs tabular-nums", row.removes > 0 ? "font-medium text-warning" : "text-muted-foreground")}>
-                    {row.removes > 0 ? `removes ${row.removes.toLocaleString()}` : "removes none"}
+                    {row.removes > 0 ? t("templates.removes", { removes: row.removes.toLocaleString() }) : t("templates.removesNone")}
                 </span>
             </div>
             {row.holds > 0 && (
@@ -59,8 +62,8 @@ function Row({ row }: { row: Consequence }) {
                 </div>
             )}
             <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-                {row.holds === 0 ? "holds no backup yet" : `holds ${row.holds.toLocaleString()}, keeps ${keeps.toLocaleString()}`}
-                {row.paused && " · the job is paused"}
+                {row.holds === 0 ? t("templates.holdsNoBackupYet") : t("templates.holdsKeeps", { holds: row.holds.toLocaleString(), keeps: keeps.toLocaleString() })}
+                {row.paused && t("templates.theJobIsPaused")}
             </p>
         </li>
     );
@@ -81,20 +84,21 @@ interface RetentionConsequencesProps {
  * of them. Nothing is removed before a job runs, so the dialog says so.
  */
 export function RetentionConsequences({ targets, loading, config, shown = 5, summary = true }: RetentionConsequencesProps) {
-    const rows = useMemo(() => (targets ? consequencesOf(targets, config) : []), [targets, config]);
+    const t = useTranslations();
+    const rows = useMemo(() => (targets ? consequencesOf(targets, config, undefined, t) : []), [targets, config, t]);
     const total = totalRemoved(rows);
     const rest = rows.slice(shown);
 
     if (loading) {
         return (
             <div className="space-y-2" aria-busy="true">
-                <span className="sr-only">Working out what the next runs remove</span>
+                <span className="sr-only">{t("templates.workingOutWhatTheNextRuns")}</span>
                 {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-14 w-full" />)}
             </div>
         );
     }
-    if (!targets) return <p className="text-sm text-muted-foreground">What the next runs remove could not be worked out.</p>;
-    if (rows.length === 0) return <p className="text-sm text-muted-foreground">No destination follows it yet, so a change removes nothing.</p>;
+    if (!targets) return <p className="text-sm text-muted-foreground">{t("templates.whatTheNextRunsRemoveCould")}</p>;
+    if (rows.length === 0) return <p className="text-sm text-muted-foreground">{t("templates.noDestinationFollowsItYetSo")}</p>;
 
     return (
         <div className="space-y-3">
@@ -102,8 +106,8 @@ export function RetentionConsequences({ targets, loading, config, shown = 5, sum
                 {rows.slice(0, shown).map((row) => <Row key={row.key} row={row} />)}
                 {rest.length > 0 && (
                     <li className="px-3 py-2 text-xs text-muted-foreground">
-                        and {plural(rest.length, "more destination")}
-                        {rest.every((row) => row.removes === 0) ? ", which remove none" : ""}
+                        {t("common.andDatabaseTimelineParts")} {plural(rest.length, "more destination", t)}
+                        {rest.every((row) => row.removes === 0) ? t("templates.whichRemoveNone") : ""}
                     </li>
                 )}
             </ul>
@@ -111,15 +115,15 @@ export function RetentionConsequences({ targets, loading, config, shown = 5, sum
                 <div role="status" className="flex gap-2.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
                     <TriangleAlert className="mt-px size-4 shrink-0 text-warning" aria-hidden="true" />
                     <span>
-                        The next runs remove {plural(total.backups, "backup")} at {plural(total.destinations, "destination")}. Nothing is removed on save.
+                        {t("templates.nextRetention", { backups: plural(total.backups, "backup", t), destinations: plural(total.destinations, "destination", t) })}
                     </span>
                 </div>
             ) : (
-                <p className="text-xs text-muted-foreground">No destination loses a backup at its next run.</p>
+                <p className="text-xs text-muted-foreground">{t("templates.noDestinationLosesABackupAt")}</p>
             )}
             {targets.unlisted.length > 0 && (
                 <p className="text-xs text-muted-foreground">
-                    {plural(targets.unlisted.length, "destination")} {targets.unlisted.length === 1 ? "is" : "are"} not listed yet, so {targets.unlisted.length === 1 ? "its" : "their"} backups are not counted.
+                    {t("templates.missingRetentionCounts", { count: plural(targets.unlisted.length, "destination", t), inflection: targets.unlisted.length === 1 ? "is" : "are", inflection2: targets.unlisted.length === 1 ? "its" : "their" })}
                 </p>
             )}
         </div>

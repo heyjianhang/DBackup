@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import Link from "next/link";
 import { CircleAlert, TriangleAlert } from "lucide-react";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
@@ -17,12 +19,12 @@ const BUCKETS: Record<HealthBucket, string> = {
     none: "bg-muted",
 };
 
-const ROLES: Record<ConnectionRole, string> = {
-    source: "Source",
-    destination: "Destination",
-    directory: "Directory source",
-    notification: "Notifications",
-};
+const localizedRoles = localized<Record<ConnectionRole, string>>((t) => ({
+    source: t("job.source"),
+    destination: t("job.destination"),
+    directory: t("job.directory"),
+    notification: t("history.notify"),
+}));
 
 export function Section({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
     return (
@@ -45,6 +47,7 @@ interface IssueProps {
 
 /** Why a connection needs attention, in words, with the last check that still passed. */
 export function IssueBanner({ status, error, failures = 1, lastPassedAt }: IssueProps) {
+    const t = useTranslations();
     const offline = status === "OFFLINE";
     const Icon = offline ? CircleAlert : TriangleAlert;
     return (
@@ -58,12 +61,12 @@ export function IssueBanner({ status, error, failures = 1, lastPassedAt }: Issue
             <Icon className={cn("mt-0.5 size-4 shrink-0", offline ? "text-destructive" : "text-warning")} aria-hidden="true" />
             <div className="min-w-0 space-y-1 text-sm">
                 <p className="font-medium">
-                    {offline ? "Offline" : `${failures} failed health check${failures === 1 ? "" : "s"} in a row`}
+                    {offline ? t("common.offline") : t("adapter.failedHealthCheckInARow", { failures, suffix: failures === 1 ? "" : "s" })}
                 </p>
                 <p className="text-muted-foreground wrap-anywhere">
-                    {error ?? (offline ? "The last health checks got no answer." : "The last check got no answer.")}
-                    {!offline && " Three failed checks in a row mark it offline."}
-                    {lastPassedAt && <> The last check that passed was <RelativeTime date={lastPassedAt} />.</>}
+                    {error ?? (offline ? t("adapter.theLastHealthChecksGotNo") : t("adapter.theLastCheckGotNoAnswer"))}
+                    {!offline && t("adapter.threeFailedChecksInARow")}
+                    {lastPassedAt && <> {t("adapter.theLastCheckThatPassedWas")} <RelativeTime date={lastPassedAt} />.</>}
                 </p>
             </div>
         </div>
@@ -97,6 +100,7 @@ export function DetailStats({ stats }: { stats: DetailStat[] }) {
 
 /** One bar per hour of the last day, larger than the one in the table. */
 export function HealthTimeline({ buckets }: { buckets: HealthBucket[] }) {
+    const t = useTranslations();
     return (
         <div>
             <div className="flex h-10 items-stretch gap-0.75" aria-hidden="true">
@@ -105,9 +109,9 @@ export function HealthTimeline({ buckets }: { buckets: HealthBucket[] }) {
                 ))}
             </div>
             <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
-                <span>24h ago</span>
-                <span>12h ago</span>
-                <span>now</span>
+                <span>{t("adapter.24hAgo")}</span>
+                <span>{t("adapter.12hAgo")}</span>
+                <span>{t("common.now")}</span>
             </div>
         </div>
     );
@@ -122,6 +126,7 @@ interface UsageListProps {
 
 /** The jobs and templates that use the connection, each job with its last backup. */
 export function UsageList({ usage, counts, canViewHistory }: UsageListProps) {
+    const t = useTranslations();
     if (usage === undefined) {
         return (
             <div className="space-y-2">
@@ -135,14 +140,13 @@ export function UsageList({ usage, counts, canViewHistory }: UsageListProps) {
         const jobs = counts?.jobs ?? 0;
         return (
             <p className="text-sm text-muted-foreground">
-                {jobs > 0 ? `${jobs} job${jobs === 1 ? "" : "s"} use this connection.` : "No job uses this connection."} Seeing which
-                ones needs the permission to view jobs.
+                {jobs > 0 ? t("adapter.jobUseThisConnection", { jobs, suffix: jobs === 1 ? "" : "s" }) : t("adapter.noJobUsesThisConnection")} {t("adapter.seeingWhichOnesNeedsThePermission")}
             </p>
         );
     }
 
     if (usage.jobs.length === 0 && usage.templates.length === 0) {
-        return <p className="text-sm text-muted-foreground">Nothing uses this connection. Deleting it breaks no job.</p>;
+        return <p className="text-sm text-muted-foreground">{t("adapter.nothingUsesThisConnectionDeletingIt")}</p>;
     }
 
     return (
@@ -161,18 +165,18 @@ export function UsageList({ usage, counts, canViewHistory }: UsageListProps) {
                             <span className="block truncate text-sm font-medium">{job.name}</span>
                         )}
                         <span className="text-xs text-muted-foreground">
-                            {ROLES[job.role]}
-                            {!job.enabled && " · Paused"}
+                            {localizedRoles(t)[job.role]}
+                            {!job.enabled && t("adapter.paused")}
                         </span>
                     </div>
-                    <LastRunCell run={job.lastRun} never="No backup yet" />
+                    <LastRunCell run={job.lastRun} never={t("adapter.noBackupYet")} />
                 </li>
             ))}
             {usage.templates.map((template) => (
                 <li key={template.id} className="flex items-center gap-3 px-3 py-2">
                     <div className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{template.name}</span>
-                        <span className="text-xs text-muted-foreground">Notification template</span>
+                        <span className="text-xs text-muted-foreground">{t("common.notificationTemplate")}</span>
                     </div>
                 </li>
             ))}
@@ -182,7 +186,8 @@ export function UsageList({ usage, counts, canViewHistory }: UsageListProps) {
 
 /** Label and value pairs, two columns wide on larger screens unless `columns` is 1. */
 export function FactList({ facts, columns = 2 }: { facts: { label: string; value: React.ReactNode }[]; columns?: 1 | 2 }) {
-    if (facts.length === 0) return <Muted>Nothing to show.</Muted>;
+    const t = useTranslations();
+    if (facts.length === 0) return <Muted>{t("adapter.nothingToShow")}</Muted>;
     return (
         <dl className={cn("grid grid-cols-1 gap-x-6", columns === 2 && "sm:grid-cols-2")}>
             {facts.map((fact) => (

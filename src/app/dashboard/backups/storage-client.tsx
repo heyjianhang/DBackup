@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { saveViewLayout } from "@/app/actions/auth/table-preferences";
@@ -69,6 +70,7 @@ export function StorageClient({
     initialLayout,
     initialViews,
 }: StorageClientProps) {
+    const t = useTranslations();
     const index = useExplorerData<ExplorerIndex>("/api/storage/explorer");
     const columnLayout = useTableLayout(BACKUPS_TABLE_ID, initialLayout);
     const [views, setViews] = useState<Record<ExplorerTab, ViewMode>>(() => {
@@ -138,9 +140,9 @@ export function StorageClient({
             .then((result) => result.success)
             .catch(() => false)
             .then((saved) => {
-                if (!saved) toast.error("Your view could not be saved.");
+                if (!saved) toast.error(t("common.yourViewCouldNotBeSaved"));
             });
-    }, [tab]);
+    }, [tab, t]);
     // Show in the list of the timeline moves to the table for now, the saved view stays the timeline.
     const showList = useCallback(() => setViews((current) => ({ ...current, backups: "table" })), []);
 
@@ -152,21 +154,21 @@ export function StorageClient({
     );
     const check = useCallback(async (targets: ExplorerDestination[], failure: string) => {
         try {
-            await checkNow(targets);
+            await checkNow(targets, t);
         } catch (error: unknown) {
             toast.error(error instanceof Error ? error.message : failure);
         }
         reloadAll();
-    }, [reloadAll]);
-    const checkDestination = useCallback((destination: ExplorerDestination) => void check([destination], `${destination.name} could not be checked`), [check]);
+    }, [reloadAll, t]);
+    const checkDestination = useCallback((destination: ExplorerDestination) => void check([destination], t("backups.couldNotBeChecked", { name: destination.name })), [check, t]);
     // The bulk action of the Destinations tab reports itself, so a failure is thrown for it rather than shown here.
     const checkMany = useCallback(async (targets: ExplorerDestination[]) => {
         try {
-            await checkNow(targets);
+            await checkNow(targets, t);
         } finally {
             reloadAll();
         }
-    }, [reloadAll]);
+    }, [reloadAll, t]);
     const onPick = useCallback((destinationId: string | null) => setParams({ tab: "destinations", destination: destinationId }), [setParams]);
 
     const detailsRun = details.run;
@@ -182,17 +184,17 @@ export function StorageClient({
 
     if (!index.data) {
         return (
-            <ExplorerEmpty title="The backups could not be loaded">
-                {index.error ?? "Something went wrong."}{" "}
-                <Button variant="link" className="h-auto p-0" onClick={reloadIndex}>Try again</Button>
+            <ExplorerEmpty title={t("backups.theBackupsCouldNotBeLoaded")}>
+                {index.error ?? t("common.somethingWentWrong")}{" "}
+                <Button variant="link" className="h-auto p-0" onClick={reloadIndex}>{t("common.tryAgain")}</Button>
             </ExplorerEmpty>
         );
     }
 
     if (ownEmpty && !hasShared) {
         return (
-            <ExplorerEmpty title="No destinations yet">
-                Backups appear here once a job has written to a destination. Add a destination on the Connections page and a job that uses it.
+            <ExplorerEmpty title={t("common.noDestinationsYet")}>
+                {t("backups.backupsAppearHereOnceAJob")}
             </ExplorerEmpty>
         );
     }
@@ -209,7 +211,7 @@ export function StorageClient({
                 jobs={jobs}
                 destinations={destinations}
                 freshness={freshnessList}
-                onCheckNow={() => check(freshnessList, "The destinations could not be checked")}
+                onCheckNow={() => check(freshnessList, t("backups.theDestinationsCouldNotBeChecked"))}
                 view={views[tab]}
                 views={VIEWS}
                 onView={changeView}
@@ -247,7 +249,7 @@ export function StorageClient({
 
             {tab === "destinations" && (
                 destinations.length === 0 ? (
-                    <ExplorerEmpty joined title="No destinations yet">Add a destination on the Connections page, then it shows here with its backups.</ExplorerEmpty>
+                    <ExplorerEmpty joined title={t("common.noDestinationsYet")}>{t("backups.addADestinationOnTheConnections")}</ExplorerEmpty>
                 ) : !shownView ? (
                     <ExplorerSkeleton joined />
                 ) : (
@@ -288,7 +290,7 @@ export function StorageClient({
                 onDeleteEverywhere={detailsRun && canDelete
                     ? () => {
                         const targets = targetsOf(detailsRun, []);
-                        askDelete(targets, targets.length > 1 ? "Delete this backup at every destination?" : "Delete this backup?");
+                        askDelete(targets, targets.length > 1 ? t("backups.deleteThisBackupAtEveryDestination") : t("backups.deleteThisBackup"));
                     }
                     : undefined}
                 canViewHistory={canViewHistory}

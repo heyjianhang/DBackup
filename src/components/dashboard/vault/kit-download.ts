@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { toast } from "sonner";
 import { wrapError } from "@/lib/logging/errors";
 import { logger } from "@/lib/logging/logger";
@@ -23,14 +24,14 @@ export function fileNameOf(disposition: string | null): string | null {
  * knows when the kit is built, can say when it failed, and loads the keys again afterwards, since
  * the server notes the kit on each of them. False when it failed, which a toast explains.
  */
-export async function downloadRecoveryKit(ids: string[]): Promise<boolean> {
+export async function downloadRecoveryKit(ids: string[], t = english): Promise<boolean> {
     if (ids.length === 0) return false;
     try {
         // A POST, since the server marks the keys and writes an entry for the kit.
         const response = await fetch("/api/vault/recovery-kit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
         if (!response.ok) {
             const reason = await response.text().catch(() => "");
-            toast.error(reason && reason.length < 200 ? reason : "The recovery kit could not be built.");
+            toast.error(reason && reason.length < 200 ? reason : t("vault.theRecoveryKitCouldNotBe"));
             return false;
         }
         const blob = await response.blob();
@@ -44,7 +45,7 @@ export async function downloadRecoveryKit(ids: string[]): Promise<boolean> {
         return true;
     } catch (error) {
         log.error("Downloading a recovery kit failed", { keys: ids.length }, wrapError(error));
-        toast.error("The recovery kit could not be downloaded.");
+        toast.error(t("vault.theRecoveryKitCouldNotBeKitDownload"));
         return false;
     }
 }

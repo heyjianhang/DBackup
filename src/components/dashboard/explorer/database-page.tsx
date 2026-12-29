@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -24,9 +25,10 @@ const PAGE = "flex flex-col gap-4 md:gap-6 lg:h-[calc(100svh-6.75rem)]";
 const WORKSPACE = "grid gap-4 md:gap-6 lg:min-h-96 lg:flex-1 lg:grid-cols-[20rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]";
 
 function DatabasePageSkeleton() {
+    const t = useTranslations();
     return (
         <div className={PAGE} aria-busy="true">
-            <span className="sr-only">Loading the database</span>
+            <span className="sr-only">{t("explorer.loadingTheDatabase")}</span>
             <div className="flex items-center gap-4">
                 <Skeleton className="size-8 rounded-md" />
                 <Skeleton className="size-11 rounded-lg" />
@@ -53,11 +55,12 @@ function DatabasePageSkeleton() {
 }
 
 function BackLink() {
+    const t = useTranslations();
     return (
         <Button variant="outline" className="mt-4" asChild>
             <Link href="/dashboard/explorer">
                 <ArrowLeft />
-                Back to the Database Explorer
+                {t("explorer.backToTheDatabaseExplorer")}
             </Link>
         </Button>
     );
@@ -76,6 +79,7 @@ interface DatabasePageProps {
  * tenants a note on top opens the page in the tenant of the server.
  */
 export function DatabasePage({ canBrowse, canOpenBackups }: DatabasePageProps) {
+    const t = useTranslations();
     const router = useRouter();
     const searchParams = useSearchParams();
     const serverId = searchParams.get("server");
@@ -102,29 +106,29 @@ export function DatabasePage({ canBrowse, canOpenBackups }: DatabasePageProps) {
         if (!serverId) return;
         setReading(true);
         try {
-            await readNow([serverId]);
+            await readNow([serverId], t);
         } catch (error: unknown) {
-            toast.error(error instanceof Error ? error.message : "The server could not be read.");
+            toast.error(error instanceof Error ? error.message : t("explorer.theServerCouldNotBeRead"));
         }
         reload();
         setReading(false);
-    }, [serverId, reload]);
+    }, [serverId, reload, t]);
 
     if (overview.loading) return <DatabasePageSkeleton />;
     if (!data) {
         return (
-            <DatabasesEmpty title="The database could not be loaded">
-                {overview.error ?? "Something went wrong."}{" "}
-                <Button variant="link" className="h-auto p-0" onClick={overview.reload}>Try again</Button>
+            <DatabasesEmpty title={t("explorer.theDatabaseCouldNotBeLoaded")}>
+                {overview.error ?? t("common.somethingWentWrong")}{" "}
+                <Button variant="link" className="h-auto p-0" onClick={overview.reload}>{t("common.tryAgain")}</Button>
             </DatabasesEmpty>
         );
     }
     if (!server || !database) {
         return (
-            <DatabasesEmpty title={name ? `${name} is not listed` : "This server is not listed"}>
+            <DatabasesEmpty title={name ? t("explorer.isNotListed", { name }) : t("explorer.thisServerIsNotListed")}>
                 {server
-                    ? `${server.name} did not list it when DBackup read it last. It may have been dropped or renamed.`
-                    : "Its connection may have been removed."}
+                    ? t("explorer.didNotListItWhenDBackup", { name: server.name })
+                    : t("explorer.itsConnectionMayHaveBeenRemoved")}
                 <div><BackLink /></div>
             </DatabasesEmpty>
         );
@@ -140,15 +144,15 @@ export function DatabasePage({ canBrowse, canOpenBackups }: DatabasePageProps) {
 
             {!canBrowse ? (
                 <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-                    Reading {instance ? "keys" : "tables and rows"} needs the Browse Database Explorer permission.
+                    {t("explorer.reading")} {instance ? t("explorer.keys") : t("explorer.tablesAndRows")} {t("explorer.needsTheBrowseDatabaseExplorerPermission")}
                 </p>
             ) : instance ? (
                 <div className={WORKSPACE}>
                     <InstanceDatabases database={database} picked={table} onPick={(value) => setParam("table", value)} reading={reading || overview.reloading} onRead={() => void read()} />
                     {table !== null ? (
-                        <DatabaseRows key={`${server.id}/${table}`} sourceId={server.id} adapterId={server.adapterId} database={table} table="Keys" title={`db${table}`} serverName={server.name} />
+                        <DatabaseRows key={`${server.id}/${table}`} sourceId={server.id} adapterId={server.adapterId} database={table} table={t("common.keys")} title={`db${table}`} serverName={server.name} />
                     ) : (
-                        <PanePrompt>Pick a database to read its keys. They come live from {server.name}.</PanePrompt>
+                        <PanePrompt>{t("explorer.pickADatabaseToReadIts")} {server.name}.</PanePrompt>
                     )}
                 </div>
             ) : (
@@ -164,7 +168,7 @@ export function DatabasePage({ canBrowse, canOpenBackups }: DatabasePageProps) {
                             serverName={server.name}
                         />
                     ) : (
-                        <PanePrompt>Pick a table to read its rows. They come live from {server.name}, {count(50, "row")} at a time.</PanePrompt>
+                        <PanePrompt>{t("explorer.selectTableRows", { server: server.name, rows: count(50, "row", undefined, t) })}</PanePrompt>
                     )}
                 </div>
             )}

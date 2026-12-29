@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { addDays, format } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
 import { matchesPattern, ruleAt, type RuleFact } from "@/lib/tenant/database-owner";
@@ -20,8 +21,8 @@ export function ownerKey(row: Pick<DatabaseOwnerRow, "owner">): string {
 }
 
 /** "1 database", "3 databases". */
-export function countOf(value: number, noun: string, plural = `${noun}s`): string {
-    return `${value.toLocaleString()} ${value === 1 ? noun : plural}`;
+export function countOf(value: number, noun: string, plural = `${noun}s`, t = english): string {
+    return t.count(value, noun, plural);
 }
 
 /** The rules as the owner rules know them. */
@@ -97,17 +98,17 @@ export interface OnDemandLine {
  * "Backups on demand, 3 a day" as the customer or set here, "Backups on demand off here", or null
  * while it follows a customer that may start none, which says nothing.
  */
-export function onDemandLine(held: number | null, tenantPerDay: number | null, tenantName: string): OnDemandLine | null {
+export function onDemandLine(held: number | null, tenantPerDay: number | null, tenantName: string, t = english): OnDemandLine | null {
     const source = onDemandSource(held);
-    if (source === "off") return { text: "Backups on demand off here", from: null, off: true };
+    if (source === "off") return { text: t("explorer.backupsOnDemandOffHere"), from: null, off: true };
     const perDay = effectiveOnDemand(held, tenantPerDay);
     if (perDay === null) return null;
-    return { text: `Backups on demand, ${perDay} a day`, from: source === "own" ? "set here" : `as ${tenantName}`, off: false };
+    return { text: t("explorer.backupsOnDemandADay", { perDay }), from: source === "own" ? t("explorer.setHere") : t("explorer.as", { tenantName }), off: false };
 }
 
 /** The line under a database a move took to another server, like "to New MySQL as shop2". */
-export function movedText(to: MovePlace, databaseName: string): string {
-    return to.databaseName === databaseName ? `to ${to.serverName}` : `to ${to.serverName} as ${to.databaseName}`;
+export function movedText(to: MovePlace, databaseName: string, t = english): string {
+    return to.databaseName === databaseName ? t("common.to", { instance: to.serverName }) : t("explorer.toAs", { serverName: to.serverName, databaseName: to.databaseName });
 }
 
 /** What a tenant holds of the server, for its line in the pickers: now, and before. */
@@ -126,12 +127,12 @@ export function holdingOf(tenantId: string, data: Pick<SourceAssignments, "datab
 }
 
 /** The line of a tenant in a picker, like "Has shop_a and shop_b of this server". `range` words a time it held one. */
-export function holdingText(holding: Holding, range: (from: string, until: string) => string): string {
+export function holdingText(holding: Holding, range: (from: string, until: string) => string, t = english): string {
     const [first] = holding.before;
-    const held = first ? `held ${first.name} ${range(first.from, first.until)}` : null;
-    if (holding.now.length === 0) return held ? `Has none now · ${held}` : "No database of this server yet";
-    const names = holding.now.length <= 2 ? `${holding.now.join(" and ")} of this server` : `${countOf(holding.now.length, "database")} of this server`;
-    return held ? `Has ${names} · ${held}` : `Has ${names}`;
+    const held = first ? t("explorer.held", { name: first.name, range: range(first.from, first.until) }) : null;
+    if (holding.now.length === 0) return held ? t("explorer.hasNoneNow", { held }) : t("explorer.noDatabaseOfThisServerYet");
+    const names = holding.now.length <= 2 ? t("explorer.ofThisServer", { value: holding.now.join(t("common.and")) }) : t("explorer.ofThisServer", { value: countOf(holding.now.length, "database", undefined, t) });
+    return held ? t("explorer.has", { names, held }) : t("explorer.hasAssignmentModel", { names });
 }
 
 /** How many databases the quick filters of the table leave: every one, the ones given to a tenant, the server's tenant's alone. */
@@ -156,14 +157,14 @@ export function giveChanges(rows: readonly DatabaseOwnerRow[], tenantId: string,
 }
 
 /** Why Take back of several databases leaves one out. Like Nobody else in its row, it takes one a rule gives too. */
-export function takeBackRefusal(row: Pick<DatabaseOwnerRow, "owner">): string | null {
-    return row.owner ? null : "Nobody else has it.";
+export function takeBackRefusal(row: Pick<DatabaseOwnerRow, "owner">, t = english): string | null {
+    return row.owner ? null : t("explorer.nobodyElseHasIt");
 }
 
 /** What Take back of several databases tells before it runs, with what it means for the ones a rule gives. */
-export function takeBackText(rows: readonly Pick<DatabaseOwnerRow, "owner">[], tenantName: string): string {
+export function takeBackText(rows: readonly Pick<DatabaseOwnerRow, "owner">[], tenantName: string, t = english): string {
     const byRule = rows.some((row) => row.owner?.via === "rule");
-    return `From now on only ${tenantName} sees them. The tenants keep their backups of before.${byRule ? " No rule gives them again until they are given by name." : ""}`;
+    return t("explorer.fromNowOnOnlySeesThem", { tenantName, detail: byRule ? t("explorer.noRuleGivesThemAgainUntil") : "" });
 }
 
 /** How many databases of the server a tenant holds once the given ones are its. */
@@ -253,7 +254,7 @@ export interface RuleEffect {
 export function rulePreview(
     data: Pick<SourceAssignments, "databases" | "rules"> & Partial<Pick<SourceAssignments, "assignments">>,
     input: { pattern: string; tenantId: string | null; priority: number },
-    now: Date
+    now: Date, t = english
 ): RuleEffect[] {
     const pattern = input.pattern.trim();
     if (!pattern) return [];
@@ -261,19 +262,19 @@ export function rulePreview(
         .filter((row) => matchesPattern(pattern, row.name))
         .map((row): RuleEffect => {
             if (row.owner?.via === "assignment") {
-                return { name: row.name, outcome: "keeps", reason: `stays with ${row.owner.tenantName}, assigned by name` };
+                return { name: row.name, outcome: "keeps", reason: t("explorer.keepsByName", { name: row.owner.tenantName }) };
             }
             // A database taken back or moved away is given to nobody here by a rule.
             const back = !row.owner && currentAssignment(data.assignments ?? [], row.name);
-            if (back && back.tenantId === null) return { name: row.name, outcome: "keeps", reason: "taken back, no rule gives it" };
+            if (back && back.tenantId === null) return { name: row.name, outcome: "keeps", reason: t("explorer.takenBackByOwner") };
             const moved = !row.owner && endedAssignments(data.assignments ?? []).find((entry) => entry.databaseName === row.name)?.movedTo;
-            if (moved) return { name: row.name, outcome: "keeps", reason: `moved ${movedText(moved, row.name)}, no rule gives it here` };
+            if (moved) return { name: row.name, outcome: "keeps", reason: t("explorer.keepsMoved", { where: movedText(moved, row.name, t) }) };
             // A new rule is the youngest, so it loses every tie.
             const rival = ruleFor(data.rules, row.name, now);
             if (rival && rival.priority >= input.priority) {
                 return rival.tenantId === input.tenantId
-                    ? { name: row.name, outcome: "keeps", reason: `${rival.tenantName} has it already, rule ${rival.pattern}` }
-                    : { name: row.name, outcome: "keeps", reason: `stays with ${rival.tenantName}, rule ${rival.pattern} ranks higher` };
+                    ? { name: row.name, outcome: "keeps", reason: t("explorer.alreadyAssigned", { tenant: rival.tenantName, pattern: rival.pattern }) }
+                    : { name: row.name, outcome: "keeps", reason: t("explorer.higherPriorityRule", { tenant: rival.tenantName, pattern: rival.pattern }) };
             }
             return { name: row.name, outcome: "gains" };
         });
@@ -287,6 +288,6 @@ export function endedAssignments(assignments: readonly AssignmentRow[]): (Assign
 }
 
 /** The toast after a database changed hands. */
-export function changeText(databaseName: string, tenantName: string | null): string {
-    return tenantName ? `${databaseName} belongs to ${tenantName} now` : `${databaseName} belongs to nobody else now`;
+export function changeText(databaseName: string, tenantName: string | null, t = english): string {
+    return tenantName ? t("explorer.belongsToNow", { databaseName, tenantName }) : t("explorer.belongsToNobodyElseNow", { databaseName });
 }

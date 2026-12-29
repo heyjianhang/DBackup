@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Building2 } from "lucide-react";
@@ -46,6 +47,7 @@ interface TenantColumns<TData> {
  * which holds the rows of every tenant from inside a tenant too.
  */
 export function useTenantColumns<TData>(tenantIdOf: (row: TData) => string | null | undefined, rows?: readonly TData[], options: { always?: boolean } = {}): TenantColumns<TData> {
+    const t = useTranslations();
     const { allTenants } = useTenantView();
     // The tenants the viewer may open, and on the Platform the others it names too.
     const tenants = useNamedTenants();
@@ -57,23 +59,23 @@ export function useTenantColumns<TData>(tenantIdOf: (row: TData) => string | nul
         return {
             id: TENANT_COLUMN_ID,
             accessorFn: (row) => tenantIdOf(row) ?? "",
-            header: "Tenant",
-            meta: { label: "Tenant" },
+            header: t("nav.tenant"),
+            meta: { label: t("nav.tenant") },
             enableSorting: true,
             sortingFn: (a, b, id) => compareTenantNames((tenantId) => nameOf(tenantId), a.getValue<string>(id), b.getValue<string>(id)),
             filterFn: (row, id, value: string[]) => matchesTenants(row.getValue<string>(id), value),
             cell: ({ row }) => <TenantCell name={nameOf(tenantIdOf(row.original))} />,
         };
-    }, [shown, nameOf, tenantIdOf]);
+    }, [shown, nameOf, tenantIdOf, t]);
 
     const filter = useMemo<DataTableFilterableColumn<TData> | null>(() => {
         if (!shown) return null;
         return {
             id: TENANT_COLUMN_ID,
-            title: "Tenant",
+            title: t("nav.tenant"),
             options: tenantFilterOptions(tenants, rows?.map(tenantIdOf)),
         };
-    }, [shown, tenants, rows, tenantIdOf]);
+    }, [shown, tenants, rows, tenantIdOf, t]);
 
     return useMemo(() => ({ allTenants, nameOf, column, filter }), [allTenants, nameOf, column, filter]);
 }

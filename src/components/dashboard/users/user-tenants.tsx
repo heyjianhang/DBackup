@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { Building2 } from "lucide-react";
 import { TenantTileMark } from "@/components/tenant/tenant-pick";
 import type { DataTableFilterableColumn } from "@/components/ui/data-table";
@@ -43,21 +45,23 @@ export const onPlatform = (user: Pick<UserRow, "superAdmin" | "platformGroup" | 
 
 /** A quiet "Platform only" for an account of the platform in no tenant, which is fine. */
 export function PlatformOnlyTag({ className }: { className?: string }) {
+    const t = useTranslations();
     return (
-        <span className={cn("inline-flex h-5.5 items-center text-xs whitespace-nowrap text-muted-foreground", className)} title="Runs the platform through its platform group, in no tenant of its own">
-            Platform only
+        <span className={cn("inline-flex h-5.5 items-center text-xs whitespace-nowrap text-muted-foreground", className)} title={t("users.runsThePlatformThroughItsPlatform")}>
+            {t("users.platformOnly")}
         </span>
     );
 }
 
 /** A dashed amber "No tenant", since such an account signs in and sees nothing. */
 export function NoTenantTag({ className }: { className?: string }) {
+    const t = useTranslations();
     return (
         <span
             className={cn("inline-flex h-5.5 items-center rounded-md border border-dashed border-warning/60 px-2 text-xs font-medium whitespace-nowrap text-warning", className)}
-            title="Signs in, but sees and does nothing until someone adds them to a tenant"
+            title={t("users.signsInButSeesAndDoesUserTenants")}
         >
-            No tenant
+            {t("common.noTenant")}
         </span>
     );
 }
@@ -88,18 +92,18 @@ export function TenantsCell({ tenants, nameOf, platform = false, className }: { 
 export const tenantsAccessor = tenantIdsOf;
 
 /** The Tenant filter, with the tenants some account works in and No tenant. */
-export function tenantFilter(users: readonly UserRow[], nameOf: TenantNameOf): DataTableFilterableColumn<UserRow> {
+export function tenantFilter(users: readonly UserRow[], nameOf: TenantNameOf, t = english): DataTableFilterableColumn<UserRow> {
     const ids = new Set(users.flatMap((user) => (user.tenants ?? []).map((role) => role.tenantId)));
     const options = namedTenants([...ids].map((tenantId) => ({ tenantId, group: { id: "", name: "" } })), nameOf);
     return {
         id: "tenants",
-        title: "Tenant",
-        note: "The numbers count the users",
-        unavailableLabel: "No users with the other filters",
+        title: t("nav.tenant"),
+        note: t("users.theNumbersCountTheUsers"),
+        unavailableLabel: t("users.noUsersWithTheOtherFilters"),
         options: [
             ...options.map((role) => ({ value: role.tenantId, label: role.tenantName, lead: <TenantTileMark name={role.tenantName} className="size-4 rounded text-[8px]" /> })),
             ...(users.some((user) => (user.tenants ?? []).length === 0)
-                ? [{ value: NO_TENANT, label: "No tenant", lead: <Building2 className="size-4 shrink-0 text-warning" /> }]
+                ? [{ value: NO_TENANT, label: t("common.noTenant"), lead: <Building2 className="size-4 shrink-0 text-warning" /> }]
                 : []),
         ],
     };

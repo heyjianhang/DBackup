@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
@@ -15,6 +16,7 @@ const log = logger.child({ component: "dashboard-run-job" });
  */
 /** Start a job, and follow its run on its page when the user wants that. `from` names where the page leads back to. */
 export function useRunJob(from: RunOrigin = "overview") {
+    const t = useTranslations();
     const router = useRouter();
     const { autoRedirectOnJobStart } = useUserPreferences();
     const [startingJobId, setStartingJobId] = useState<string | null>(null);
@@ -25,10 +27,10 @@ export function useRunJob(from: RunOrigin = "overview") {
             const res = await fetch(`/api/jobs/${jobId}/run`, { method: "POST" });
             const data = await res.json();
             if (!data.success) {
-                toast.error(`Could not start ${jobName}: ${data.error ?? "unknown error"}`);
+                toast.error(t("common.couldNotStart", { name: jobName, value: data.error ?? t("common.unknownError") }));
                 return;
             }
-            toast.success(`${jobName} started`);
+            toast.success(t("history.startedToast", { name: jobName }));
             if (data.executionId && autoRedirectOnJobStart) {
                 router.push(runHref(data.executionId, from));
             } else {
@@ -36,11 +38,11 @@ export function useRunJob(from: RunOrigin = "overview") {
             }
         } catch (error) {
             log.error("Starting a job from the dashboard failed", { jobId }, error instanceof Error ? error : undefined);
-            toast.error("The run request failed");
+            toast.error(t("common.theRunRequestFailed"));
         } finally {
             setStartingJobId(null);
         }
-    }, [router, autoRedirectOnJobStart, from]);
+    }, [router, autoRedirectOnJobStart, from, t]);
 
     return { runJob, startingJobId };
 }

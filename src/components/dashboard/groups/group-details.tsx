@@ -1,5 +1,7 @@
 "use client";
 
+import { permissionSentences } from "@/i18n/access";
+import { useTranslations } from "@/i18n/client";
 import { ArrowRight, Copy, Pencil, Plus, UserPlus, type LucideIcon } from "lucide-react";
 import { Section } from "@/components/adapter/connection-details-sections";
 import { BackupRowMenu } from "@/components/dashboard/storage/explorer/backup-menus";
@@ -11,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { usePageModel } from "@/hooks/use-page-model";
-import { accessSentences, summarizeAccess } from "@/lib/auth/access-summary";
+import { summarizeAccess } from "@/lib/auth/access-summary";
 import { LEVEL_LABELS, levelOf, rankOf, SUMMARY_AREAS } from "@/lib/auth/permission-areas";
 import { cn } from "@/lib/utils";
 import type { GroupDetails as GroupDetailsModel, GroupHistoryEntry, GroupMember, GroupRow } from "@/services/user/groups-types";
@@ -49,6 +51,7 @@ export function GroupDetails(props: GroupDetailsProps) {
 }
 
 function Content({ group, onEdit, onDuplicate, onMove, onAddPeople, groupsMenu, version }: GroupDetailsProps & { group: GroupRow }) {
+    const t = useTranslations();
     const { model: details } = usePageModel<GroupDetailsModel>(`/api/groups/${encodeURIComponent(group.id)}?v=${version}`, "The group could not be loaded.");
     const shown = details?.id === group.id ? details : null;
     const held = new Set(group.permissions);
@@ -63,14 +66,14 @@ function Content({ group, onEdit, onDuplicate, onMove, onAddPeople, groupsMenu, 
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                             <SheetTitle className="truncate text-lg font-semibold">{group.name}</SheetTitle>
                             <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                {countWord(group.members.length, "member", "members")}
+                                {countWord(group.members.length, "member", "members", t)}
                             </span>
                         </div>
                         <SheetDescription className="truncate text-sm text-muted-foreground">
                             <MadeText group={group} />
                             {group.changed && (
                                 <>
-                                    {" · changed "}
+                                    {t("groups.changed")}
                                     <RelativeTime date={group.changed.at} />
                                 </>
                             )}
@@ -82,13 +85,13 @@ function Content({ group, onEdit, onDuplicate, onMove, onAddPeople, groupsMenu, 
                         {onEdit && isEditable(group) && (
                             <Button variant="outline" size="sm" onClick={() => onEdit(group)}>
                                 <Pencil />
-                                Edit
+                                {t("common.edit")}
                             </Button>
                         )}
                         {onDuplicate && (
                             <Button variant="outline" size="sm" onClick={() => onDuplicate(group)}>
                                 <Copy />
-                                Duplicate
+                                {t("common.duplicate")}
                             </Button>
                         )}
                         {groupsMenu.length > 0 && <BackupRowMenu name={group.name} groups={groupsMenu} variant="outline" align="start" />}
@@ -98,16 +101,16 @@ function Content({ group, onEdit, onDuplicate, onMove, onAddPeople, groupsMenu, 
 
             <ScrollArea className="min-h-0 flex-1">
                 <div className="space-y-6 p-5">
-                    <Section title="Access">
-                        <p className="text-sm leading-relaxed">{accessSentences(summary).join(" ")}</p>
+                    <Section title={t("common.access")}>
+                        <p className="text-sm leading-relaxed">{permissionSentences(summary, t).join(" ")}</p>
                         <p className="text-xs text-muted-foreground">
-                            {permissionCount(group)} of {TOTAL_PERMISSIONS} permissions
+                            {t("common.permissionTotal", { active: permissionCount(group), total: TOTAL_PERMISSIONS })}
                         </p>
                     </Section>
 
                     <Section
-                        title="By area"
-                        aside={!onEdit || group.superAdmin ? undefined : group.fromPlatform ? "The platform changes it" : isOwnGroup(group) ? "You are in it, another admin changes it" : "Edit to change"}
+                        title={t("groups.byArea")}
+                        aside={!onEdit || group.superAdmin ? undefined : group.fromPlatform ? t("groups.thePlatformChangesIt") : isOwnGroup(group) ? t("groups.youAreInItAnotherAdmin") : t("common.editToChange")}
                     >
                         <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
                             {SUMMARY_AREAS.map((area) => {
@@ -128,16 +131,16 @@ function Content({ group, onEdit, onDuplicate, onMove, onAddPeople, groupsMenu, 
                     </Section>
 
                     <Section
-                        title="Members"
+                        title={t("common.members")}
                         aside={onAddPeople ? (
                             <button type="button" onClick={() => onAddPeople(group)} className="inline-flex items-center gap-1 rounded-sm font-medium text-foreground outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring/50">
                                 <UserPlus className="size-3.5" aria-hidden="true" />
-                                Add people
+                                {t("groups.addPeople")}
                             </button>
                         ) : undefined}
                     >
                         {group.members.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">Nobody is in it yet.</p>
+                            <p className="text-sm text-muted-foreground">{t("groups.nobodyIsInItYet")}</p>
                         ) : (
                             <ul className="divide-y border-y">
                                 {group.members.map((member) => (
@@ -153,7 +156,7 @@ function Content({ group, onEdit, onDuplicate, onMove, onAddPeople, groupsMenu, 
                                         {onMove && !member.isYou && (
                                             <Button variant="ghost" size="sm" onClick={() => onMove(group, member)}>
                                                 <ArrowRight />
-                                                Move
+                                                {t("common.move")}
                                             </Button>
                                         )}
                                     </li>
@@ -162,11 +165,11 @@ function Content({ group, onEdit, onDuplicate, onMove, onAddPeople, groupsMenu, 
                         )}
                     </Section>
 
-                    <Section title="Changes" aside={shown ? `the audit log keeps ${shown.auditDays} days` : undefined}>
+                    <Section title={t("common.changes")} aside={shown ? t("common.theAuditLogKeepsDays", { keptDays: shown.auditDays }) : undefined}>
                         {!shown ? (
                             <LinesSkeleton rows={2} />
                         ) : shown.history.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">{group.superAdmin ? "Built in, it never changes." : "Nothing in the audit log."}</p>
+                            <p className="text-sm text-muted-foreground">{group.superAdmin ? t("groups.builtInItNeverChanges") : t("groups.nothingInTheAuditLog")}</p>
                         ) : (
                             <ul className="space-y-0.5">
                                 {shown.history.map((entry) => <HistoryLine key={entry.id} entry={entry} />)}

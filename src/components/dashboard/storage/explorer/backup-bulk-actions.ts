@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { Lock, LockOpen, Trash2 } from "lucide-react";
 import type { BulkAction } from "@/components/ui/data-table";
 import type { BulkResult } from "@/lib/core/bulk";
@@ -25,11 +26,11 @@ function perRun(result: BulkResult, runs: BackupRun[], at: string[]): BulkResult
  * the destinations of the filter. `scopeName` names those destinations in the confirmation. A backup
  * of a shared database is its provider's, which keeps lock and delete, so none of them takes it.
  */
-export function backupBulkActions(canDelete: boolean, at: string[], scopeName: string): BulkAction<ListRun>[] {
+export function backupBulkActions(canDelete: boolean, at: string[], scopeName: string, t = english): BulkAction<ListRun>[] {
     if (!canDelete) return [];
     const run = (action: "delete" | "lock" | "unlock") => async (rows: ListRun[]) =>
         perRun(await bulkAcross(action, rows.flatMap((row) => targetsOf(row, at))), rows, at);
-    const unreachable = (row: ListRun) => (isSharedRun(row) ? `${row.shared.database.providerName} keeps it` : targetsOf(row, at).length === 0 ? "No copy of it there" : null);
+    const unreachable = (row: ListRun) => (isSharedRun(row) ? t("backups.keepsIt", { providerName: row.shared.database.providerName }) : targetsOf(row, at).length === 0 ? t("backups.noCopyOfItThere") : null);
     return [
         {
             id: "lock",
@@ -37,7 +38,7 @@ export function backupBulkActions(canDelete: boolean, at: string[], scopeName: s
             icon: Lock,
             isAvailable: (rows) => rows.some((row) => !isLocked(row, at)),
             itemName: (row) => row.file.name,
-            ineligible: (row) => unreachable(row) ?? (isLocked(row, at) ? "Already locked" : null),
+            ineligible: (row) => unreachable(row) ?? (isLocked(row, at) ? t("backups.alreadyLocked") : null),
             run: run("lock"),
         },
         {
@@ -46,7 +47,7 @@ export function backupBulkActions(canDelete: boolean, at: string[], scopeName: s
             icon: LockOpen,
             isAvailable: (rows) => rows.some((row) => isLocked(row, at)),
             itemName: (row) => row.file.name,
-            ineligible: (row) => unreachable(row) ?? (isLocked(row, at) ? null : "Not locked"),
+            ineligible: (row) => unreachable(row) ?? (isLocked(row, at) ? null : t("backups.notLocked")),
             run: run("unlock"),
         },
         {
@@ -55,13 +56,13 @@ export function backupBulkActions(canDelete: boolean, at: string[], scopeName: s
             icon: Trash2,
             variant: "destructive",
             itemName: (row) => row.file.name,
-            itemDetail: (row) => count(targetsOf(row, at).length, "copy", "copies"),
+            itemDetail: (row) => count(targetsOf(row, at).length, "copy", "copies", t),
             // A locked backup was protected on purpose. The server refuses it as well.
-            ineligible: (row) => unreachable(row) ?? (isLocked(row, at) ? "Locked, unlock it first" : null),
+            ineligible: (row) => unreachable(row) ?? (isLocked(row, at) ? t("backups.lockedUnlockItFirst") : null),
             confirm: {
-                title: (rows) => `Delete ${rows.length} backup${rows.length === 1 ? "" : "s"}?`,
-                description: () => (at.length > 0 ? `This removes them from ${scopeName}.` : "This removes every copy of them, at every destination of their job."),
-                confirmLabel: "Delete",
+                title: (rows) => t("backups.deleteBackup", { count: rows.length, suffix: rows.length === 1 ? "" : "s" }),
+                description: () => (at.length > 0 ? t("backups.thisRemovesThemFrom", { scopeName }) : t("backups.thisRemovesEveryCopyOfThem")),
+                confirmLabel: t("common.delete"),
             },
             run: run("delete"),
         },

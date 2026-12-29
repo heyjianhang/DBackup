@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { Lock, Users } from "lucide-react";
 import { UserAvatar } from "@/components/dashboard/users/user-cells";
 import { AVAILABLE_PERMISSIONS } from "@/lib/auth/permissions";
@@ -22,7 +24,7 @@ export function GroupTile({ group, size = "md" }: { group: Pick<GroupRow, "super
     );
 }
 
-export const countWord = (value: number, one: string, many: string) => `${value.toLocaleString()} ${value === 1 ? one : many}`;
+export const countWord = (value: number, one: string, many: string, t = english) => t.count(value, one, many);
 
 /** How many permissions a group holds, all of them for the group with every permission. */
 export const permissionCount = (group: Pick<GroupRow, "superAdmin" | "permissions">) =>
@@ -30,7 +32,8 @@ export const permissionCount = (group: Pick<GroupRow, "superAdmin" | "permission
 
 /** The first members as faces on top of each other, then how many there are. */
 export function MemberFaces({ members, max = 4, className }: { members: GroupMember[]; max?: number; className?: string }) {
-    if (members.length === 0) return <span className={cn("text-sm text-muted-foreground", className)}>nobody yet</span>;
+    const t = useTranslations();
+    if (members.length === 0) return <span className={cn("text-sm text-muted-foreground", className)}>{t("common.nobodyYet")}</span>;
     return (
         <span className={cn("flex min-w-0 items-center gap-2", className)} title={members.map((member) => member.name).join(", ")}>
             <span className="flex shrink-0" aria-hidden="true">
@@ -40,13 +43,14 @@ export function MemberFaces({ members, max = 4, className }: { members: GroupMem
                     </span>
                 ))}
             </span>
-            <span className="truncate text-sm whitespace-nowrap">{countWord(members.length, "member", "members")}</span>
+            <span className="truncate text-sm whitespace-nowrap">{countWord(members.length, "member", "members", t)}</span>
         </span>
     );
 }
 
 /** The share of the permissions as a bar and a count, like "19 of 39". */
 export function ShareBar({ count }: { count: number }) {
+    const t = useTranslations();
     return (
         <span className="flex items-center gap-2.5 whitespace-nowrap">
             <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted" aria-hidden="true">
@@ -54,7 +58,7 @@ export function ShareBar({ count }: { count: number }) {
             </span>
             <span className="text-sm tabular-nums">
                 {count}
-                <span className="text-muted-foreground"> of {TOTAL_PERMISSIONS}</span>
+                <span className="text-muted-foreground"> {t("common.of")} {TOTAL_PERMISSIONS}</span>
             </span>
         </span>
     );
@@ -71,22 +75,23 @@ export function LevelDots({ rank, className }: { rank: number; className?: strin
     );
 }
 
-const SHORT: Record<string, string> = {
-    connections: "Con",
-    jobs: "Job",
-    backups: "Bak",
-    history: "His",
-    templates: "Tpl",
-    vault: "Vlt",
-    users: "Usr",
-    "api-keys": "Key",
-    audit: "Aud",
-    settings: "Set",
-    "tenant-settings": "Tnt",
-};
+const localizedShort = localized<Record<string, string>>((t) => ({
+    connections: t("groups.con"),
+    jobs: t("common.job"),
+    backups: t("groups.bak"),
+    history: t("groups.his"),
+    templates: t("groups.tpl"),
+    vault: t("groups.vlt"),
+    users: t("groups.usr"),
+    "api-keys": t("common.key"),
+    audit: t("groups.aud"),
+    settings: t("groups.set"),
+    "tenant-settings": t("groups.tnt"),
+}));
 
 /** The level of every area as a small column of four bars, for the cards and the first step of New group. */
 export function LevelStrip({ permissions, fullAccess = false, className }: { permissions: readonly string[]; fullAccess?: boolean; className?: string }) {
+    const t = useTranslations();
     const held = new Set(permissions);
     return (
         <div className={cn("grid auto-cols-fr grid-flow-col gap-0.5", className)}>
@@ -100,7 +105,7 @@ export function LevelStrip({ permissions, fullAccess = false, className }: { per
                                 <span key={index} className={cn("h-1 rounded-sm", index < rank ? "bg-foreground/85" : "bg-foreground/10")} />
                             ))}
                         </span>
-                        <span className="max-w-full truncate text-[10px] text-muted-foreground" aria-hidden="true">{SHORT[area.id] ?? area.label}</span>
+                        <span className="max-w-full truncate text-[10px] text-muted-foreground" aria-hidden="true">{localizedShort(t)[area.id] ?? area.label}</span>
                         <span className="sr-only">{`${area.label}: ${LEVEL_LABELS[level]}`}</span>
                     </div>
                 );

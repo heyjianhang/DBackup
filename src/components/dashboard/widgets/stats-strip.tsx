@@ -1,3 +1,6 @@
+"use client";
+
+import { useTranslations } from "@/i18n/client";
 import { cn, formatBytes, formatDuration } from "@/lib/utils";
 import type { DashboardStrip } from "@/services/dashboard/types";
 
@@ -26,28 +29,29 @@ function Stat({ label, value, valueClassName, extra }: StatProps) {
  * first, activity second.
  */
 export function StatsStrip({ strip }: { strip: DashboardStrip }) {
+    const t = useTranslations();
     const [backedUpValue, backedUpUnit] = formatBytes(strip.backedUp24h, 1).split(" ");
 
     return (
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border shadow-sm md:grid-cols-4 xl:grid-cols-8">
-            <Stat label="Total jobs" value={strip.totalJobs.toLocaleString()} />
-            <Stat label="Active schedules" value={strip.activeSchedules.toLocaleString()} />
-            <Stat label="Encrypted jobs" value={strip.encryptedJobs.toLocaleString()} extra={`of ${strip.totalJobs.toLocaleString()}`} />
+            <Stat label={t("widgets.totalJobs")} value={strip.totalJobs.toLocaleString()} />
+            <Stat label={t("widgets.activeSchedules")} value={strip.activeSchedules.toLocaleString()} />
+            <Stat label={t("widgets.encryptedJobs")} value={strip.encryptedJobs.toLocaleString()} extra={t("common.ofConnectionStrip", { count: strip.totalJobs.toLocaleString() })} />
             <Stat
-                label="Offline connections"
+                label={t("widgets.offlineConnections")}
                 value={strip.offlineConnections.toLocaleString()}
                 valueClassName={strip.offlineConnections > 0 ? "text-warning" : undefined}
-                extra={`of ${strip.connections.toLocaleString()}`}
+                extra={t("common.ofConnectionStrip", { count: strip.connections.toLocaleString() })}
             />
             <Stat
-                label="Running now"
+                label={t("common.runningNow")}
                 value={strip.runningNow.toLocaleString()}
                 valueClassName={strip.runningNow > 0 ? "text-info" : undefined}
-                extra={strip.queuedNow > 0 ? `+${strip.queuedNow} queued` : undefined}
+                extra={strip.queuedNow > 0 ? t("widgets.queued", { queuedNow: strip.queuedNow }) : undefined}
             />
-            <Stat label="Succeeded, 24h" value={strip.succeeded24h.toLocaleString()} />
-            <Stat label="Backed up, 24h" value={backedUpValue} extra={backedUpUnit} />
-            <Stat label="Avg duration" value={strip.avgDurationMs === null ? "-" : formatDuration(strip.avgDurationMs)} />
+            <Stat label={t("widgets.succeeded24h")} value={strip.succeeded24h.toLocaleString()} />
+            <Stat label={t("widgets.backedUp24h")} value={backedUpValue} extra={backedUpUnit} />
+            <Stat label={t("widgets.avgDuration")} value={strip.avgDurationMs === null ? "-" : formatDuration(strip.avgDurationMs)} />
         </div>
     );
 }

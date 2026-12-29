@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { CirclePause, CirclePlay, Trash2 } from "lucide-react";
 import type { BulkAction, BulkTrash } from "@/components/ui/data-table";
 import { requestBulk } from "@/lib/bulk-request";
@@ -7,7 +8,7 @@ import type { JobListItem } from "@/services/jobs/job-list-service";
  * What a selection of jobs can do at once. Nothing without the right to change jobs. A delete moves
  * them to Recently deleted, `trash` holds how long and the Undo.
  */
-export function jobBulkActions(canManage: boolean, trash: Omit<BulkTrash<JobListItem>, "permanentLine">): BulkAction<JobListItem>[] {
+export function jobBulkActions(canManage: boolean, trash: Omit<BulkTrash<JobListItem>, "permanentLine">, t = english): BulkAction<JobListItem>[] {
     if (!canManage) return [];
 
     const run = (action: "delete" | "enable" | "disable", rows: JobListItem[], permanently = false) =>
@@ -38,15 +39,15 @@ export function jobBulkActions(canManage: boolean, trash: Omit<BulkTrash<JobList
             variant: "destructive",
             itemName: (job) => job.name,
             confirm: {
-                title: (rows) => `Delete ${rows.length} job${rows.length === 1 ? "" : "s"}?`,
-                description: () => "Backups the jobs already stored stay where they are.",
-                confirmLabel: "Delete",
+                title: (rows) => t("jobs.deleteJob", { count: rows.length, suffix: rows.length === 1 ? "" : "s" }),
+                description: () => t("jobs.backupsTheJobsAlreadyStoredStay"),
+                confirmLabel: t("common.delete"),
             },
             trash: {
                 ...trash,
                 permanentLine: (rows) => (rows.length === 1
-                    ? "It skips Recently deleted. Its runs stay in History without the job."
-                    : "They skip Recently deleted. Their runs stay in History without their job."),
+                    ? t("jobs.itSkipsRecentlyDeletedItsRuns")
+                    : t("jobs.theySkipRecentlyDeletedTheirRuns")),
             },
             run: (rows, { permanently }) => run("delete", rows, permanently),
         },

@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getViewer, getUserPermissions } from "@/lib/auth/access-control";
 import { redirectWithoutTenant } from "@/app/dashboard/no-tenant-redirect";
@@ -7,7 +8,10 @@ import { RestoreAllTenants } from "./restore-all-tenants";
 import { RestoreClient } from "./restore-client";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Restore" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("restore.data") };
+}
 
 export default async function RestorePage() {
     await redirectWithoutTenant();

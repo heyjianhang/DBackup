@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { RefreshCw, Trash } from "lucide-react";
 import { toast } from "sonner";
@@ -22,21 +24,21 @@ const IN_USE_MS = 60 * 60_000;
 const inUse = (key: ApiKeyRow, now: number) => key.lastUsedAt !== null && now - Date.parse(key.lastUsedAt) <= IN_USE_MS;
 
 /** When the key was last used and what it started then, who it acts as and when it was made. */
-function facts(key: ApiKeyRow) {
+function facts(key: ApiKeyRow, t = english) {
     return [
         {
-            label: "Last used",
+            label: t("apikeys.lastUsed"),
             value: key.lastUsedAt ? (
                 <>
                     <RelativeTime date={key.lastUsedAt} />
-                    {key.lastRun?.job && `, started ${key.lastRun.job}`}
+                    {key.lastRun?.job && t("apikeys.startedApiKeyConfirmDialogs", { job: key.lastRun.job })}
                 </>
             ) : (
                 "never"
             ),
         },
-        { label: "Acts as", value: key.isMine ? `${key.owner.name} (you)` : key.owner.name },
-        { label: "Made", value: <DateDisplay date={key.createdAt} format="P" /> },
+        { label: t("apikeys.actsAs"), value: key.isMine ? `${key.owner.name} (you)` : key.owner.name },
+        { label: t("common.made"), value: <DateDisplay date={key.createdAt} format="P" /> },
     ];
 }
 
@@ -50,6 +52,7 @@ interface RotateProps {
 
 /** Asks before a key gets a new secret, amber since whatever uses it fails until it has the new one. */
 export function ApiKeyRotateDialog({ apiKey, now, onClose, onRotated }: RotateProps) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
 
     const confirm = async () => {
@@ -60,11 +63,11 @@ export function ApiKeyRotateDialog({ apiKey, now, onClose, onRotated }: RotatePr
                 onRotated({ name: apiKey.name, rawKey: result.data.rawKey, templateId: null, permissions: apiKey.effective, rotated: true });
                 return;
             }
-            toast.error(result.error || "The key could not be rotated.");
+            toast.error(result.error || t("apikeys.theKeyCouldNotBeRotated"));
         } catch (error) {
             // Without the right to change API keys the actions throw instead of answering.
             log.warn("Rotating an API key failed", { apiKeyId: apiKey.id }, wrapError(error));
-            toast.error("The key could not be rotated.");
+            toast.error(t("apikeys.theKeyCouldNotBeRotated"));
         }
         setPending(false);
     };
@@ -73,19 +76,19 @@ export function ApiKeyRotateDialog({ apiKey, now, onClose, onRotated }: RotatePr
         <ConfirmDialog
             open
             onOpenChange={(open) => !open && onClose()}
-            title={`Rotate ${apiKey.name}?`}
-            note="The old secret stops working at once"
-            description={`${apiKey.name} gets a new secret. The old one stops working at once, so whatever uses it fails until it has the new one.`}
+            title={t("apikeys.rotateApiKeyConfirmDialogs", { name: apiKey.name })}
+            note={t("apikeys.theOldSecretStopsWorkingAt")}
+            description={t("apikeys.getsANewSecretTheOld", { name: apiKey.name })}
             icon={RefreshCw}
             tone="warning"
-            confirmLabel="Rotate key"
+            confirmLabel={t("apikeys.rotateKey")}
             isPending={pending}
             onConfirm={confirm}
             className="sm:max-w-xl"
         >
-            <FactList facts={facts(apiKey)} columns={1} />
+            <FactList facts={facts(apiKey, t)} columns={1} />
             {inUse(apiKey, now) && (
-                <Notice tone="warning">It is in use right now. Change the secret wherever it is used right after, or rotate when nothing runs.</Notice>
+                <Notice tone="warning">{t("apikeys.itIsInUseRightNow")}</Notice>
             )}
         </ConfirmDialog>
     );
@@ -100,6 +103,7 @@ interface DeleteProps {
 
 /** Asks before a key is deleted. */
 export function ApiKeyDeleteDialog({ apiKey, now, onClose, onDeleted }: DeleteProps) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
 
     const confirm = async () => {
@@ -107,14 +111,14 @@ export function ApiKeyDeleteDialog({ apiKey, now, onClose, onDeleted }: DeletePr
         try {
             const result = await deleteApiKey(apiKey.id);
             if (result.success) {
-                toast.success(`${apiKey.name} deleted`);
+                toast.success(t("common.deleted", { name: apiKey.name }));
                 onDeleted();
                 return;
             }
-            toast.error(result.error || "The key could not be deleted.");
+            toast.error(result.error || t("common.theKeyCouldNotBeDeleted"));
         } catch (error) {
             log.warn("Deleting an API key failed", { apiKeyId: apiKey.id }, wrapError(error));
-            toast.error("The key could not be deleted.");
+            toast.error(t("common.theKeyCouldNotBeDeleted"));
         }
         setPending(false);
     };
@@ -123,19 +127,19 @@ export function ApiKeyDeleteDialog({ apiKey, now, onClose, onDeleted }: DeletePr
         <ConfirmDialog
             open
             onOpenChange={(open) => !open && onClose()}
-            title={`Delete ${apiKey.name}?`}
-            note="Cannot be undone"
-            description="Whatever uses it is refused from its next request. The runs it started stay in History."
+            title={t("common.deleteApiKeyConfirmDialogs", { name: apiKey.name })}
+            note={t("restore.undo")}
+            description={t("apikeys.whateverUsesItIsRefusedFrom")}
             icon={Trash}
             destructive
-            confirmLabel="Delete key"
+            confirmLabel={t("common.deleteKey")}
             isPending={pending}
             onConfirm={confirm}
             className="sm:max-w-xl"
         >
-            <FactList facts={facts(apiKey)} columns={1} />
+            <FactList facts={facts(apiKey, t)} columns={1} />
             {inUse(apiKey, now) && apiKey.state === "enabled" && (
-                <Notice tone="warning">It is in use right now. Disable it first to see what stops, a disabled key can be enabled again.</Notice>
+                <Notice tone="warning">{t("apikeys.itIsInUseRightNowApiKeyConfirmDialogs")}</Notice>
             )}
         </ConfirmDialog>
     );

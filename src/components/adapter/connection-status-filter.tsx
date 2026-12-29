@@ -1,18 +1,20 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { QuickFilter } from "@/components/ui/quick-filter";
 import type { AdapterConfig } from "./types";
 import { isAirGapped } from "@/lib/core/air-gap";
 
 export type StatusFilter = "all" | "online" | "issues" | "unused" | "provided";
 
-const OPTIONS: Record<StatusFilter, { label: string; dot?: string }> = {
-    all: { label: "All" },
-    online: { label: "Online", dot: "bg-success" },
-    issues: { label: "Issues", dot: "bg-destructive" },
-    unused: { label: "Unused" },
-    provided: { label: "Provided" },
-};
+const localizedOptions = localized<Record<StatusFilter, { label: string; dot?: string }>>((t) => ({
+    all: { label: t("history.all") },
+    online: { label: t("common.online"), dot: "bg-success" },
+    issues: { label: t("adapter.issues"), dot: "bg-destructive" },
+    unused: { label: t("common.unused") },
+    provided: { label: t("common.provided") },
+}));
 
 /** Another tenant gives it to this one: a destination or a channel it shares, or a server with databases of this tenant. */
 export function isProvidedRow(config: AdapterConfig): boolean {
@@ -62,12 +64,13 @@ interface ConnectionStatusFilterProps {
 
 /** Quick filters with their counts, beside the search. */
 export function ConnectionStatusFilter({ value, onChange, configs, withHealth }: ConnectionStatusFilterProps) {
+    const t = useTranslations();
     return (
         <QuickFilter
-            aria-label="Filter by status"
+            aria-label={t("common.filterByStatus")}
             value={effectiveStatusFilter(value, configs, withHealth)}
             onChange={onChange}
-            options={statusFilterOptions(configs, withHealth).map((option) => ({ value: option, ...OPTIONS[option], count: configs.filter((config) => matchesStatus(config, option)).length }))}
+            options={statusFilterOptions(configs, withHealth).map((option) => ({ value: option, ...localizedOptions(t)[option], count: configs.filter((config) => matchesStatus(config, option)).length }))}
         />
     );
 }

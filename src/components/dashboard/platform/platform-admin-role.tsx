@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState, type ReactNode } from "react";
 import { ShieldMinus, ShieldPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -19,10 +21,10 @@ import { logger } from "@/lib/logging/logger";
 const log = logger.child({ component: "platform-admin-role" });
 
 /** "Make platform admin", or "No platform admin any more" for an account that is one, in the amber of a warning. */
-export function platformAdminAction(isPlatformAdmin: boolean, onSelect: () => void): BackupAction {
+export function platformAdminAction(isPlatformAdmin: boolean, onSelect: () => void, t = english): BackupAction {
     return isPlatformAdmin
-        ? { id: "admin-off", label: "No platform admin any more", icon: ShieldMinus, onSelect, tone: "warning" }
-        : { id: "admin-on", label: "Make platform admin", icon: ShieldPlus, onSelect, tone: "warning" };
+        ? { id: "admin-off", label: t("platform.noPlatformAdminAnyMore"), icon: ShieldMinus, onSelect, tone: "warning" }
+        : { id: "admin-on", label: t("platform.makePlatformAdmin"), icon: ShieldPlus, onSelect, tone: "warning" };
 }
 
 interface PlatformAdminConfirmDialogProps {
@@ -39,26 +41,27 @@ interface PlatformAdminConfirmDialogProps {
 
 /** Asks before an account becomes a platform admin or stops being one, in the tone of a warning. */
 export function PlatformAdminConfirmDialog({ name, on, tenantName, pending, onClose, onConfirm }: PlatformAdminConfirmDialogProps) {
+    const t = useTranslations();
     const common = { open: true, onOpenChange: (open: boolean) => !open && onClose(), isPending: pending, onConfirm, tone: "warning" as const };
     return on ? (
         <ConfirmDialog
             {...common}
             icon={ShieldPlus}
-            title={`Make ${name} a platform admin?`}
-            note="Opens every tenant"
-            description="A platform admin sees and changes every tenant, creates and deletes them, and decides the sign-in providers, the configuration restore and the download of the database."
-            confirmLabel="Make platform admin"
+            title={t("platform.makeAPlatformAdmin", { name })}
+            note={t("platform.opensEveryTenant")}
+            description={t("platform.aPlatformAdminSeesAndChanges")}
+            confirmLabel={t("platform.makePlatformAdmin")}
         />
     ) : (
         <ConfirmDialog
             {...common}
             icon={ShieldMinus}
-            title={`Take the platform admin role from ${name}?`}
-            note="Keeps the tenants they are a member of"
+            title={t("platform.takeThePlatformAdminRoleFrom", { name })}
+            note={t("platform.keepsTheTenantsTheyAreA")}
             description={tenantName
-                ? `${name} keeps ${tenantName} and every other tenant they are a member of, each with its group, and no longer opens the rest.`
-                : `${name} keeps every tenant they are a member of, each with its group, and no longer opens the rest or the Platform.`}
-            confirmLabel="Take it back"
+                ? t("platform.keepsAndEveryOtherTenantThey", { name, tenantName })
+                : t("platform.keepsEveryTenantTheyAreA", { name })}
+            confirmLabel={t("platform.takeItBack")}
         />
     );
 }
@@ -76,6 +79,7 @@ export interface PlatformAdminChange {
  * reason, which shows as a toast.
  */
 export function usePlatformAdminRole(onChanged: () => void): { ask: (change: PlatformAdminChange) => void; dialog: ReactNode } {
+    const t = useTranslations();
     const [asked, setAsked] = useState<PlatformAdminChange | null>(null);
     const [pending, setPending] = useState(false);
 
@@ -87,13 +91,13 @@ export function usePlatformAdminRole(onChanged: () => void): { ask: (change: Pla
                 toast.error(result.error);
                 return;
             }
-            toast.success(change.on ? `${change.name} is a platform admin now` : `${change.name} is no platform admin any more`);
+            toast.success(change.on ? t("common.isAPlatformAdminNow", { name: change.name }) : t("common.isNoPlatformAdminAnyMore", { name: change.name }));
             setAsked(null);
             onChanged();
         } catch (error: unknown) {
             // Anyone but a platform admin is refused with a throw.
             log.warn("Changing a platform admin failed", { userId: change.userId }, wrapError(error));
-            toast.error("The role could not be changed.");
+            toast.error(t("platform.theRoleCouldNotBeChanged"));
         } finally {
             setPending(false);
         }

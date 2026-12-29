@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { ChevronRight, Database } from "lucide-react";
 import { count } from "@/components/dashboard/storage/explorer/explorer-format";
@@ -23,6 +24,7 @@ interface InstanceDatabasesProps {
  * folded into one line at the end. A click reads the keys of one beside.
  */
 export function InstanceDatabases({ database, picked, onPick, reading, onRead }: InstanceDatabasesProps) {
+    const t = useTranslations();
     const empty = emptyLogicalNames(database);
     const [search, setSearch] = useState("");
     const [unfolded, setUnfolded] = useState(() => picked !== null && empty.includes(picked));
@@ -36,13 +38,13 @@ export function InstanceDatabases({ database, picked, onPick, reading, onRead }:
     return (
         <div className={PANE}>
             <PaneHead
-                title="Databases"
-                sub={empty.length > 0 && database.logical.length > 0 ? `${total}, the empty ones folded` : count(total, "database")}
-                refreshLabel="Count the keys again"
+                title={t("common.databases")}
+                sub={empty.length > 0 && database.logical.length > 0 ? t("explorer.theEmptyOnesFolded", { total }) : count(total, "database", undefined, t)}
+                refreshLabel={t("explorer.countTheKeysAgain")}
                 busy={reading}
                 onRefresh={onRead}
             />
-            <PaneSearch value={search} onChange={setSearch} placeholder="Search databases" />
+            <PaneSearch value={search} onChange={setSearch} placeholder={t("common.searchDatabases")} />
             <PaneScroll>
                 <ul className="space-y-0.5 px-2 pb-2">
                     {held.map((entry) => (
@@ -50,7 +52,7 @@ export function InstanceDatabases({ database, picked, onPick, reading, onRead }:
                             key={entry.name}
                             icon={Database}
                             name={`db${entry.name}`}
-                            sub={count(entry.keys, "key")}
+                            sub={count(entry.keys, "key", undefined, t)}
                             aside={<span className="shrink-0 text-xs tabular-nums">{compactCount(entry.keys)}</span>}
                             picked={picked === entry.name}
                             onPick={() => onPick(entry.name)}
@@ -65,15 +67,15 @@ export function InstanceDatabases({ database, picked, onPick, reading, onRead }:
                                 className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-muted-foreground outline-none hover:bg-muted/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                             >
                                 <ChevronRight className={cn("size-3.5 shrink-0 transition-transform", unfolded && "rotate-90")} aria-hidden="true" />
-                                <span className="shrink-0">{count(empty.length, "empty database")}</span>
-                                <span className="ml-auto min-w-0 truncate">{foldedNames(empty)}</span>
+                                <span className="shrink-0">{count(empty.length, "empty database", undefined, t)}</span>
+                                <span className="ml-auto min-w-0 truncate">{foldedNames(empty, t)}</span>
                             </button>
                         </li>
                     )}
                     {shownEmpty.map((name) => (
-                        <PaneRow key={name} icon={Database} name={`db${name}`} sub="No key when last counted" picked={picked === name} onPick={() => onPick(name)} />
+                        <PaneRow key={name} icon={Database} name={`db${name}`} sub={t("explorer.noKeyWhenLastCounted")} picked={picked === name} onPick={() => onPick(name)} />
                     ))}
-                    {held.length === 0 && shownEmpty.length === 0 && term && <li className="px-2.5 py-6 text-center text-sm text-muted-foreground">No database matches the search.</li>}
+                    {held.length === 0 && shownEmpty.length === 0 && term && <li className="px-2.5 py-6 text-center text-sm text-muted-foreground">{t("explorer.noDatabaseMatchesTheSearch")}</li>}
                 </ul>
             </PaneScroll>
         </div>

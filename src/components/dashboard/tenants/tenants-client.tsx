@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRightLeft, Building2, Eye, Loader2, Plus, Trash } from "lucide-react";
@@ -56,6 +57,7 @@ const holdsNothing = (row: TenantListRow) => row.connections === 0 && row.jobs =
  * stays. `?open=<id>` opens the members of a tenant, like after New tenant in the head of the sidebar.
  */
 export function TenantsClient({ rows, activeTenantId, viewerId, canManage, managedIds = null, canCreate = canManage, viewerPlatformAdmin, through = null, initialLayout = null }: TenantsClientProps) {
+    const t = useTranslations();
     const router = useRouter();
     const pathname = usePathname();
     const openInTenant = useOpenInTenant();
@@ -96,12 +98,12 @@ export function TenantsClient({ rows, activeTenantId, viewerId, canManage, manag
             {row.id !== activeTenantId && (
                 <Button variant="outline" size="sm" onClick={() => handlers.onOpen(row)} disabled={opening !== null}>
                     {opening === row.id ? <Loader2 className="animate-spin" /> : <ArrowRightLeft />}
-                    Open
+                    {t("common.open")}
                 </Button>
             )}
-            <BackupRowMenu name={row.name} groups={tenantActions(row, activeTenantId, handlersOf(row))} />
+            <BackupRowMenu name={row.name} groups={tenantActions(row, activeTenantId, handlersOf(row), t)} />
         </>
-    )), [activeTenantId, handlers, handlersOf, opening]);
+    ), t), [activeTenantId, handlers, handlersOf, opening, t]);
 
     const managesAny = rows.some(manages);
     const bulkActions = useMemo<BulkAction<TenantListRow>[]>(() => managesAny ? [{
@@ -110,19 +112,19 @@ export function TenantsClient({ rows, activeTenantId, viewerId, canManage, manag
         icon: Trash,
         variant: "destructive",
         itemName: (row) => row.name,
-        itemDetail: (row) => countOf(row.members, "member"),
+        itemDetail: (row) => countOf(row.members, "member", undefined, t),
         // Delete of one asks first what goes with it, which Delete of several cannot.
-        ineligible: (row) => deleteRefusal(row, activeTenantId) ?? (holdsNothing(row) ? null : "Holds connections, jobs or people, delete it on its own"),
+        ineligible: (row) => deleteRefusal(row, activeTenantId, t) ?? (holdsNothing(row) ? null : t("tenants.holdsConnectionsJobsOrPeopleDelete")),
         confirm: {
-            title: (picked) => `Delete ${countOf(picked.length, "tenant")}?`,
-            description: () => "They hold no connections, jobs or people, so only their name, groups and templates go.",
-            confirmLabel: "Delete",
+            title: (picked) => t("common.deleteApiKeyConfirmDialogs", { name: countOf(picked.length, "tenant", undefined, t) }),
+            description: () => t("tenants.theyHoldNoConnectionsJobsOr"),
+            confirmLabel: t("common.delete"),
         },
         run: (picked) => unwrapBulkAction(bulkDeleteTenants(picked.map((row) => row.id))),
-    }] : [], [managesAny, activeTenantId]);
+    }] : [], [managesAny, activeTenantId, t]);
 
     const { failed, partial } = troubledTenants(rows);
-    const attention = attentionOf("destructive", failed, "had a backup fail", "had a backup fail") ?? attentionOf("warning", partial, "missed a copy", "missed a copy");
+    const attention = attentionOf("destructive", failed, t("tenants.hadABackupFail"), t("tenants.hadABackupFail")) ?? attentionOf("warning", partial, t("tenants.missedACopy"), t("tenants.missedACopy"));
     // The row of the dialog is read from the list each time, so it shows the tenant as saved.
     const edited = editing ? rows.find((row) => row.id === editing.id) ?? null : null;
 
@@ -131,18 +133,18 @@ export function TenantsClient({ rows, activeTenantId, viewerId, canManage, manag
             {/* One tab for the one list, so the row reads like the pages with several lists. */}
             <PageHead>
                 <Tabs value="tenants" className="min-w-0 flex-1">
-                    <PageTabs tabs={[{ value: "tenants", label: "Tenants", icon: Building2, attention }]} value="tenants" onValueChange={() => undefined} label="Tenant list" />
+                    <PageTabs tabs={[{ value: "tenants", label: t("common.tenants"), icon: Building2, attention }]} value="tenants" onValueChange={() => undefined} label={t("tenants.tenantList")} />
                 </Tabs>
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                     {canCreate ? (
-                        <Button tone="create" onClick={() => setCreating(true)} aria-label="New tenant">
+                        <Button tone="create" onClick={() => setCreating(true)} aria-label={t("common.newTenant")}>
                             <Plus />
-                            <span className="hidden sm:inline">New tenant</span>
+                            <span className="hidden sm:inline">{t("common.newTenant")}</span>
                         </Button>
                     ) : canManage ? null : (
                         <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
                             <Eye className="size-4" aria-hidden="true" />
-                            {through ? `Read only, through ${through}` : "Read only"}
+                            {through ? t("tenants.readOnlyThrough", { through }) : t("common.readOnly")}
                         </span>
                     )}
                 </div>
@@ -154,7 +156,7 @@ export function TenantsClient({ rows, activeTenantId, viewerId, canManage, manag
                 columns={columns}
                 data={rows}
                 searchKey="name"
-                searchPlaceholder="Search tenants"
+                searchPlaceholder={t("common.searchTenants")}
                 getRowId={(row) => row.id}
                 enableRowSelection={managesAny}
                 isRowSelectable={(row) => !row.isHome && row.id !== activeTenantId && manages(row)}
@@ -165,7 +167,7 @@ export function TenantsClient({ rows, activeTenantId, viewerId, canManage, manag
                 activeRowId={editing?.id ?? null}
                 onRefresh={() => router.refresh()}
                 renderRowMenu={(row, bulk) => (
-                    <BackupContextMenu tile={<TenantTile home={row.isHome} logo={row.logo} />} title={row.name} note={tenantNote(row)} groups={tenantActions(row, activeTenantId, handlersOf(row))} bulk={bulk} />
+                    <BackupContextMenu tile={<TenantTile home={row.isHome} logo={row.logo} />} title={row.name} note={tenantNote(row, t)} groups={tenantActions(row, activeTenantId, handlersOf(row), t)} bulk={bulk} />
                 )}
             />
 

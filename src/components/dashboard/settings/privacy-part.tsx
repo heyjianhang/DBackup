@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { FileJson } from "lucide-react";
 import { savePrivacySettingsAction } from "@/app/actions/settings/privacy-settings";
 import { SwitchList, SwitchRow } from "@/components/adapter/setting-switches";
@@ -8,9 +10,10 @@ import type { PrivacySettings } from "@/services/system/settings-types";
 import { PartFrame, SaveBar, useSettingsFrame, usePartSave, usePartValues } from "./settings-frame";
 import { changesOf } from "./settings-values";
 
-export const PRIVACY_FIELDS = {
-    includeActorInMetadata: { label: "Name who started a backup in its metadata" },
-} as const;
+export const localizedPrivacyFields = localized((t) => ({
+    includeActorInMetadata: { label: t("settings.nameWhoStartedABackupIn") },
+} as const));
+export const PRIVACY_FIELDS = localizedPrivacyFields(english);
 
 /** The part of a `.meta.json` that the switch changes, with the name of the viewer as the example. */
 export function triggerSample(includeActor: boolean, actor: string): string {
@@ -21,6 +24,7 @@ export function triggerSample(includeActor: boolean, actor: string): string {
 
 /** Whether the metadata beside a backup names who started it, with that part of the file as it comes out. */
 export function PrivacyPart({ saved, viewerName }: { saved: PrivacySettings; viewerName: string }) {
+    const t = useTranslations();
     const { readOnly } = useSettingsFrame();
     const form = usePartValues("privacy", saved);
     const save = usePartSave("privacy");
@@ -34,8 +38,8 @@ export function PrivacyPart({ saved, viewerName }: { saved: PrivacySettings; vie
                 <fieldset disabled={readOnly} className="min-w-0" data-setting="privacy.actor">
                     <SwitchList>
                         <SwitchRow
-                            title="Name who started a backup in its metadata"
-                            description="The person or API key goes into the .meta.json beside each backup. That file is not encrypted, anyone who reads the destination reads it."
+                            title={t("settings.nameWhoStartedABackupIn")}
+                            description={t("settings.thePersonOrAPIKeyGoes")}
                             checked={values.includeActorInMetadata}
                             onCheckedChange={(checked) => set("includeActorInMetadata", checked)}
                         />
@@ -51,13 +55,13 @@ export function PrivacyPart({ saved, viewerName }: { saved: PrivacySettings; vie
                     />
                     <p className="text-xs text-muted-foreground">
                         {values.includeActorInMetadata
-                            ? "A backup on its schedule names the Scheduler, one through the API the name of its key."
-                            : "Off, the file only says whether a schedule, a person or an API key started the backup."}
+                            ? t("settings.aBackupOnItsScheduleNames")
+                            : t("settings.offTheFileOnlySaysWhether")}
                     </p>
                 </div>
             </PartFrame>
             <SaveBar
-                changes={changesOf(form.base, values, PRIVACY_FIELDS)}
+                changes={changesOf(form.base, values, localizedPrivacyFields(t), t)}
                 saving={save.saving}
                 onDiscard={form.discard}
                 onSave={() => save.run(() => savePrivacySettingsAction(values), form.commit)}

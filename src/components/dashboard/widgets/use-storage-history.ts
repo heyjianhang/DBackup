@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import { logger } from "@/lib/logging/logger";
 import type { StorageSnapshotEntry } from "@/services/dashboard-service";
@@ -18,6 +19,7 @@ export type StorageHistoryResult =
  * of another destination counts as loading, so a new destination needs no reset.
  */
 export function useStorageHistory(configId: string, enabled = true): StorageHistoryResult | null {
+    const t = useTranslations();
     const [result, setResult] = useState<StorageHistoryResult | null>(null);
 
     useEffect(() => {
@@ -30,18 +32,18 @@ export function useStorageHistory(configId: string, enabled = true): StorageHist
                 setResult(
                     json.success
                         ? { configId, loadedAt: Date.now(), entries: json.data }
-                        : { configId, error: json.error || "Failed to load history" }
+                        : { configId, error: json.error || t("widgets.failedToLoadHistory") }
                 );
             })
             .catch((error: unknown) => {
                 if (ignore) return;
                 log.error("Loading the storage history failed", { configId }, error instanceof Error ? error : undefined);
-                setResult({ configId, error: "Failed to load history" });
+                setResult({ configId, error: t("widgets.failedToLoadHistory") });
             });
         return () => {
             ignore = true;
         };
-    }, [configId, enabled]);
+    }, [configId, enabled, t]);
 
     return result?.configId === configId ? result : null;
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { domainOfEmail, isEmailDomain } from "@/lib/auth/sso-domain";
 import { wrapError } from "@/lib/logging/errors";
@@ -13,13 +15,13 @@ const log = logger.child({ component: "use-domain-provider" });
 const LOOKUP_DELAY_MS = 400;
 
 /** Asks the server which provider a domain goes to, null for none. Throws when it could not tell. */
-export async function lookUpDomainProvider(domain: string): Promise<DomainProvider | null> {
+export async function lookUpDomainProvider(domain: string, t = english): Promise<DomainProvider | null> {
     const response = await fetch("/api/login/provider", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ domain }),
     });
-    if (!response.ok) throw new Error(`The lookup answered ${response.status}`);
+    if (!response.ok) throw new Error(t("auth.theLookupAnswered", { status: response.status }));
     const body = (await response.json()) as { success?: boolean; data?: { provider?: DomainProvider | null } };
     return body.success ? body.data?.provider ?? null : null;
 }
@@ -30,13 +32,14 @@ export async function lookUpDomainProvider(domain: string): Promise<DomainProvid
  * for the email on Continue and waits for the server when it was not asked yet.
  */
 export function useDomainProvider(email: string, providers: LoginProvider[], routing: boolean) {
+    const t = useTranslations();
     const asked = useRef(new Map<string, Promise<DomainProvider | null>>());
     const [found, setFound] = useState<{ domain: string; provider: DomainProvider | null } | null>(null);
 
     const ask = useCallback((domain: string): Promise<DomainProvider | null> => {
         const known = asked.current.get(domain);
         if (known) return known;
-        const pending = lookUpDomainProvider(domain).catch((error: unknown) => {
+        const pending = lookUpDomainProvider(domain, t).catch((error: unknown) => {
             // Asked again next time, a failure is no answer.
             log.warn("Looking up the provider of a domain failed", {}, wrapError(error));
             asked.current.delete(domain);
@@ -44,7 +47,7 @@ export function useDomainProvider(email: string, providers: LoginProvider[], rou
         });
         asked.current.set(domain, pending);
         return pending;
-    }, []);
+    }, [t]);
 
     const local = providerOfEmail(providers, email);
     const domain = domainOfEmail(email);

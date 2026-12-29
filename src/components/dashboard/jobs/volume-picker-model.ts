@@ -2,6 +2,7 @@
  * The volume picker of the job form as plain data: which part of the list a volume goes into,
  * what the filter finds, and what the job reads in which order with what it stops.
  */
+import { english } from "@/i18n/translate";
 import { groupVolumes } from "@/lib/adapters/storage/docker/grouping";
 import type { DockerVolumeEntry, DockerVolumeUser } from "@/lib/adapters/storage/docker/inventory";
 
@@ -14,11 +15,11 @@ export interface VolumeSection {
     volumes: DockerVolumeEntry[];
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const plural = (count: number, word: string, t = english) => t.count(count, word);
 
 /** Joins names like a sentence does: "a", "a and b", "a, b and c". */
-export function listOf(names: string[]): string {
-    return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+export function listOf(names: string[], t = english): string {
+    return names.length <= 1 ? (names[0] ?? "") : t("common.andConnectionDeleteDialog", { value: names.slice(0, -1).join(", "), value2: names[names.length - 1] });
 }
 
 /** A 64 character name of an anonymous volume, cut to its ends. */
@@ -31,7 +32,7 @@ export function shortName(volume: Pick<DockerVolumeEntry, "name" | "anonymous">)
  * unticked. Then each Compose project, the named volumes of none, the anonymous ones, and last the
  * ones no container mounts, which only show when asked for.
  */
-export function volumeSections(volumes: DockerVolumeEntry[], missing: string[]): VolumeSection[] {
+export function volumeSections(volumes: DockerVolumeEntry[], missing: string[], t = english): VolumeSection[] {
     const stacks = new Map<string, DockerVolumeEntry[]>();
     const plain: DockerVolumeEntry[] = [];
     const anonymous: DockerVolumeEntry[] = [];
@@ -46,16 +47,16 @@ export function volumeSections(volumes: DockerVolumeEntry[], missing: string[]):
     const sections: VolumeSection[] = [];
     if (missing.length > 0) {
         const gone = missing.map((name) => ({ name, anonymous: /^[0-9a-f]{64}$/.test(name), stack: null, createdAt: null, users: [] }));
-        sections.push({ key: "missing", kind: "missing", title: "No longer on this host", volumes: gone });
+        sections.push({ key: "missing", kind: "missing", title: t("jobs.noLongerOnThisHost"), volumes: gone });
     }
     for (const [stack, list] of [...stacks].sort(([a], [b]) => a.localeCompare(b))) {
         // The named volumes of a project first, its anonymous ones after them.
         const ordered = [...list].sort((a, b) => Number(a.anonymous) - Number(b.anonymous) || a.name.localeCompare(b.name));
         sections.push({ key: `stack:${stack}`, kind: "stack", title: stack, volumes: ordered });
     }
-    if (plain.length > 0) sections.push({ key: "plain", kind: "plain", title: "No stack", volumes: plain });
-    if (anonymous.length > 0) sections.push({ key: "anonymous", kind: "anonymous", title: "Anonymous", volumes: anonymous });
-    if (unused.length > 0) sections.push({ key: "unused", kind: "unused", title: "Not in use", volumes: unused });
+    if (plain.length > 0) sections.push({ key: "plain", kind: "plain", title: t("jobs.noStack"), volumes: plain });
+    if (anonymous.length > 0) sections.push({ key: "anonymous", kind: "anonymous", title: t("jobs.anonymous"), volumes: anonymous });
+    if (unused.length > 0) sections.push({ key: "unused", kind: "unused", title: t("jobs.notInUse"), volumes: unused });
     return sections;
 }
 
@@ -76,21 +77,21 @@ function containersOf(users: DockerVolumeUser[]): { running: string[]; stopped: 
 }
 
 /** What a part of the list holds, next to its title. */
-export function sectionMeta(section: VolumeSection, shown: number): string {
+export function sectionMeta(section: VolumeSection, shown: number, t = english): string {
     const total = section.volumes.length;
-    if (shown < total) return `${shown} of ${total} match`;
-    const volumes = plural(total, "volume");
-    if (section.kind === "missing") return `${volumes} of the job`;
-    if (section.kind === "unused") return `${volumes} · no container mounts ${total === 1 ? "it" : "them"}`;
-    if (section.kind === "anonymous") return `${volumes} · named by Docker, shown by the container that mounts ${total === 1 ? "it" : "them"}`;
+    if (shown < total) return t("jobs.ofMatch", { shown, total });
+    const volumes = plural(total, "volume", t);
+    if (section.kind === "missing") return t("jobs.ofTheJob", { volumes });
+    if (section.kind === "unused") return t("jobs.noContainerMounts", { volumes, inflection: total === 1 ? "it" : "them" });
+    if (section.kind === "anonymous") return t("jobs.namedByDockerShownByThe", { volumes, inflection: total === 1 ? "it" : "them" });
 
     const { running, stopped } = containersOf(section.volumes.flatMap((volume) => volume.users));
     const count = running.length + stopped.length;
     const state =
-        count === 0 ? "no container mounts them"
-        : stopped.length === 0 ? `${plural(count, "container")} running`
-        : running.length === 0 ? `${plural(count, "container")} stopped`
-        : `${running.length} of ${plural(count, "container")} running`;
+        count === 0 ? t("jobs.noContainerMountsThem")
+        : stopped.length === 0 ? t("jobs.runningVolumePickerModel", { items: plural(count, "container", t) })
+        : running.length === 0 ? t("jobs.stoppedVolumePickerModel", { items: plural(count, "container", t) })
+        : t("jobs.ofRunning", { count: running.length, items: plural(count, "container", t) });
     return section.kind === "stack" ? `Compose · ${volumes} · ${state}` : `${volumes} · ${state}`;
 }
 
@@ -137,25 +138,25 @@ export function planGroups(entries: PlanEntry[], volumeOf: (name: string) => Doc
 }
 
 /** What a step of the run does to the containers. */
-export function groupText(group: PlanGroup): string {
+export function groupText(group: PlanGroup, t = english): string {
     const { running, stopped } = group;
-    if (running.length === 0 && stopped.length === 0) return group.volumes.length === 1 ? "No container mounts it" : "No container mounts them";
-    if (group.live) return running.length > 0 ? "Read while in use, nothing stops" : "Read as it is, no container runs";
+    if (running.length === 0 && stopped.length === 0) return group.volumes.length === 1 ? t("jobs.noContainerMountsIt") : t("jobs.noContainerMountsThemVolumePickerModel");
+    if (group.live) return running.length > 0 ? t("jobs.readWhileInUseNothingStops") : t("jobs.readAsItIsNoContainer");
     const parts: string[] = [];
-    if (running.length > 0) parts.push(`Stops ${listOf(running)}`);
-    if (stopped.length > 0) parts.push(`${listOf(stopped)} ${stopped.length === 1 ? "is stopped and stays" : "are stopped and stay"} stopped`);
+    if (running.length > 0) parts.push(t("jobs.stops", { listOf: listOf(running, t) }));
+    if (stopped.length > 0) parts.push(t("jobs.stoppedVolumePickerModelAlt", { listOf: listOf(stopped, t), detail: stopped.length === 1 ? t("jobs.isStoppedAndStays") : t("jobs.areStoppedAndStay") }));
     return parts.join(". ");
 }
 
 /** The whole run in a line: how many volumes, how big together, and how many containers stop. */
-export function planSummary(groups: PlanGroup[], sizeOf: (name: string) => number | undefined, formatSize: (bytes: number) => string): string {
+export function planSummary(groups: PlanGroup[], sizeOf: (name: string) => number | undefined, formatSize: (bytes: number) => string, t = english): string {
     const volumes = groups.flatMap((group) => group.volumes);
     const sizes = volumes.map((volume) => sizeOf(volume.name));
     const stopping = groups.filter((group) => !group.live).flatMap((group) => group.running);
     const steps = groups.filter((group) => !group.live && group.running.length > 0).length;
-    const parts = [plural(volumes.length, "volume")];
+    const parts = [plural(volumes.length, "volume", t)];
     if (sizes.every((size) => size !== undefined)) parts.push(formatSize(sizes.reduce<number>((sum, size) => sum + (size ?? 0), 0)));
-    if (stopping.length === 0) parts.push("no container stops");
-    else parts.push(`${plural(stopping.length, "running container")} ${stopping.length === 1 ? "stops" : "stop"}${steps > 1 ? ", one group at a time" : ""}`);
+    if (stopping.length === 0) parts.push(t("jobs.noContainerStops"));
+    else parts.push(`${plural(stopping.length, "running container", t)} ${stopping.length === 1 ? "stops" : "stop"}${steps > 1 ? t("jobs.oneGroupAtATime") : ""}`);
     return parts.join(" · ");
 }

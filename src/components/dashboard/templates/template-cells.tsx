@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import Link from "next/link";
 import { ArrowUpRight, Bell, CalendarClock, FileText, Filter, Lock, Star, Timer, type LucideIcon } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -34,7 +35,9 @@ export function KindTile({ kind, size = "md" }: { kind: TemplateKind; size?: key
 }
 
 /** The mark of a default: a filled star in the color of the text, since a default is no status. */
-export function DefaultBadge({ label = "Default" }: { label?: string }) {
+export function DefaultBadge({ label: labelProp }: { label?: string }) {
+    const t = useTranslations();
+    const label = labelProp ?? t("common.default");
     return (
         <Badge variant="outline" className="gap-1 font-medium">
             <Star className="size-3 fill-current" aria-hidden="true" />
@@ -44,10 +47,11 @@ export function DefaultBadge({ label = "Default" }: { label?: string }) {
 }
 
 export function BuiltInBadge() {
+    const t = useTranslations();
     return (
         <Badge variant="outline" className="gap-1 font-normal text-muted-foreground">
             <Lock className="size-3" aria-hidden="true" />
-            Built in
+            {t("common.builtIn")}
         </Badge>
     );
 }
@@ -88,7 +92,9 @@ export function UsageStack({ entries, empty, className }: { entries: StackEntry[
 const asJob = (job: TemplateJob) => ({ kind: "job" as const, sourceType: job.sourceType, hasFolders: job.hasFolders });
 
 /** The jobs that use a template. */
-export function JobsStack({ jobs, empty = "no job", className }: { jobs: TemplateJob[]; empty?: string; className?: string }) {
+export function JobsStack({ jobs, empty: emptyProp, className }: { jobs: TemplateJob[]; empty?: string; className?: string }) {
+    const t = useTranslations();
+    const empty = emptyProp ?? t("common.noJob");
     return (
         <UsageStack
             className={className}
@@ -100,11 +106,12 @@ export function JobsStack({ jobs, empty = "no job", className }: { jobs: Templat
 
 /** The destinations a retention policy reaches, each connection once. */
 export function DestinationStack({ uses, className }: { uses: RetentionUse[]; className?: string }) {
+    const t = useTranslations();
     const seen = new Map(uses.map((use) => [use.destinationId, use]));
     return (
         <UsageStack
             className={className}
-            empty="no destination"
+            empty={t("templates.noDestination")}
             entries={[...seen.values()].map((use) => ({
                 key: use.destinationId,
                 logo: <AdapterIcon adapterId={use.adapterId} className="size-3" />,

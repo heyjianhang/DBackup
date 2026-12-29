@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { CircleCheck, Download, Eye, TriangleAlert } from "lucide-react";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ interface KeyCardProps {
 
 /** An encryption key on a phone: what encrypts with it, what it protects and whether it is in a recovery kit. */
 export function KeyCard({ keyRow, onOpen, actions, onKit, onReveal }: KeyCardProps) {
+    const t = useTranslations();
     const kit = keyRow.kit;
     return (
         <div
@@ -40,18 +42,18 @@ export function KeyCard({ keyRow, onOpen, actions, onKit, onReveal }: KeyCardPro
                         >
                             {keyRow.name}
                         </button>
-                        <p className="truncate text-xs text-muted-foreground">{keyRow.description || "no description"}</p>
+                        <p className="truncate text-xs text-muted-foreground">{keyRow.description || t("vault.noDescription")}</p>
                     </div>
                     <div className="-mt-1 -mr-2">{actions}</div>
                 </div>
                 <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
-                    <dt className="text-muted-foreground">Key ID</dt>
+                    <dt className="text-muted-foreground">{t("vault.keyID")}</dt>
                     <dd><KeyIdText keyId={keyRow.keyId} /></dd>
-                    <dt className="text-muted-foreground">Encrypts</dt>
+                    <dt className="text-muted-foreground">{t("vault.encrypts")}</dt>
                     <dd className="min-w-0"><JobStack jobs={keyRow.jobs} configBackup={keyRow.configBackup} /></dd>
-                    <dt className="text-muted-foreground">Protects</dt>
+                    <dt className="text-muted-foreground">{t("vault.protects")}</dt>
                     <dd className="truncate">
-                        {keyRow.backups > 0 ? `${count(keyRow.backups, "backup")} at ${count(keyRow.destinations.length, "destination")}` : "no backup"}
+                        {keyRow.backups > 0 ? t("common.at", { detail: count(keyRow.backups, "backup", undefined, t), time: count(keyRow.destinations.length, "destination", undefined, t) }) : t("common.noBackup")}
                     </dd>
                 </dl>
                 <DestinationShare destinations={keyRow.destinations} total={keyRow.backups} rows={false} />
@@ -60,24 +62,24 @@ export function KeyCard({ keyRow, onOpen, actions, onKit, onReveal }: KeyCardPro
                 {kit ? (
                     <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                         <CircleCheck className="size-3.5 shrink-0 text-success" aria-hidden="true" />
-                        <span className="truncate">In a kit, <RelativeTime date={kit.at} /></span>
+                        <span className="truncate">{t("vault.inAKit")} <RelativeTime date={kit.at} /></span>
                     </span>
                 ) : (
                     <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-warning">
                         <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">Never in a recovery kit</span>
+                        <span className="truncate">{t("vault.neverInARecoveryKit")}</span>
                     </span>
                 )}
                 <span className="ml-auto shrink-0">
                     {!kit && onKit ? (
                         <Button variant="outline" size="sm" onClick={() => onKit(keyRow)}>
                             <Download />
-                            Download kit
+                            {t("vault.downloadKit")}
                         </Button>
                     ) : kit && onReveal ? (
                         <Button variant="ghost" size="sm" onClick={() => onReveal(keyRow)}>
                             <Eye />
-                            Reveal key
+                            {t("vault.revealKey")}
                         </Button>
                     ) : null}
                 </span>

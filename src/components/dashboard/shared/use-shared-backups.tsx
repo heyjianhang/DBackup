@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSharedOverview } from "@/app/actions/tenant/shared-databases";
 import type { SharedListSource } from "@/components/dashboard/storage/explorer/shared-list-parts";
@@ -13,7 +15,7 @@ import { useSharedActions, type SharedAccess } from "./use-shared-actions";
 
 const log = logger.child({ component: "use-shared-backups" });
 
-const FAILED = "The backups shared with you could not be loaded.";
+const localizedFailed = localized((t) => t("shared.theBackupsSharedWithYouCould"));
 
 interface Loaded {
     data: SharedOverview | null;
@@ -26,6 +28,7 @@ interface Loaded {
  * can do and its panel. A tenant without shared databases asks for nothing.
  */
 export function useSharedBackups({ enabled, ...access }: SharedAccess & { enabled: boolean }) {
+    const t = useTranslations();
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     const [version, setVersion] = useState(0);
     const [reloading, setReloading] = useState(false);
@@ -42,7 +45,7 @@ export function useSharedBackups({ enabled, ...access }: SharedAccess & { enable
             .catch((error: unknown) => {
                 if (ignore) return;
                 log.warn("Loading the shared backups failed", {}, wrapError(error));
-                setLoaded((previous) => ({ data: previous?.data ?? null, error: FAILED }));
+                setLoaded((previous) => ({ data: previous?.data ?? null, error: localizedFailed(t) }));
             })
             .finally(() => {
                 if (!ignore) setReloading(false);
@@ -50,7 +53,7 @@ export function useSharedBackups({ enabled, ...access }: SharedAccess & { enable
         return () => {
             ignore = true;
         };
-    }, [enabled, version]);
+    }, [enabled, version, t]);
 
     const reload = useCallback(() => {
         if (!enabled) return;

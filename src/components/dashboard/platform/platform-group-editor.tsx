@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { Building2, ChevronRight, Globe, Info, Lock } from "lucide-react";
 import { AreaPane } from "@/components/permissions/permission-editor";
@@ -42,6 +43,7 @@ interface PlatformGroupEditorProps {
 }
 
 export function AreaButton({ label, level, on, changed, icon: Icon, onClick }: { label: string; level: string; on: boolean; changed: boolean; icon?: typeof Globe; onClick: () => void }) {
+    const t = useTranslations();
     return (
         <button
             type="button"
@@ -54,7 +56,7 @@ export function AreaButton({ label, level, on, changed, icon: Icon, onClick }: {
         >
             {Icon && <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
             <span className="min-w-0 flex-1 truncate">{label}</span>
-            {changed && <span className="size-1.5 shrink-0 rounded-full bg-tone" aria-label="changed" />}
+            {changed && <span className="size-1.5 shrink-0 rounded-full bg-tone" aria-label={t("common.changedPlatformGroupEditor")} />}
             <span className={cn("shrink-0 text-xs font-normal", level === "None" ? "text-muted-foreground" : "text-foreground")}>{level}</span>
             <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
@@ -90,12 +92,13 @@ export function Eyebrow({ icon: Icon, children }: { icon: typeof Globe; children
  * the area in a `Select` and leaves the summary out.
  */
 export function PlatformGroupEditor(props: PlatformGroupEditorProps) {
+    const t = useTranslations();
     const { fields, name, platform, tenant, scope, tenants, changed, members, builtIn = false, readOnly } = props;
     const [active, setActive] = useState<string>(PLATFORM_AREAS[0].id);
     const platformArea = PLATFORM_AREAS.find((area) => area.id === active);
     const tenantArea = PLATFORM_GROUP_TENANT_AREAS.find((area) => area.id === active);
-    const scopeText = scopeLabel(scope);
-    const tenantsEyebrow = scope.allTenants ? `In the tenants · all ${tenants.length}, new ones too` : `In the tenants · ${scopeText}`;
+    const scopeText = scopeLabel(scope, t);
+    const tenantsEyebrow = scope.allTenants ? t("platform.inTheTenantsAllNewOnes", { count: tenants.length }) : t("platform.inTheTenantsPlatformGroupEditor", { scopeText });
     const levelIn = (area: PermissionArea, held: ReadonlySet<string>) => LEVEL_LABELS[builtIn ? "full" : levelOf(area, held)];
 
     const note = (text: string, lock = false) => (
@@ -104,7 +107,7 @@ export function PlatformGroupEditor(props: PlatformGroupEditorProps) {
             <span>{text}</span>
         </p>
     );
-    const builtInNote = builtIn && note("Every right on the platform and in every tenant, also the ones a later version brings. Nobody edits or deletes this group, and at least one account always keeps it.", true);
+    const builtInNote = builtIn && note(t("platform.everyRightOnThePlatformAnd"), true);
 
     return (
         <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[17rem_minmax(0,1fr)] md:grid-rows-1 lg:grid-cols-[17rem_minmax(0,1fr)_19rem]">
@@ -113,17 +116,17 @@ export function PlatformGroupEditor(props: PlatformGroupEditorProps) {
 
                 <div className="px-3 pb-4 md:hidden">
                     <Select value={active} onValueChange={setActive}>
-                        <SelectTrigger aria-label="Area" className="w-full">
+                        <SelectTrigger aria-label={t("common.area")} className="w-full">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                             <SelectGroup>
-                                <SelectLabel>On the platform</SelectLabel>
+                                <SelectLabel>{t("platform.onThePlatform")}</SelectLabel>
                                 {PLATFORM_AREAS.map((area) => <SelectItem key={area.id} value={area.id}>{area.label} · {levelIn(area, platform)}</SelectItem>)}
                             </SelectGroup>
                             <SelectGroup>
-                                <SelectLabel>In the tenants</SelectLabel>
-                                <SelectItem value={WHERE}>Where · {scopeText}</SelectItem>
+                                <SelectLabel>{t("platform.inTheTenants")}</SelectLabel>
+                                <SelectItem value={WHERE}>{t("platform.wherePlatformGroupEditor")} {scopeText}</SelectItem>
                                 {PLATFORM_GROUP_TENANT_AREAS.map((area) => <SelectItem key={area.id} value={area.id}>{area.label} · {levelIn(area, tenant)}</SelectItem>)}
                             </SelectGroup>
                         </SelectContent>
@@ -131,14 +134,14 @@ export function PlatformGroupEditor(props: PlatformGroupEditorProps) {
                 </div>
 
                 <ScrollArea className="hidden min-h-0 flex-1 md:block">
-                    <nav aria-label="Areas" className="space-y-3 px-3 pb-3">
-                        <Part icon={Globe} title="On the platform" note="the instance itself">
+                    <nav aria-label={t("common.areas")} className="space-y-3 px-3 pb-3">
+                        <Part icon={Globe} title={t("platform.onThePlatform")} note={t("platform.theInstanceItself")}>
                             {PLATFORM_AREAS.map((area) => (
                                 <AreaButton key={area.id} label={area.label} level={levelIn(area, platform)} on={active === area.id} changed={changed?.has(area.id) ?? false} onClick={() => setActive(area.id)} />
                             ))}
                         </Part>
-                        <Part icon={Building2} title="In the tenants" note="on top of their group">
-                            <AreaButton label="Where" icon={scope.allTenants ? Globe : Building2} level={scopeText} on={active === WHERE} changed={changed?.has(WHERE) ?? false} onClick={() => setActive(WHERE)} />
+                        <Part icon={Building2} title={t("platform.inTheTenants")} note={t("platform.onTopOfTheirGroup")}>
+                            <AreaButton label={t("platform.where")} icon={scope.allTenants ? Globe : Building2} level={scopeText} on={active === WHERE} changed={changed?.has(WHERE) ?? false} onClick={() => setActive(WHERE)} />
                             <div className="mx-2 my-1 h-px bg-border" aria-hidden="true" />
                             {PLATFORM_GROUP_TENANT_AREAS.map((area) => (
                                 <AreaButton key={area.id} label={area.label} level={levelIn(area, tenant)} on={active === area.id} changed={changed?.has(area.id) ?? false} onClick={() => setActive(area.id)} />
@@ -157,8 +160,8 @@ export function PlatformGroupEditor(props: PlatformGroupEditorProps) {
                         lockedReason={props.platformLock}
                         withNeeds
                         readOnly={readOnly}
-                        eyebrow={<Eyebrow icon={Globe}>On the platform</Eyebrow>}
-                        note={builtInNote || note("Counts on the platform itself, whichever tenant a member works in.")}
+                        eyebrow={<Eyebrow icon={Globe}>{t("platform.onThePlatform")}</Eyebrow>}
+                        note={builtInNote || note(t("platform.countsOnThePlatformItselfWhichever"))}
                     />
                 ) : tenantArea ? (
                     <AreaPane
@@ -169,7 +172,7 @@ export function PlatformGroupEditor(props: PlatformGroupEditorProps) {
                         withNeeds
                         readOnly={readOnly}
                         eyebrow={<Eyebrow icon={Building2}>{tenantsEyebrow}</Eyebrow>}
-                        note={builtInNote || note("Counts in every tenant of the scope, on top of the group a member has there. It never takes away what a group of a tenant gives.")}
+                        note={builtInNote || note(t("platform.countsInEveryTenantOfThe"))}
                     />
                 ) : (
                     <ScopePane
@@ -179,7 +182,7 @@ export function PlatformGroupEditor(props: PlatformGroupEditorProps) {
                         allLock={props.allLock}
                         tenantLock={props.tenantScopeLock}
                         readOnly={readOnly !== undefined}
-                        eyebrow={<Eyebrow icon={Building2}>In the tenants</Eyebrow>}
+                        eyebrow={<Eyebrow icon={Building2}>{t("platform.inTheTenants")}</Eyebrow>}
                     />
                 )}
             </ScrollArea>

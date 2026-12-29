@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useMemo, useState } from "react";
 import { Building2, Database, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -31,6 +32,7 @@ const PRIORITY_MAX = 1000;
 
 /** The tenant a rule gives to, from the tenants the viewer reaches but the one of the server. */
 function TenantField({ id, data, value, onChange }: { id: string; data: SourceAssignments; value: string | null; onChange: (id: string) => void }) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     const entries = useTenantEntries(data);
     const current = data.customers.find((tenant) => tenant.id === value);
@@ -38,18 +40,18 @@ function TenantField({ id, data, value, onChange }: { id: string; data: SourceAs
         <Popover open={open} onOpenChange={setOpen} modal>
             <PopoverTrigger asChild>
                 <PickTrigger id={id} icon={Building2} leading={current ? <TenantTileMark name={current.name} className="size-5 text-[9px]" /> : undefined} aria-expanded={open} className="h-9 w-full bg-card">
-                    {current ? <span className="truncate">{current.name}</span> : <span className="truncate text-muted-foreground">Pick a tenant</span>}
+                    {current ? <span className="truncate">{current.name}</span> : <span className="truncate text-muted-foreground">{t("common.pickATenant")}</span>}
                 </PickTrigger>
             </PopoverTrigger>
             <PopoverContent tone="pick" align="start" className="w-(--radix-popover-trigger-width) min-w-72 overflow-hidden bg-raised p-0">
                 <PickList
                     icon={Building2}
-                    title="Pick a tenant"
-                    note="It sees the backups of the databases the rule gives"
+                    title={t("common.pickATenant")}
+                    note={t("explorer.itSeesTheBackupsOfThe")}
                     groups={[{ entries }]}
                     value={value}
-                    emptyText="No tenant matches."
-                    searchPlaceholder="Search tenants"
+                    emptyText={t("common.noTenantMatches")}
+                    searchPlaceholder={t("common.searchTenants")}
                     onPick={(picked) => {
                         onChange(picked);
                         setOpen(false);
@@ -75,6 +77,7 @@ interface RuleFormProps {
  * give, and which stay where they are.
  */
 export function RuleForm({ serverId, serverName, data, onCancel, onAdded }: RuleFormProps) {
+    const t = useTranslations();
     const { formatDate, timezone } = useDateFormatter();
     const [pattern, setPattern] = useState("");
     const [tenantId, setTenantId] = useState<string | null>(data.customers.length === 1 ? data.customers[0].id : null);
@@ -86,12 +89,12 @@ export function RuleForm({ serverId, serverName, data, onCancel, onAdded }: Rule
     const now = useMemo(() => new Date(), []);
     const start = startOf(day, timezone, now);
     const tenant = data.customers.find((entry) => entry.id === tenantId) ?? null;
-    const effects = useMemo(() => rulePreview(data, { pattern, tenantId, priority }, now), [data, pattern, tenantId, priority, now]);
+    const effects = useMemo(() => rulePreview(data, { pattern, tenantId, priority }, now, t), [data, pattern, tenantId, priority, now, t]);
     const gains = effects.filter((effect) => effect.outcome === "gains").length;
     // The server refuses a rule that takes a database from a tenant beyond the reach of the viewer.
     const takeover = useMemo(() => ruleTakeover(data, effects), [data, effects]);
     const ready = pattern.trim().length > 0 && tenant !== null && !takeover;
-    const fromLabel = start ? `From ${formatDate(start, "MMM d")}` : "From now";
+    const fromLabel = start ? t("common.fromAssignmentRuleForm", { formatDate: formatDate(start, "MMM d") }) : t("explorer.fromNow");
 
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -103,25 +106,25 @@ export function RuleForm({ serverId, serverName, data, onCancel, onAdded }: Rule
                 setError(result.error);
                 return;
             }
-            toast.success(`The rule ${result.data.pattern} gives to ${result.data.tenantName}`, { description: `It gives ${countOf(gains, "database")} of ${serverName} now.` });
+            toast.success(t("explorer.theRuleGivesTo", { pattern: result.data.pattern, tenantName: result.data.tenantName }), { description: t("explorer.itGivesOfNow", { countOf: countOf(gains, "database", undefined, t), serverName }) });
             onAdded();
         } catch (failure: unknown) {
             log.warn("Adding a rule failed", { serverId }, wrapError(failure));
-            setError("The rule could not be added.");
+            setError(t("explorer.theRuleCouldNotBeAdded"));
         } finally {
             setPending(false);
         }
     };
 
     return (
-        <form {...toneAttribute("create")} onSubmit={submit} noValidate aria-label="New rule" className="space-y-3 rounded-xl border border-tone/40 bg-tone/5 p-4 dark:bg-tone/10">
+        <form {...toneAttribute("create")} onSubmit={submit} noValidate aria-label={t("explorer.newRule")} className="space-y-3 rounded-xl border border-tone/40 bg-tone/5 p-4 dark:bg-tone/10">
             <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
-                <span className="inline-flex items-center gap-1.5"><Plus className="size-4 text-tone" aria-hidden="true" />New rule</span>
-                <span className="text-xs font-normal text-tone">the preview follows what you type</span>
+                <span className="inline-flex items-center gap-1.5"><Plus className="size-4 text-tone" aria-hidden="true" />{t("explorer.newRule")}</span>
+                <span className="text-xs font-normal text-tone">{t("explorer.thePreviewFollowsWhatYouType")}</span>
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                    <Label htmlFor={ids.pattern}>Pattern</Label>
+                    <Label htmlFor={ids.pattern}>{t("common.pattern")}</Label>
                     <Input
                         id={ids.pattern}
                         value={pattern}
@@ -140,23 +143,23 @@ export function RuleForm({ serverId, serverName, data, onCancel, onAdded }: Rule
                     />
                 </div>
                 <div className="space-y-1.5">
-                    <Label htmlFor={ids.tenant}>Tenant</Label>
+                    <Label htmlFor={ids.tenant}>{t("nav.tenant")}</Label>
                     <TenantField id={ids.tenant} data={data} value={tenantId} onChange={setTenantId} />
                 </div>
                 <div className="space-y-1.5">
-                    <Label htmlFor={ids.priority}>Priority</Label>
-                    <NumberStepper id={ids.priority} value={priority} onValueChange={setPriority} min={PRIORITY_MIN} max={PRIORITY_MAX} decrementLabel="Lower priority" incrementLabel="Higher priority" disabled={pending} />
+                    <Label htmlFor={ids.priority}>{t("explorer.priority")}</Label>
+                    <NumberStepper id={ids.priority} value={priority} onValueChange={setPriority} min={PRIORITY_MIN} max={PRIORITY_MAX} decrementLabel={t("explorer.lowerPriority")} incrementLabel={t("explorer.higherPriority")} disabled={pending} />
                 </div>
-                <StartChoice label="Starts" day={day} onChange={setDay} isAllowed={(candidate) => dayAllowed(candidate, timezone, now)} />
+                <StartChoice label={t("explorer.starts")} day={day} onChange={setDay} isAllowed={(candidate) => dayAllowed(candidate, timezone, now)} />
             </div>
             <p id={`${ids.pattern}-message`} className={cn("text-xs", error || takeover ? "text-destructive" : "text-muted-foreground")}>
-                {error ?? takeover ?? "* stands for any characters and ? for one. Capitals count. Where rules overlap the higher priority wins, and a name given by hand beats every rule."}
+                {error ?? takeover ?? t("explorer.standsForAnyCharactersAndFor")}
             </p>
 
             <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">What it would give</p>
+                <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("explorer.whatItWouldGive")}</p>
                 {!pattern.trim() ? (
-                    <p className="text-xs text-muted-foreground">Type a pattern to see which databases of {serverName} it matches.</p>
+                    <p className="text-xs text-muted-foreground">{t("explorer.typeAPatternToSeeWhich")} {serverName} {t("explorer.itMatches")}</p>
                 ) : (
                     <>
                         {effects.length > 0 && (
@@ -165,26 +168,26 @@ export function RuleForm({ serverId, serverName, data, onCancel, onAdded }: Rule
                                     <li key={effect.name} className="flex min-w-0 items-center gap-2.5 px-3 py-2 text-sm">
                                         <Database className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                         <span className="shrink-0 font-mono">{effect.name}</span>
-                                        <span className="min-w-0 truncate text-xs text-muted-foreground">{effect.outcome === "gains" ? `goes to ${tenant?.name ?? "the tenant"}` : effect.reason}</span>
+                                        <span className="min-w-0 truncate text-xs text-muted-foreground">{effect.outcome === "gains" ? t("explorer.goesTo", { value: tenant?.name ?? t("common.theTenant") }) : effect.reason}</span>
                                         <span className={cn("ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium", effect.outcome === "gains" ? "bg-tone/12 text-tone" : "bg-muted text-muted-foreground")}>
-                                            {effect.outcome === "gains" ? fromLabel : "Stays"}
+                                            {effect.outcome === "gains" ? fromLabel : t("common.stays")}
                                         </span>
                                     </li>
                                 ))}
                             </ul>
                         )}
                         <p className="text-xs text-muted-foreground">
-                            {effects.length === 0 ? `No database of ${serverName} matches it now. ` : ""}And every database named {pattern.trim()} the server gets later.
+                            {effects.length === 0 ? t("explorer.noDatabaseOfMatchesItNow", { serverName }) : ""}{t("explorer.andEveryDatabaseNamed")} {pattern.trim()} {t("explorer.theServerGetsLater")}
                         </p>
                     </>
                 )}
             </div>
 
             <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={pending}>Cancel</Button>
+                <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={pending}>{t("common.cancel")}</Button>
                 <Button type="submit" size="sm" disabled={!ready || pending}>
                     {pending ? <Loader2 className="animate-spin" /> : <Plus />}
-                    Add rule
+                    {t("explorer.addRule")}
                 </Button>
             </div>
         </form>

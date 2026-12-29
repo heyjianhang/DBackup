@@ -1,5 +1,6 @@
 "use client";
 
+import { english, localized } from "@/i18n/translate";
 import { hostLocalReason } from "@/lib/adapters/host-local";
 import { HOME_TENANT_ID } from "@/lib/tenant/home";
 import { useTenantView } from "@/components/tenant/tenant-view";
@@ -15,7 +16,8 @@ export function useMayReachServer(): boolean {
 }
 
 /** What a picked mode card says when only a platform admin picks it. */
-export const PLATFORM_ADMIN_ONLY = "Platform admin only";
+export const localizedPlatformAdminOnly = localized((t) => t("adapter.platformAdminOnly"));
+export const PLATFORM_ADMIN_ONLY = localizedPlatformAdminOnly(english);
 
 /**
  * Why the config of the connection form reaches the server DBackup runs on, or null. A saved

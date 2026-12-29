@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import { ArrowRight, Check, Clock, TriangleAlert, Unplug } from "lucide-react";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
@@ -28,20 +30,21 @@ const HEADS: Record<ConnectionHealth, { tone: Tone; icon: typeof Check }> = {
 };
 
 const BARS: Record<HealthCheck["status"], string> = { ONLINE: "bg-success", DEGRADED: "bg-warning", OFFLINE: "bg-destructive" };
-const LABELS: Record<HealthCheck["status"], string> = { ONLINE: "Passed", DEGRADED: "Failed", OFFLINE: "Offline" };
+const localizedLabels = localized<Record<HealthCheck["status"], string>>((t) => ({ ONLINE: t("adapter.passedConnectionHealthPopover"), DEGRADED: t("run.failed"), OFFLINE: t("common.offline") }));
 const DOTS: Record<HealthTone, string> = { success: "bg-success", warning: "bg-warning", destructive: "bg-destructive" };
 
 type Loaded = { id: string; data: HealthHistory; at: number } | { id: string; failed: true };
 
 /** Loads the latest checks once the popover opens. */
 function useHealthHistory(configId: string) {
+    const t = useTranslations();
     const [result, setResult] = useState<Loaded | null>(null);
 
     useEffect(() => {
         let ignore = false;
         fetch(`/api/adapters/${configId}/health-history?limit=${CHECKS}`)
             .then(async (res) => {
-                if (!res.ok) throw new Error(`Health history request failed with ${res.status}`);
+                if (!res.ok) throw new Error(t("adapter.healthHistoryRequestFailedWith", { status: res.status }));
                 return (await res.json()) as HealthHistory;
             })
             .then((data) => {
@@ -55,7 +58,7 @@ function useHealthHistory(configId: string) {
         return () => {
             ignore = true;
         };
-    }, [configId]);
+    }, [configId, t]);
 
     return result?.id === configId ? result : null;
 }
@@ -75,10 +78,11 @@ interface ConnectionHealthPopoverProps {
  * doing and since when, the body shows the last hour and what changed in it.
  */
 export function ConnectionHealthPopover({ status, configId, lastCheckedAt, detail, error, onOpenDetails }: ConnectionHealthPopoverProps) {
+    const t = useTranslations();
     const loaded = useHealthHistory(configId);
     const data = loaded && "data" in loaded ? loaded.data : null;
     const { tone, icon } = HEADS[status];
-    const { title, note } = headline(status, data, loaded && "at" in loaded ? loaded.at : 0, { lastCheckedAt, detail, error });
+    const { title, note } = headline(status, data, loaded && "at" in loaded ? loaded.at : 0, { lastCheckedAt, detail, error }, t);
 
     return (
         <>
@@ -93,24 +97,24 @@ export function ConnectionHealthPopover({ status, configId, lastCheckedAt, detai
             <div className="px-4 py-3">
                 {!loaded ? (
                     <div className="space-y-2.5">
-                        <span className="sr-only">Loading the health checks</span>
+                        <span className="sr-only">{t("adapter.loadingTheHealthChecks")}</span>
                         <Skeleton className="h-3 w-full" />
                         <Skeleton className="h-3 w-3/4" />
                         <Skeleton className="h-3 w-1/2" />
                     </div>
                 ) : !data ? (
-                    <p className="text-sm text-destructive">The check history could not be loaded.</p>
+                    <p className="text-sm text-destructive">{t("adapter.theCheckHistoryCouldNotBe")}</p>
                 ) : data.history.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No checks yet.</p>
+                    <p className="text-sm text-muted-foreground">{t("adapter.noChecksYet")}</p>
                 ) : (
                     <CheckHistory data={data} />
                 )}
             </div>
             <div className="flex min-h-10 items-center justify-between gap-3 border-t bg-page/60 px-4 py-1.5">
-                <span className="text-xs text-muted-foreground tabular-nums">{data && summary(data)}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{data && summary(data, t)}</span>
                 {onOpenDetails && (
                     <Button variant="ghost" size="sm" className="-mr-2 h-7 px-2 text-xs" onClick={onOpenDetails}>
-                        Show details
+                        {t("common.showDetails")}
                         <ArrowRight />
                     </Button>
                 )}
@@ -124,21 +128,21 @@ function headline(
     status: ConnectionHealth,
     data: HealthHistory | null,
     loadedAt: number,
-    row: Pick<ConnectionHealthPopoverProps, "lastCheckedAt" | "detail" | "error">
+    row: Pick<ConnectionHealthPopoverProps, "lastCheckedAt" | "detail" | "error">, t = english
 ): { title: string; note: React.ReactNode } {
-    const since = data?.since ? durationText(loadedAt - Date.parse(data.since)) : null;
+    const since = data?.since ? durationText(loadedAt - Date.parse(data.since), t) : null;
     const newest = data?.history[0];
 
     if (status === "ONLINE") {
         const latency = newest ? `${newest.latencyMs} ms` : row.detail;
         const checkedAt = newest?.createdAt ?? row.lastCheckedAt;
         return {
-            title: since ? `Online for ${since}` : "Online",
+            title: since ? t("adapter.onlineFor", { since }) : t("common.online"),
             note: (
                 <>
                     {latency}
                     {latency && checkedAt && " · "}
-                    {checkedAt && <>checked <RelativeTime date={checkedAt} /></>}
+                    {checkedAt && <>{t("common.lastConnectionCheck")} <RelativeTime date={checkedAt} /></>}
                 </>
             ),
         };
@@ -146,43 +150,44 @@ function headline(
     if (status === "DEGRADED") {
         const failed = data ? failedInRow(data.history) : 0;
         return {
-            title: failed > 1 ? `${failed} checks failed in a row` : failed === 1 ? "The last check failed" : "Degraded",
-            note: data?.lastPassedAt ? <>Last answer <RelativeTime date={data.lastPassedAt} /></> : data ? "No check has passed yet" : row.error,
+            title: failed > 1 ? t("adapter.checksFailedInARow", { failed }) : failed === 1 ? t("adapter.theLastCheckFailed") : t("common.degraded"),
+            note: data?.lastPassedAt ? <>{t("adapter.lastAnswer")} <RelativeTime date={data.lastPassedAt} /></> : data ? t("adapter.noCheckHasPassedYet") : row.error,
         };
     }
     if (status === "OFFLINE") {
-        return { title: since ? `Offline for ${since}` : "Offline", note: row.error || newest?.error || "No answer" };
+        return { title: since ? t("adapter.offlineFor", { since }) : t("common.offline"), note: row.error || newest?.error || t("adapter.noAnswer") };
     }
     if (status === "AWAY") {
         return {
-            title: since ? `Not connected for ${since}` : "Not connected",
-            note: data?.lastPassedAt ? <>Air-gapped, last connected <RelativeTime date={data.lastPassedAt} /></> : "Air-gapped, away on purpose",
+            title: since ? t("adapter.notConnectedFor", { since }) : t("common.notConnected"),
+            note: data?.lastPassedAt ? <>{t("adapter.airGappedLastConnected")} <RelativeTime date={data.lastPassedAt} /></> : t("adapter.airGappedAwayOnPurpose"),
         };
     }
-    return { title: "Not checked yet", note: "Waiting for the first health check" };
+    return { title: t("adapter.notCheckedYet"), note: t("adapter.waitingForTheFirstHealthCheck") };
 }
 
-function summary(data: HealthHistory): string {
+function summary(data: HealthHistory, t = english): string {
     if (data.history.length === 0) return "";
-    return data.stats.uptime > 0 ? `avg ${data.stats.avgLatency} ms · max ${data.stats.maxLatency} ms` : "No answer in these checks";
+    return data.stats.uptime > 0 ? t("adapter.avgMsMaxMs", { avgLatency: data.stats.avgLatency, maxLatency: data.stats.maxLatency }) : t("adapter.noAnswerInTheseChecks");
 }
 
 /** The latest checks as a bar each, oldest on the left, and what changed in them. */
 function CheckHistory({ data }: { data: HealthHistory }) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const checks = [...data.history].reverse();
     const empty = Math.max(0, CHECKS - checks.length);
     const passed = checks.filter((check) => check.status === "ONLINE").length;
     const uptime = data.stats.uptime;
-    const events = healthEvents(data.history);
+    const events = healthEvents(data.history, undefined, t);
 
     return (
         <>
             <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
-                <span>Last {checks.length === 1 ? "check" : `${checks.length} checks`}</span>
-                <span className="tabular-nums">{Number.isInteger(uptime) ? uptime : uptime.toFixed(1)}% passed</span>
+                <span>{t("common.last")} {checks.length === 1 ? t("adapter.check") : t("adapter.checks", { count: checks.length })}</span>
+                <span className="tabular-nums">{Number.isInteger(uptime) ? uptime : uptime.toFixed(1)}{t("adapter.passed")}</span>
             </div>
-            <div className="flex h-3 items-stretch gap-0.5" role="img" aria-label={`${passed} of ${checks.length} checks passed`}>
+            <div className="flex h-3 items-stretch gap-0.5" role="img" aria-label={t("adapter.ofChecksPassedConnectionHealthPopover", { passed, count: checks.length })}>
                 {Array.from({ length: empty }, (_, index) => (
                     <span key={`empty-${index}`} className="flex-1 rounded-xs bg-muted" />
                 ))}
@@ -190,7 +195,7 @@ function CheckHistory({ data }: { data: HealthHistory }) {
                     <span
                         key={check.id}
                         className={cn("flex-1 rounded-xs", BARS[check.status])}
-                        title={`${formatDate(check.createdAt, "p")} · ${LABELS[check.status]} · ${check.status === "ONLINE" ? `${check.latencyMs} ms` : check.error || "no answer"}`}
+                        title={`${formatDate(check.createdAt, "p")} · ${localizedLabels(t)[check.status]} · ${check.status === "ONLINE" ? `${check.latencyMs} ms` : check.error || t("adapter.noAnswerConnectionHealthPopover")}`}
                     />
                 ))}
             </div>
@@ -210,7 +215,7 @@ function CheckHistory({ data }: { data: HealthHistory }) {
                     ))}
                 </ul>
             ) : (
-                <p className="mt-3 text-xs text-muted-foreground">{passed === checks.length ? "Every check passed." : "None of these checks passed."}</p>
+                <p className="mt-3 text-xs text-muted-foreground">{passed === checks.length ? t("adapter.everyCheckPassed") : t("adapter.noneOfTheseChecksPassed")}</p>
             )}
         </>
     );

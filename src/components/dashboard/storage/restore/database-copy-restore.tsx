@@ -1,11 +1,12 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RotateCw } from "lucide-react";
 import { RestartWait } from "@/components/config-restore/restart-wait";
 import { RestoreContents } from "@/components/config-restore/restore-contents";
 import { EncryptionKeyResolutionDialog, type KeyResolutionResult } from "@/components/common/encryption-key-resolution-dialog";
-import { WRONG_KEY } from "@/hooks/use-encryption-key-recovery";
+import { localizedWrongKey } from "@/hooks/use-encryption-key-recovery";
 import type { FileInfo } from "@/components/dashboard/storage/file-info";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -55,6 +56,7 @@ async function post<T>(url: string, body: object): Promise<Answer<T>> {
  * Replace and restart makes it the database of this DBackup, which restarts with it.
  */
 export function DatabaseCopyRestore({ file, destinationId, canRestore, canManageVault, onCancel }: DatabaseCopyRestoreProps) {
+    const t = useTranslations();
     const [checked, setChecked] = useState<Checked | null>(null);
     const [reading, setReading] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
@@ -75,19 +77,19 @@ export function DatabaseCopyRestore({ file, destinationId, canRestore, canManage
             } else if (answer.code === "ENCRYPTION_KEY_REQUIRED") {
                 // A key that was tried and does not fit keeps the dialog open and says so. The first
                 // answer says why the key of the configuration backup did not open it.
-                setKeyDialog({ open: true, profileId: answer.profileId ?? "", error: key ? answer.error || WRONG_KEY : answer.error });
+                setKeyDialog({ open: true, profileId: answer.profileId ?? "", error: key ? answer.error || localizedWrongKey(t) : answer.error });
             } else {
                 closeKeyDialog();
-                setProblem(answer.error ?? "The backup could not be read.");
+                setProblem(answer.error ?? t("common.theBackupCouldNotBeRead"));
             }
         } catch (error: unknown) {
             log.warn("Reading a configuration backup failed", { destinationId }, wrapError(error));
             closeKeyDialog();
-            setProblem("The backup could not be read.");
+            setProblem(t("common.theBackupCouldNotBeRead"));
         } finally {
             setReading(false);
         }
-    }, [destinationId, file.path]);
+    }, [destinationId, file.path, t]);
 
     useEffect(() => {
         if (canRestore) void read();
@@ -102,10 +104,10 @@ export function DatabaseCopyRestore({ file, destinationId, canRestore, canManage
                 setRestarting(true);
                 return;
             }
-            setProblem(answer.error ?? "The restore failed.");
+            setProblem(answer.error ?? t("common.theRestoreFailed"));
         } catch (error: unknown) {
             log.warn("Restoring a configuration failed", { destinationId }, wrapError(error));
-            setProblem("The restore failed.");
+            setProblem(t("common.theRestoreFailed"));
         } finally {
             setRestoring(false);
             setConfirming(false);
@@ -119,62 +121,62 @@ export function DatabaseCopyRestore({ file, destinationId, canRestore, canManage
 
     if (restarting) {
         return (
-            <Section title="Restoring the configuration">
+            <Section title={t("restore.restoringTheConfiguration")}>
                 <RestartWait />
             </Section>
         );
     }
 
     const blocker = !canRestore
-        ? "Only a platform admin restores the configuration"
+        ? t("restore.onlyAPlatformAdminRestoresThe")
         : reading
-            ? "Reading the backup"
+            ? t("restore.readingTheBackup")
             : !checked
-                ? "The backup could not be read"
+                ? t("restore.theBackupCouldNotBeRead")
                 : null;
 
     return (
         <div className="space-y-4 md:space-y-6">
-            <Notice tone="destructive" title="This replaces everything in this DBackup">
-                Connections, jobs, users, the settings and the history become the ones of the backup, and DBackup restarts. The database of now stays beside it as dbackup.db.before-restore.
+            <Notice tone="destructive" title={t("restore.thisReplacesEverythingInThisDBackup")}>
+                {t("restore.connectionsJobsUsersTheSettingsAnd")}
             </Notice>
-            <Section title="What comes back" note="A copy of the whole database of DBackup">
+            <Section title={t("restore.whatComesBack")} note={t("common.aCopyOfTheWholeDatabase")}>
                 {!canRestore ? (
-                    <p className="text-sm text-muted-foreground">Only a platform admin restores the configuration, since it brings back users, groups and sign-in providers.</p>
+                    <p className="text-sm text-muted-foreground">{t("restore.onlyAPlatformAdminRestoresTheDatabaseCopyRestore")}</p>
                 ) : reading ? (
                     <p className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                        Reading the backup
+                        {t("restore.readingTheBackup")}
                     </p>
                 ) : problem ? (
-                    <Notice tone="destructive" title="This backup could not be read">
+                    <Notice tone="destructive" title={t("common.thisBackupCouldNotBeRead")}>
                         {problem}{" "}
-                        <Button variant="link" className="h-auto p-0" onClick={() => void read()}>Try again</Button>
+                        <Button variant="link" className="h-auto p-0" onClick={() => void read()}>{t("common.tryAgain")}</Button>
                     </Notice>
                 ) : checked ? (
                     <RestoreContents preview={checked.preview} fileName={checked.fileName} />
                 ) : null}
             </Section>
             <RestoreBar
-                title="Replaces the configuration of this DBackup"
-                detail={checked ? "Everyone signs in again afterwards, with an account of the backup" : ""}
+                title={t("restore.replacesTheConfigurationOfThisDBackup")}
+                detail={checked ? t("restore.everyoneSignsInAgainAfterwardsWith") : ""}
                 blocker={blocker}
                 onCancel={onCancel}
-                action={{ label: "Replace and restart", onClick: () => setConfirming(true), pending: restoring, tone: "destructive" }}
+                action={{ label: t("common.replaceAndRestart"), onClick: () => setConfirming(true), pending: restoring, tone: "destructive" }}
             />
             <ConfirmDialog
                 open={confirming}
                 onOpenChange={setConfirming}
-                title="Replace the configuration and restart?"
-                note="Everything here becomes the backup"
+                title={t("restore.replaceTheConfigurationAndRestart")}
+                note={t("restore.everythingHereBecomesTheBackup")}
                 destructive
                 icon={RotateCw}
-                confirmLabel="Replace and restart"
+                confirmLabel={t("common.replaceAndRestart")}
                 isPending={restoring}
                 onConfirm={() => void restore()}
             >
                 <p className="text-sm text-muted-foreground">
-                    DBackup is gone for about a minute. A backup or restore that runs right now keeps the restore waiting until it has ended.
+                    {t("restore.dBackupIsGoneForAboutA")}
                 </p>
             </ConfirmDialog>
             <EncryptionKeyResolutionDialog

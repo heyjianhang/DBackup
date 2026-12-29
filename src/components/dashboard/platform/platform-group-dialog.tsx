@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Globe, Loader2, Lock, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -24,8 +26,8 @@ import { PlatformGroupStart, type PlatformGroupStartChoice } from "./platform-gr
 const log = logger.child({ component: "platform-group-dialog" });
 
 /** Under every right of a group shown read only. */
-const BUILT_IN = "Built in, Platform admin always holds it";
-const BEYOND = "Read only, this group may do more than you may";
+const localizedBuiltIn = localized((t) => t("platform.builtInPlatformAdminAlwaysHolds"));
+const localizedBeyond = localized((t) => t("platform.readOnlyThisGroupMayDo"));
 
 interface PlatformGroupDialogProps {
     open: boolean;
@@ -97,10 +99,11 @@ interface EditorFormProps {
 
 /** The second step: the name, the rights on the platform, Where and the rights in the tenants, saved as a new group or into the one edited. */
 function EditorForm({ mode, copy, model, readOnly, tone, onBack, onClose, onDuplicate, onSaved, onSavingChange }: EditorFormProps) {
+    const t = useTranslations();
     const group = mode.kind === "edit" ? mode.group : null;
     const builtIn = group?.builtIn ?? false;
     const taken = useMemo(() => model.groups.filter((entry) => entry.id !== group?.id).map((entry) => entry.name), [model, group]);
-    const initial = useMemo(() => draftOf(mode, copy, model.viewer, taken), [mode, copy, model, taken]);
+    const initial = useMemo(() => draftOf(mode, copy, model.viewer, taken, t), [mode, copy, model, taken, t]);
     const actor = useMemo(() => actorOf(model.viewer), [model]);
     const [name, setName] = useState(initial.name);
     const [platform, setPlatform] = useState<Set<string>>(() => new Set(initial.platform));
@@ -111,7 +114,7 @@ function EditorForm({ mode, copy, model, readOnly, tone, onBack, onClose, onDupl
 
     const changed = useMemo(() => new Set(changedAreas(initial, platform, tenant, scope)), [initial, platform, tenant, scope]);
     const unchanged = group !== null && name.trim() === group.name && changed.size === 0;
-    const summary = readOnly ? null : group ? changeLine(initial, name, platform, tenant, scope) : createLine(platform, tenant, scope);
+    const summary = readOnly ? null : group ? changeLine(initial, name, platform, tenant, scope, t) : createLine(platform, tenant, scope, t);
     const members = group?.members ?? [];
 
     const busy = (next: boolean) => {
@@ -123,8 +126,8 @@ function EditorForm({ mode, copy, model, readOnly, tone, onBack, onClose, onDupl
         event.preventDefault();
         if (readOnly) return onClose();
         const trimmed = name.trim();
-        if (!trimmed) return setProblem("Give the platform group a name.");
-        if ([...taken, "Platform admin"].some((entry) => entry.toLowerCase() === trimmed.toLowerCase())) return setProblem("A platform group by this name exists already.");
+        if (!trimmed) return setProblem(t("platform.giveThePlatformGroupAName"));
+        if ([...taken, t("common.platformAdmin")].some((entry) => entry.toLowerCase() === trimmed.toLowerCase())) return setProblem(t("platform.aPlatformGroupByThisName"));
         if (unchanged) return onClose();
 
         busy(true);
@@ -132,28 +135,28 @@ function EditorForm({ mode, copy, model, readOnly, tone, onBack, onClose, onDupl
             const values = { name: trimmed, platformPermissions: [...platform], tenantPermissions: [...tenant], allTenants: scope.allTenants, tenantIds: scope.tenantIds };
             const result = group ? await updatePlatformGroup(group.id, values) : await createPlatformGroup(values);
             if (result.success) {
-                toast.success(group ? `${trimmed} saved` : `${trimmed} created`);
+                toast.success(group ? t("common.saved", { trimmed }) : t("common.created", { trimmed }));
                 busy(false);
                 onSaved();
                 onClose();
                 return;
             }
-            toast.error(result.error || "The platform group could not be saved.");
+            toast.error(result.error || t("platform.thePlatformGroupCouldNotBe"));
         } catch (error: unknown) {
             // Without the right to manage the accounts of the platform the actions throw instead of answering.
             log.warn("Saving a platform group failed", { groupId: group?.id }, wrapError(error));
-            toast.error("The platform group could not be saved.");
+            toast.error(t("platform.thePlatformGroupCouldNotBe"));
         }
         busy(false);
     };
 
     const note = builtIn
-        ? "Built in. Holds every right, nobody changes or deletes it"
+        ? t("platform.builtInHoldsEveryRightNobody")
         : readOnly
-          ? "Read only, it may do more than you may or you are in it"
+          ? t("platform.readOnlyItMayDoMore")
           : group
-            ? `A change applies at once to its ${members.length === 1 ? "member" : `${members.length} members`}, in every tenant of its scope`
-            : `Starts as ${copy ? `a copy of ${copy.name}` : "Custom"}, with nobody in it${initial.trimmed ? ", without what you may not give" : ""}`;
+            ? t("platform.aChangeAppliesAtOnceTo", { detail: members.length === 1 ? "member" : t("platform.members", { count: members.length }) })
+            : t("common.startsAsWithNobodyInIt", { label: copy ? t("common.aCopyOf", { name: copy.name }) : t("common.custom"), detail: initial.trimmed ? t("common.withoutWhatYouMayNotGive") : "" });
 
     return (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -162,11 +165,11 @@ function EditorForm({ mode, copy, model, readOnly, tone, onBack, onClose, onDupl
                 icon={builtIn ? Lock : readOnly ? Globe : group ? Pencil : Plus}
                 action={onBack && (
                     <DialogBackButton onClick={onBack} disabled={saving}>
-                        Change start
+                        {t("common.changeStart")}
                     </DialogBackButton>
                 )}
             >
-                <DialogTitle className="truncate text-base">{readOnly ? group?.name : group ? `Edit ${group.name}` : "New platform group"}</DialogTitle>
+                <DialogTitle className="truncate text-base">{readOnly ? group?.name : group ? t("common.editConnectionForm", { noun: group.name }) : t("platform.newPlatformGroup")}</DialogTitle>
                 <DialogDescription className={dialogNoteClass(tone)}>{note}</DialogDescription>
             </DialogHead>
 
@@ -180,7 +183,7 @@ function EditorForm({ mode, copy, model, readOnly, tone, onBack, onClose, onDupl
                                 setProblem(null);
                             }}
                             error={problem}
-                            placeholder="Like Support"
+                            placeholder={t("platform.likeSupport")}
                         />
                     )}
                     name={name}
@@ -198,14 +201,14 @@ function EditorForm({ mode, copy, model, readOnly, tone, onBack, onClose, onDupl
                     changed={group && !readOnly ? changed : undefined}
                     members={members}
                     builtIn={builtIn}
-                    readOnly={builtIn ? BUILT_IN : readOnly ? BEYOND : undefined}
+                    readOnly={builtIn ? localizedBuiltIn(t) : readOnly ? localizedBeyond(t) : undefined}
                 />
             </div>
 
             <div className={cn(DIALOG_FOOTER, "flex flex-col gap-2 sm:flex-row sm:items-center")}>
                 <span className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground sm:mr-auto" title={summary ?? undefined}>
                     {readOnly && <Lock className="size-3.5 shrink-0" aria-hidden="true" />}
-                    {readOnly ? (builtIn ? "Built in, read only" : "Read only") : !group && onBack ? `Step 2 of 2 · ${summary}` : summary}
+                    {readOnly ? (builtIn ? t("platform.builtInReadOnly") : t("common.readOnly")) : !group && onBack ? t("common.step2Of2", { summary }) : summary}
                 </span>
                 <div className="flex shrink-0 items-center justify-end gap-2">
                     {readOnly ? (
@@ -213,17 +216,17 @@ function EditorForm({ mode, copy, model, readOnly, tone, onBack, onClose, onDupl
                             {onDuplicate && group && (
                                 <Button type="button" variant="outline" onClick={() => onDuplicate(group)}>
                                     <Copy />
-                                    Duplicate as a new group
+                                    {t("platform.duplicateAsANewGroup")}
                                 </Button>
                             )}
-                            <Button type="button" variant="outline" onClick={onClose}>Close</Button>
+                            <Button type="button" variant="outline" onClick={onClose}>{t("common.close")}</Button>
                         </>
                     ) : (
                         <>
-                            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+                            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
                             <Button type="submit" disabled={saving || unchanged}>
                                 {saving ? <Loader2 className="animate-spin" /> : !group && <Plus />}
-                                {group ? "Save changes" : "Create group"}
+                                {group ? t("jobs.save") : t("common.createGroup")}
                             </Button>
                         </>
                     )}
@@ -235,9 +238,10 @@ function EditorForm({ mode, copy, model, readOnly, tone, onBack, onClose, onDupl
 
 /** The name of a group shown read only, with a lock in the field. */
 function ReadOnlyName({ value }: { value: string }) {
+    const t = useTranslations();
     return (
         <div className="space-y-2">
-            <Label htmlFor="platform-group-name">Name</Label>
+            <Label htmlFor="platform-group-name">{t("common.name")}</Label>
             <div className="relative">
                 <Input id="platform-group-name" value={value} readOnly className="pr-8" />
                 <Lock className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

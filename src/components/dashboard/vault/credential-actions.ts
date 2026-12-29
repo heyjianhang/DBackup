@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { Eye, KeyRound, Pencil, Trash } from "lucide-react";
 import type { BackupActionGroup } from "@/components/dashboard/storage/explorer/backup-actions";
 import type { VaultCredential } from "@/services/vault/vault-types";
@@ -14,17 +15,17 @@ export interface CredentialActionHandlers {
  * right click menu and its details. Actions the viewer may not take have no handler and are left
  * out. The details show Edit and Reveal as buttons of their own, so `inPanel` leaves them out.
  */
-export function credentialActions(profile: VaultCredential, handlers: CredentialActionHandlers, inPanel = false): BackupActionGroup[] {
+export function credentialActions(profile: VaultCredential, handlers: CredentialActionHandlers, inPanel = false, t = english): BackupActionGroup[] {
     const { onPublicKey, onReveal, onEdit, onDelete } = handlers;
     const inspect = [
-        ...(onPublicKey && profile.publicKey ? [{ id: "public-key", label: "Public key", icon: KeyRound, onSelect: () => onPublicKey(profile), tone: "neutral" as const }] : []),
-        ...(onReveal && !inPanel ? [{ id: "reveal", label: "Reveal secret", icon: Eye, onSelect: () => onReveal(profile), tone: "warning" as const }] : []),
+        ...(onPublicKey && profile.publicKey ? [{ id: "public-key", label: t("common.publicKey"), icon: KeyRound, onSelect: () => onPublicKey(profile), tone: "neutral" as const }] : []),
+        ...(onReveal && !inPanel ? [{ id: "reveal", label: t("vault.revealSecret"), icon: Eye, onSelect: () => onReveal(profile), tone: "warning" as const }] : []),
     ];
-    const manage = onEdit && !inPanel ? [{ id: "edit", label: "Edit", icon: Pencil, onSelect: () => onEdit(profile), tone: "edit" as const }] : [];
-    const remove = onDelete ? [{ id: "delete", label: "Delete", icon: Trash, onSelect: () => onDelete(profile), tone: "destructive" as const }] : [];
+    const manage = onEdit && !inPanel ? [{ id: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => onEdit(profile), tone: "edit" as const }] : [];
+    const remove = onDelete ? [{ id: "delete", label: t("common.delete"), icon: Trash, onSelect: () => onDelete(profile), tone: "destructive" as const }] : [];
     return [
-        ...(inspect.length > 0 ? [{ label: "Inspect", actions: inspect }] : []),
-        ...(manage.length > 0 ? [{ label: "Manage", actions: manage }] : []),
+        ...(inspect.length > 0 ? [{ label: t("common.inspect"), actions: inspect }] : []),
+        ...(manage.length > 0 ? [{ label: t("common.manage"), actions: manage }] : []),
         ...(remove.length > 0 ? [{ actions: remove }] : []),
     ];
 }

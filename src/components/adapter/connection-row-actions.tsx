@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,8 @@ interface ConnectionRowActionsProps extends ConnectionActionHandlers {
  * `connectionActions`, the same list the right click menu renders.
  */
 export function ConnectionRowActions({ name, ...handlers }: ConnectionRowActionsProps) {
-    const groups = connectionActions(handlers);
+    const t = useTranslations();
+    const groups = connectionActions(handlers, t);
     if (groups.length === 0) return null;
 
     return (
@@ -30,7 +32,7 @@ export function ConnectionRowActions({ name, ...handlers }: ConnectionRowActions
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="h-8 w-8 p-0">
                     <MoreHorizontal className="h-4 w-4" />
-                    <span className="sr-only">Open menu for {name}</span>
+                    <span className="sr-only">{t("common.openMenuFor")} {name}</span>
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">

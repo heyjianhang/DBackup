@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { ArrowRight, RotateCcw, ServerCog, UserPlus, type LucideIcon } from "lucide-react";
 import { toneAttribute, type Tone } from "@/components/ui/tone";
@@ -41,6 +42,7 @@ function Way({ icon: Icon, tone, title, text, onClick, disabled }: WayProps) {
 
 /** A way that comes later, shown without a way in. */
 function SoonWay() {
+    const t = useTranslations();
     return (
         <div className="flex w-full items-center gap-3.5 rounded-xl border bg-card/60 p-3.5">
             <span className="flex size-10.5 shrink-0 items-center justify-center rounded-lg border bg-muted text-muted-foreground" aria-hidden="true">
@@ -48,10 +50,10 @@ function SoonWay() {
             </span>
             <span className={cn("min-w-0 flex-1 opacity-75")}>
                 <span className="flex items-center gap-2 text-sm font-semibold">
-                    Use it as a runner
-                    <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">Soon</span>
+                    {t("auth.useItAsARunner")}
+                    <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{t("auth.soon")}</span>
                 </span>
-                <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">Runs the backups of another DBackup, next to databases it cannot reach itself.</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t("auth.runsTheBackupsOfAnotherDBackup")}</span>
             </span>
         </div>
     );
@@ -63,6 +65,7 @@ function SoonWay() {
  * restore, since the first account signs in with a password.
  */
 export function FirstStart({ allowSignUp, passwordRules }: { allowSignUp: boolean; passwordRules: PasswordRules | null }) {
+    const t = useTranslations();
     const [way, setWay] = useState<"choice" | "account" | "restore">("choice");
     const back = () => setWay("choice");
 
@@ -71,20 +74,20 @@ export function FirstStart({ allowSignUp, passwordRules }: { allowSignUp: boolea
 
     return (
         <div className="w-full max-w-md">
-            <LoginHeading title="Welcome to DBackup" sub="Nobody has an account here yet. How do you want to start?" />
+            <LoginHeading title={t("auth.welcomeToDBackup")} sub={t("auth.nobodyHasAnAccountHereYet")} />
             <div className="space-y-2.5">
                 <Way
                     icon={UserPlus}
                     tone="create"
-                    title="Start fresh"
-                    text={allowSignUp ? "Create the first account. It becomes the platform admin of this DBackup." : "Off, since DISABLE_EMAIL_LOGIN turns passwords off on this container."}
+                    title={t("auth.startFresh")}
+                    text={allowSignUp ? t("auth.createTheFirstAccountItBecomes") : t("auth.offSinceDISABLEEMAILLOGINTurns")}
                     onClick={() => setWay("account")}
                     disabled={!allowSignUp}
                 />
-                <Way icon={RotateCcw} tone="warning" title="Restore a backup" text="Bring back a DBackup with its accounts, connections, jobs and keys." onClick={() => setWay("restore")} />
+                <Way icon={RotateCcw} tone="warning" title={t("auth.restoreABackup")} text={t("auth.bringBackADBackupWithIts")} onClick={() => setWay("restore")} />
                 <SoonWay />
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">Only while nobody has an account here.</p>
+            <p className="mt-4 text-xs text-muted-foreground">{t("auth.onlyWhileNobodyHasAnAccount")}</p>
         </div>
     );
 }

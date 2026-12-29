@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DatabasePage } from "@/components/dashboard/explorer/database-page";
@@ -7,18 +8,22 @@ import { redirectWithoutRight } from "@/app/dashboard/right-redirect";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Database" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("common.database") };
+}
 
 export const dynamic = "force-dynamic";
 
 export default async function ExplorerDatabasePage() {
+    const t = await getTranslations();
     await redirectWithoutTenant();
     const { permissions } = await redirectWithoutRight(PERMISSIONS.SOURCES.VIEW);
 
     return (
         <>
             {/* The head of the page names the database, the header bar the page. */}
-            <h1 className="sr-only">Database</h1>
+            <h1 className="sr-only">{t("common.database")}</h1>
             <Suspense>
                 {/* Opened in the tenant of the database from All tenants, the page reads it again there. */}
                 <TenantKeyed>

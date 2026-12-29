@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { CopyCheck, CopyVerification } from "@/services/storage/copy-verification";
@@ -14,6 +15,7 @@ const done = (status: string) => status !== "Pending" && status !== "Running";
  * the dialog closes, the dialog only stops asking.
  */
 export function useCopyVerification(onFinished: (result: CopyVerification) => void) {
+    const t = useTranslations();
     const [run, setRun] = useState<CopyVerification | null>(null);
     const [starting, setStarting] = useState(false);
     const finished = useRef(onFinished);
@@ -32,12 +34,12 @@ export function useCopyVerification(onFinished: (result: CopyVerification) => vo
             const data: { success?: boolean; data?: { executionId?: string }; error?: string } = await res.json().catch(() => ({}));
             const executionId = data.data?.executionId;
             if (!res.ok || !executionId) {
-                toast.error(data.error ?? "The check could not start");
+                toast.error(data.error ?? t("integrity.theCheckCouldNotStart"));
                 return;
             }
             setRun({ executionId, status: "Pending", progress: 0, copies: copies.map((copy) => ({ ...copy, state: "waiting" as const })) });
         } catch {
-            toast.error("The check could not start");
+            toast.error(t("integrity.theCheckCouldNotStart"));
         } finally {
             setStarting(false);
         }

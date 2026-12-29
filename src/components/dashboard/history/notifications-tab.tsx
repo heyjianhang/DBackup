@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Building2, Eye, ScrollText } from "lucide-react";
@@ -20,7 +22,7 @@ import { runHref } from "./run-links";
 
 type NotificationQuick = "all" | "failed";
 
-async function loadNotifications(query: PagedQuery, quick: NotificationQuick): Promise<NotificationPage> {
+async function loadNotifications(query: PagedQuery, quick: NotificationQuick, t = english): Promise<NotificationPage> {
     const params = new URLSearchParams();
     params.set("page", String(query.pagination.pageIndex + 1));
     params.set("pageSize", String(query.pagination.pageSize));
@@ -34,7 +36,7 @@ async function loadNotifications(query: PagedQuery, quick: NotificationQuick): P
     const search = filterText(query.columnFilters, "title");
     if (search) params.set("search", search);
     const response = await fetch(`/api/notification-logs?${params.toString()}`);
-    if (!response.ok) throw new Error(`The notifications request failed with ${response.status}`);
+    if (!response.ok) throw new Error(t("history.theNotificationsRequestFailedWith", { status: response.status }));
     const body = await response.json();
     return { rows: body.data, total: body.total, facets: body.facets, stats: body.stats, options: body.options };
 }
@@ -43,12 +45,12 @@ async function loadNotifications(query: PagedQuery, quick: NotificationQuick): P
  * The filters of the notifications, and in All tenants the tenant. The numbers come from the server,
  * which counts under the other filters, the tenants included, since the list is paged there.
  */
-function filtersOf(page: NotificationPage | null, tenant: DataTableFilterableColumn<NotificationLogRow> | null): DataTableFilterableColumn<NotificationLogRow>[] {
-    const shared = { note: "The numbers count the notifications", unavailableLabel: "No notifications with the other filters" };
+function filtersOf(page: NotificationPage | null, tenant: DataTableFilterableColumn<NotificationLogRow> | null, t = english): DataTableFilterableColumn<NotificationLogRow>[] {
+    const shared = { note: t("history.theNumbersCountTheNotifications"), unavailableLabel: t("history.noNotificationsWithTheOtherFilters") };
     return [
         {
             id: "channel",
-            title: "Channel",
+            title: t("common.channel"),
             ...shared,
             options: (page?.options?.channels ?? []).map((channel) => ({
                 value: channel.name,
@@ -59,9 +61,9 @@ function filtersOf(page: NotificationPage | null, tenant: DataTableFilterableCol
         },
         {
             id: "event",
-            title: "Event",
+            title: t("common.event"),
             ...shared,
-            options: (page?.options?.events ?? []).map((event) => ({ value: event, label: eventLabel(event), count: page?.facets?.eventType[event] ?? 0 })),
+            options: (page?.options?.events ?? []).map((event) => ({ value: event, label: eventLabel(event, t), count: page?.facets?.eventType[event] ?? 0 })),
         },
         ...(tenant
             ? [{ ...tenant, ...shared, options: tenant.options.map((option) => ({ ...option, count: page?.facets?.tenantId?.[option.value] ?? 0 })) }]
@@ -77,6 +79,7 @@ const tenantOfLog = (row: NotificationLogRow) => row.tenantId;
  * opens in its tenant.
  */
 export function NotificationsTab({ cards }: { cards: boolean }) {
+    const t = useTranslations();
     const router = useRouter();
     // Without rows, since the server pages the list, the Tenant filter offers every tenant.
     const { allTenants, nameOf, column: tenantColumn, filter: tenantFilter } = useTenantColumns(tenantOfLog);
@@ -86,10 +89,10 @@ export function NotificationsTab({ cards }: { cards: boolean }) {
     const [open, setOpen] = useState<NotificationLogRow | null>(null);
 
     const load = useCallback(async (query: PagedQuery) => {
-        const data = await loadNotifications(query, quick);
+        const data = await loadNotifications(query, quick, t);
         setPage(data);
         return { rows: data.rows, total: data.total };
-    }, [quick]);
+    }, [quick, t]);
     const list = usePagedList<NotificationLogRow>({ load, enabled: true, pollMs: 10_000 });
     const { setPagination } = list;
     useEffect(() => {
@@ -100,28 +103,28 @@ export function NotificationsTab({ cards }: { cards: boolean }) {
     const channelInTenant = useCallback((row: NotificationLogRow): ChannelInTenant | null => {
         const name = allTenants ? nameOf(row.tenantId) : null;
         return name
-            ? { label: `Open channel in ${name}`, onSelect: () => openRecord(row.tenantId, channelHref(row), () => router.push(CHANNELS_HREF)) }
+            ? { label: t("history.openChannelIn", { name }), onSelect: () => openRecord(row.tenantId, channelHref(row), () => router.push(CHANNELS_HREF)) }
             : null;
-    }, [allTenants, nameOf, openRecord, router]);
+    }, [allTenants, nameOf, openRecord, router, t]);
 
     const groupsFor = useCallback((row: NotificationLogRow): BackupActionGroup[] => {
         const inTenant = channelInTenant(row);
         return [{
             actions: [
-                { id: "show", label: "Show message", icon: Eye, onSelect: () => setOpen(row), tone: "neutral" },
-                ...(row.executionId ? [{ id: "run", label: "Open run", icon: ScrollText, onSelect: () => router.push(runHref(row.executionId!)), tone: "neutral" as const }] : []),
+                { id: "show", label: t("history.showMessage"), icon: Eye, onSelect: () => setOpen(row), tone: "neutral" },
+                ...(row.executionId ? [{ id: "run", label: t("history.details"), icon: ScrollText, onSelect: () => router.push(runHref(row.executionId!)), tone: "neutral" as const }] : []),
                 inTenant
                     ? { id: "channel", label: inTenant.label, icon: Building2, onSelect: inTenant.onSelect, tone: "neutral" }
-                    : { id: "channel", label: "Open channel", icon: ArrowUpRight, onSelect: () => router.push(CHANNELS_HREF), tone: "neutral" },
+                    : { id: "channel", label: t("history.openChannel"), icon: ArrowUpRight, onSelect: () => router.push(CHANNELS_HREF), tone: "neutral" },
             ],
         }];
-    }, [router, channelInTenant]);
+    }, [router, channelInTenant, t]);
 
     const columns = useMemo(
-        () => withTenantColumn(notificationColumns((row) => <BackupRowMenu name={row.title} groups={groupsFor(row)} />), tenantColumn),
-        [groupsFor, tenantColumn]
+        () => withTenantColumn(notificationColumns((row) => <BackupRowMenu name={row.title} groups={groupsFor(row)} />, t), tenantColumn),
+        [groupsFor, tenantColumn, t]
     );
-    const filters = useMemo(() => filtersOf(page, tenantFilter), [page, tenantFilter]);
+    const filters = useMemo(() => filtersOf(page, tenantFilter, t), [page, tenantFilter, t]);
     const tenantNameOf = (row: NotificationLogRow) => (allTenants ? nameOf(row.tenantId) : null);
     const statuses = page?.facets?.status ?? {};
     const all = Object.values(statuses).reduce((sum, count) => sum + count, 0);
@@ -134,7 +137,7 @@ export function NotificationsTab({ cards }: { cards: boolean }) {
                 columns={columns}
                 data={list.rows}
                 searchKey="title"
-                searchPlaceholder="Search notifications"
+                searchPlaceholder={t("history.searchNotifications")}
                 filterableColumns={filters}
                 initialColumnVisibility={{}}
                 manualPagination
@@ -162,12 +165,12 @@ export function NotificationsTab({ cards }: { cards: boolean }) {
                 )}
                 toolbarExtra={(
                     <QuickFilter
-                        aria-label="Filter the notifications"
+                        aria-label={t("history.filterTheNotifications")}
                         value={quick}
                         onChange={setQuick}
                         options={[
-                            { value: "all", label: "All", count: all },
-                            { value: "failed", label: "Failed", dot: "bg-destructive", count: statuses.Failed ?? 0 },
+                            { value: "all", label: t("history.all"), count: all },
+                            { value: "failed", label: t("run.failed"), dot: "bg-destructive", count: statuses.Failed ?? 0 },
                         ]}
                     />
                 )}

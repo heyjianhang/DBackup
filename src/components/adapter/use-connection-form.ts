@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -101,7 +102,8 @@ interface Options {
  * A database is tested before it is created, and a failed test asks whether to save anyway.
  */
 export function useConnectionForm({ adapter, initialData, defaultRole, lockRole = false, onSaved }: Options) {
-    const schema = useMemo(() => buildConnectionFormSchema(adapter), [adapter]);
+    const t = useTranslations();
+    const schema = useMemo(() => buildConnectionFormSchema(adapter, t), [adapter, t]);
     // A new connection opens on a mode the viewer may save, see `host-local.ts`.
     const mayReachServer = useMayReachServer();
     const fresh = () => (mayReachServer ? defaultConfig(adapter) : serverFreeDefaults(adapter.id, defaultConfig(adapter)));
@@ -180,13 +182,13 @@ export function useConnectionForm({ adapter, initialData, defaultRole, lockRole 
             if (result.success) {
                 setTest({ status: "passed", version: result.version, hostKey: result.hostKey, endpoint });
             } else {
-                const message = result.message || "Connection failed";
+                const message = result.message || t("adapter.connectionFailed");
                 setTest({ status: "failed", message, hostKeyMismatch: result.hostKeyMismatch });
                 toast.error(message);
             }
         } catch {
-            setTest({ status: "failed", message: "The connection could not be tested." });
-            toast.error("The connection could not be tested.");
+            setTest({ status: "failed", message: t("adapter.theConnectionCouldNotBeTested") });
+            toast.error(t("adapter.theConnectionCouldNotBeTested"));
         }
     };
 
@@ -232,14 +234,14 @@ export function useConnectionForm({ adapter, initialData, defaultRole, lockRole 
                 // A new connection gets its id from the response, which is the connection as listed.
                 const body = await res.json().catch(() => null);
                 const id = initialData?.id ?? (typeof body?.id === "string" ? body.id : null);
-                toast.success(initialData ? "Changes saved" : "Connection created");
+                toast.success(initialData ? t("common.changesSaved") : t("adapter.connectionCreated"));
                 onSaved(id ? { id, name: values.name, adapterId: adapter.id } : undefined);
             } else {
                 const result = await res.json().catch(() => null);
-                toast.error(result?.error || "The connection could not be saved.");
+                toast.error(result?.error || t("adapter.theConnectionCouldNotBeSaved"));
             }
         } catch {
-            toast.error("The connection could not be saved.");
+            toast.error(t("adapter.theConnectionCouldNotBeSaved"));
         } finally {
             setSaving(false);
         }
@@ -258,12 +260,12 @@ export function useConnectionForm({ adapter, initialData, defaultRole, lockRole 
                 await save(values, result.hostKey);
                 return;
             }
-            const message = result.message || "Connection failed";
+            const message = result.message || t("adapter.connectionFailed");
             setTest({ status: "failed", message, hostKeyMismatch: result.hostKeyMismatch });
             setFailure({ message, values });
         } catch {
-            setTest({ status: "failed", message: "The connection could not be tested." });
-            setFailure({ message: "The connection could not be tested.", values });
+            setTest({ status: "failed", message: t("adapter.theConnectionCouldNotBeTested") });
+            setFailure({ message: t("adapter.theConnectionCouldNotBeTested"), values });
         }
     };
 

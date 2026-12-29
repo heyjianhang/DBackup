@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { FileText, Plus } from "lucide-react";
 import type { NamingTemplate } from "@prisma/client";
@@ -13,10 +15,10 @@ import type { ListedNamingTemplate } from "./use-naming-templates";
 
 const DEFAULT = "__DEFAULT__";
 
-function usage(template: ListedNamingTemplate): string {
+function usage(template: ListedNamingTemplate, t = english): string {
     const count = template._count?.jobs ?? 0;
-    if (count === 0) return "Not used yet";
-    return count === 1 ? "Used by 1 job" : `Used by ${count} jobs`;
+    if (count === 0) return t("common.notUsedYet");
+    return count === 1 ? t("common.usedBy1Job") : t("common.usedByJobs", { jobs: count });
 }
 
 interface NamingTemplatePickerProps extends Omit<React.ComponentProps<typeof Button>, "value" | "onChange"> {
@@ -35,6 +37,7 @@ interface NamingTemplatePickerProps extends Omit<React.ComponentProps<typeof But
  * pattern and how many jobs use them. Edit and New are there for a viewer who may write templates.
  */
 export function NamingTemplatePicker({ templates, loading, value, onChange, onSaved, className, ...props }: NamingTemplatePickerProps) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     const [dialog, setDialog] = useState<{ open: boolean; template?: NamingTemplate }>({ open: false });
     const canWrite = useCan(PERMISSIONS.TEMPLATES.WRITE);
@@ -43,14 +46,14 @@ export function NamingTemplatePicker({ templates, loading, value, onChange, onSa
 
     const special: PickEntry = {
         id: DEFAULT,
-        name: "Default template",
-        meta: defaultTemplate ? `Follows the template marked as the default, now ${defaultTemplate.name}` : "No template is the default, so the built-in pattern is used",
+        name: t("common.defaultTemplate"),
+        meta: defaultTemplate ? t("templates.followsTheTemplateMarkedAsThe", { name: defaultTemplate.name }) : t("templates.noTemplateIsTheDefaultSo"),
         editable: false,
     };
     const entries: PickEntry[] = templates.map((template) => ({
         id: template.id,
         name: template.name,
-        meta: [template.isDefault ? "Default" : null, template.pattern, usage(template)].filter(Boolean).join(" · "),
+        meta: [template.isDefault ? t("common.default") : null, template.pattern, usage(template, t)].filter(Boolean).join(" · "),
         keywords: [template.pattern, ...(template.description ? [template.description] : [])],
         // A template that ships with DBackup stays as it is.
         editable: !template.isSystem,
@@ -67,7 +70,7 @@ export function NamingTemplatePicker({ templates, loading, value, onChange, onSa
                 <PopoverTrigger asChild>
                     <PickTrigger icon={FileText} loading={loading} disabled={loading} aria-expanded={open} {...props}>
                         {loading ? (
-                            <span className="text-muted-foreground">Loading...</span>
+                            <span className="text-muted-foreground">{t("common.loading")}</span>
                         ) : selected ? (
                             <>
                                 <span className="truncate">{selected.name}</span>
@@ -75,7 +78,7 @@ export function NamingTemplatePicker({ templates, loading, value, onChange, onSa
                             </>
                         ) : (
                             <>
-                                <span className="shrink-0">Default template</span>
+                                <span className="shrink-0">{t("common.defaultTemplate")}</span>
                                 {defaultTemplate && <span className="truncate text-xs text-muted-foreground">{defaultTemplate.name}</span>}
                             </>
                         )}
@@ -85,26 +88,26 @@ export function NamingTemplatePicker({ templates, loading, value, onChange, onSa
                 <PopoverContent tone="pick" align="start" className="w-(--radix-popover-trigger-width) min-w-80 overflow-hidden p-0">
                     <PickList
                         icon={FileText}
-                        title="Pick from Templates"
-                        note="Naming templates"
-                        groups={[{ entries: [special] }, { heading: "Templates", entries }]}
+                        title={t("common.pickFromTemplates")}
+                        note={t("templates.namingTemplates")}
+                        groups={[{ entries: [special] }, { heading: t("nav.templates"), entries }]}
                         value={value ?? DEFAULT}
-                        emptyText="Nothing matches."
+                        emptyText={t("common.nothingMatches")}
                         onPick={(id) => {
                             onChange(id === DEFAULT ? null : id);
                             setOpen(false);
                         }}
                         onEdit={canWrite ? (id) => openDialog(templates.find((template) => template.id === id)) : undefined}
-                        createLabel="New template"
+                        createLabel={t("common.newTemplate")}
                         onCreate={canWrite ? () => openDialog() : undefined}
-                        searchPlaceholder="Search by name or pattern"
+                        searchPlaceholder={t("templates.searchByNameOrPattern")}
                     />
                 </PopoverContent>
             </Popover>
             {canWrite && (
                 <Button type="button" variant="outline" onClick={() => openDialog()}>
                     <Plus />
-                    New
+                    {t("restore.new")}
                 </Button>
             )}
 

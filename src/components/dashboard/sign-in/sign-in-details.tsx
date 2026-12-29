@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useState } from "react";
 import { CircleCheck, Loader2, Pencil, RefreshCw } from "lucide-react";
 import { checkSsoConnection } from "@/app/actions/auth/oidc";
@@ -23,13 +25,13 @@ import { WhoSignsIn } from "./sign-in-who";
 
 const log = logger.child({ component: "sign-in-details" });
 
-const ENDPOINTS: { key: keyof SsoEndpoints; label: string }[] = [
-    { key: "issuer", label: "Issuer" },
-    { key: "authorization", label: "Authorization" },
-    { key: "token", label: "Token" },
-    { key: "userInfo", label: "User info" },
+const localizedEndpoints = localized<{ key: keyof SsoEndpoints; label: string }[]>((t) => [
+    { key: "issuer", label: t("signin.issuer") },
+    { key: "authorization", label: t("signin.authorization") },
+    { key: "token", label: t("common.token") },
+    { key: "userInfo", label: t("signin.userInfo") },
     { key: "jwks", label: "JWKS" },
-];
+]);
 
 type Check = { kind: "idle" } | { kind: "checking" } | { kind: "done"; endpoints: SsoEndpoints } | { kind: "failed"; error: string };
 
@@ -59,24 +61,25 @@ export function SignInDetails(props: SignInDetailsProps) {
 }
 
 function Content({ provider, model, onEdit, menu, canManage }: SignInDetailsProps & { provider: SsoProviderRow }) {
+    const t = useTranslations();
     const [check, setCheck] = useState<Check>({ kind: "idle" });
-    const copy = adapterCopy(provider.adapterId);
-    const place = provider.adapterId === "generic" ? "the provider" : copy.name;
+    const copy = adapterCopy(provider.adapterId, undefined, t);
+    const place = provider.adapterId === "generic" ? t("common.theProvider") : copy.name;
 
     const runCheck = async () => {
         setCheck({ kind: "checking" });
         try {
             const result = await checkSsoConnection({ adapterId: provider.adapterId, adapterConfig: provider.config });
-            setCheck(result.success && result.data ? { kind: "done", endpoints: result.data } : { kind: "failed", error: result.error || "The provider could not be reached." });
+            setCheck(result.success && result.data ? { kind: "done", endpoints: result.data } : { kind: "failed", error: result.error || t("signin.theProviderCouldNotBeReached") });
         } catch (error) {
             // Without the right to change the settings the action throws instead of answering.
             log.warn("Checking a sign-in provider failed", { providerId: provider.providerId }, wrapError(error));
-            setCheck({ kind: "failed", error: "The provider could not be checked." });
+            setCheck({ kind: "failed", error: t("signin.theProviderCouldNotBeChecked") });
         }
     };
 
     const shown = check.kind === "done" ? check.endpoints : provider.endpoints;
-    const changed = check.kind === "done" ? ENDPOINTS.filter(({ key }) => (check.endpoints[key] ?? null) !== (provider.endpoints[key] ?? null)).map(({ label }) => label) : [];
+    const changed = check.kind === "done" ? localizedEndpoints(t).filter(({ key }) => (check.endpoints[key] ?? null) !== (provider.endpoints[key] ?? null)).map(({ label }) => label) : [];
     const redirected = model.autoRedirect === provider.providerId;
 
     return (
@@ -100,13 +103,13 @@ function Content({ provider, model, onEdit, menu, canManage }: SignInDetailsProp
                         {onEdit && (
                             <Button variant="outline" size="sm" onClick={() => onEdit(provider)}>
                                 <Pencil />
-                                Edit
+                                {t("common.edit")}
                             </Button>
                         )}
                         {canManage && (
                             <Button variant="outline" size="sm" onClick={() => void runCheck()} disabled={check.kind === "checking"}>
                                 {check.kind === "checking" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-                                Check connection
+                                {t("signin.checkConnection")}
                             </Button>
                         )}
                         {menu.length > 0 && <BackupRowMenu name={provider.name} groups={menu} variant="outline" align="start" />}
@@ -118,19 +121,19 @@ function Content({ provider, model, onEdit, menu, canManage }: SignInDetailsProp
                 <div className="space-y-6 p-5">
                     <WhoSignsIn provider={provider} multiTenant={model.tenants.length > 1} redirected={redirected} editable={Boolean(onEdit)} />
 
-                    <Section title={`In ${place}`} aside="what the provider needs">
+                    <Section title={t("common.inTenantGroupTemplateEditor", { value: place })} aside={t("signin.whatTheProviderNeeds")}>
                         <CopyFrame>
-                            <CopyLine label="Redirect URI" value={callbackUrl(model.callbackBase, provider.providerId)} />
-                            <CopyLine label="Scopes" value={SSO_SCOPES} />
-                            {provider.clientId ? <CopyLine label="Client ID" value={provider.clientId} /> : <CopyLine label="Client ID" note="-" />}
-                            <CopyLine label="Client secret" note="Saved, never shown again" />
+                            <CopyLine label={t("signin.redirectURI")} value={callbackUrl(model.callbackBase, provider.providerId)} />
+                            <CopyLine label={t("signin.scopes")} value={SSO_SCOPES} />
+                            {provider.clientId ? <CopyLine label={t("common.clientID")} value={provider.clientId} /> : <CopyLine label={t("common.clientID")} note="-" />}
+                            <CopyLine label={t("common.clientSecret")} note={t("signin.savedNeverShownAgain")} />
                         </CopyFrame>
                     </Section>
 
 
-                    <Section title="Linked people" aside={provider.linked.length > 0 ? provider.linked.length.toLocaleString() : undefined}>
+                    <Section title={t("signin.linkedPeople")} aside={provider.linked.length > 0 ? provider.linked.length.toLocaleString() : undefined}>
                         {provider.linked.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">Nobody has signed in through it yet.</p>
+                            <p className="text-sm text-muted-foreground">{t("signin.nobodyHasSignedInThroughIt")}</p>
                         ) : (
                             <ul className="divide-y border-y">
                                 {provider.linked.map((person) => <LinkedPersonRow key={person.id} person={person} />)}
@@ -139,24 +142,24 @@ function Content({ provider, model, onEdit, menu, canManage }: SignInDetailsProp
                     </Section>
 
                     <Section
-                        title="Endpoints"
-                        aside={check.kind === "done" ? "read just now" : <>saved <RelativeTime date={provider.updatedAt} /></>}
+                        title={t("common.endpoints")}
+                        aside={check.kind === "done" ? t("signin.readJustNow") : <>{t("signin.saved")} <RelativeTime date={provider.updatedAt} /></>}
                     >
-                        {check.kind === "failed" && <Notice tone="destructive" title="Not reached">{check.error}</Notice>}
+                        {check.kind === "failed" && <Notice tone="destructive" title={t("signin.notReached")}>{check.error}</Notice>}
                         {check.kind === "done" && changed.length > 0 && (
-                            <Notice tone="warning" title="Other endpoints now">
-                                It answers with another {listWords(changed)} endpoint than the saved one. Open Edit and save it to use the new {changed.length === 1 ? "one" : "ones"}.
+                            <Notice tone="warning" title={t("signin.otherEndpointsNow")}>
+                                {t("signin.itAnswersWithAnother")} {listWords(changed)} {t("signin.endpointThanTheSavedOneOpen")} {changed.length === 1 ? t("signin.one") : t("signin.ones")}.
                             </Notice>
                         )}
                         {check.kind === "done" && changed.length === 0 && (
                             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                 <CircleCheck className="size-3.5 text-success" aria-hidden="true" />
-                                It answers with the saved endpoints.
+                                {t("signin.itAnswersWithTheSavedEndpoints")}
                             </p>
                         )}
                         <FactList
                             columns={1}
-                            facts={ENDPOINTS.filter(({ key }) => shown[key] || key !== "jwks").map(({ key, label }) => ({
+                            facts={localizedEndpoints(t).filter(({ key }) => shown[key] || key !== "jwks").map(({ key, label }) => ({
                                 label,
                                 value: shown[key] ? <span className="font-mono text-xs" title={shown[key] ?? undefined}>{shown[key]}</span> : "-",
                             }))}

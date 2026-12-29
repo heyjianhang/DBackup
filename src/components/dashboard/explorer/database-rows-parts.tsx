@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, Columns3, ListFilter, PlusCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,24 +30,26 @@ export interface RowSort {
     dir: "asc" | "desc";
 }
 
-const MODES: { value: MatchMode; label: string; short: string }[] = [
-    { value: "contains", label: "Contains", short: "contains" },
-    { value: "equals", label: "Is", short: "is" },
-    { value: "starts", label: "Starts with", short: "starts with" },
-    { value: "ends", label: "Ends with", short: "ends with" },
-];
+const localizedModes = localized<{ value: MatchMode; label: string; short: string }[]>((t) => [
+    { value: "contains", label: t("explorer.contains"), short: "contains" },
+    { value: "equals", label: t("explorer.is"), short: "is" },
+    { value: "starts", label: t("explorer.startsWith"), short: t("explorer.startsWithDatabaseRowsParts") },
+    { value: "ends", label: t("explorer.endsWith"), short: t("explorer.endsWithDatabaseRowsParts") },
+]);
 
 /**
  * The filter of the rows in the color of filtering: a field that is framed once it holds one, and
  * a popover to pick the column, how it matches and the value.
  */
-export function RowsFilter({ columns, filter, onChange, note = "The server looks through the whole table" }: {
+export function RowsFilter({ columns, filter, onChange, note: noteProp }: {
     columns: ColumnInfo[];
     filter: RowFilter | null;
     onChange: (filter: RowFilter | null) => void;
     /** Where the server looks, under the title. */
     note?: string;
 }) {
+    const t = useTranslations();
+    const note = noteProp ?? t("explorer.theServerLooksThroughTheWhole");
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState<RowFilter>({ column: "", mode: "contains", value: "" });
     const valid = draft.column !== "" && draft.value.trim() !== "";
@@ -77,20 +81,20 @@ export function RowsFilter({ columns, filter, onChange, note = "The server looks
                         <>
                             <ListFilter className="size-4 shrink-0 text-tone" aria-hidden="true" />
                             <span className="truncate font-medium">{filter.column}</span>
-                            <span className="truncate text-muted-foreground">{MODES.find((mode) => mode.value === filter.mode)?.short} {filter.value}</span>
+                            <span className="truncate text-muted-foreground">{localizedModes(t).find((mode) => mode.value === filter.mode)?.short} {filter.value}</span>
                             <ChevronDown className="size-4 shrink-0 opacity-50" aria-hidden="true" />
                         </>
                     ) : (
                         <>
                             <PlusCircle className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                            Filter
+                            {t("common.filter")}
                         </>
                     )}
                 </button>
             </PopoverTrigger>
             <PopoverContent tone="filter" className="w-80 overflow-hidden p-0" align="start">
                 <DialogHead tone="filter" icon={ListFilter} className="px-4 py-3">
-                    <p className="text-sm font-semibold">Filter the rows</p>
+                    <p className="text-sm font-semibold">{t("explorer.filterTheRows")}</p>
                     <p className={cn(dialogNoteClass("filter"), "truncate")}>{note}</p>
                 </DialogHead>
                 <form
@@ -101,10 +105,10 @@ export function RowsFilter({ columns, filter, onChange, note = "The server looks
                     }}
                 >
                     <div className="space-y-1.5">
-                        <Label htmlFor="rows-filter-column">Column</Label>
+                        <Label htmlFor="rows-filter-column">{t("explorer.column")}</Label>
                         <Select value={draft.column} onValueChange={(column) => setDraft((current) => ({ ...current, column }))}>
                             <SelectTrigger id="rows-filter-column" className="w-full">
-                                <SelectValue placeholder="Pick a column" />
+                                <SelectValue placeholder={t("explorer.pickAColumn")} />
                             </SelectTrigger>
                             <SelectContent>
                                 {columns.map((column) => <SelectItem key={column.name} value={column.name}>{column.name}</SelectItem>)}
@@ -112,12 +116,12 @@ export function RowsFilter({ columns, filter, onChange, note = "The server looks
                         </Select>
                     </div>
                     <Tabs value={draft.mode} onValueChange={(mode) => setDraft((current) => ({ ...current, mode: mode as MatchMode }))}>
-                        <TabsList aria-label="How the value matches" className="grid w-full grid-cols-4">
-                            {MODES.map((mode) => <TabsTrigger key={mode.value} value={mode.value} className="px-1 text-xs">{mode.label}</TabsTrigger>)}
+                        <TabsList aria-label={t("explorer.howTheValueMatches")} className="grid w-full grid-cols-4">
+                            {localizedModes(t).map((mode) => <TabsTrigger key={mode.value} value={mode.value} className="px-1 text-xs">{mode.label}</TabsTrigger>)}
                         </TabsList>
                     </Tabs>
                     <div className="space-y-1.5">
-                        <Label htmlFor="rows-filter-value">Value</Label>
+                        <Label htmlFor="rows-filter-value">{t("explorer.value")}</Label>
                         <Input id="rows-filter-value" value={draft.value} onChange={(event) => setDraft((current) => ({ ...current, value: event.target.value }))} autoComplete="off" />
                     </div>
                     <div className="flex items-center justify-end gap-2 pt-1">
@@ -132,10 +136,10 @@ export function RowsFilter({ columns, filter, onChange, note = "The server looks
                                 }}
                             >
                                 <X />
-                                Clear
+                                {t("common.clear")}
                             </Button>
                         )}
-                        <Button type="submit" size="sm" disabled={!valid}>Filter</Button>
+                        <Button type="submit" size="sm" disabled={!valid}>{t("common.filter")}</Button>
                     </div>
                 </form>
             </PopoverContent>
@@ -145,8 +149,9 @@ export function RowsFilter({ columns, filter, onChange, note = "The server looks
 
 /** The sorted column, with a way back to the order of the server. */
 export function SortChip({ sort, onClear }: { sort: RowSort; onClear: () => void }) {
+    const t = useTranslations();
     return (
-        <Button variant="outline" size="sm" className="h-8" onClick={onClear} aria-label={`Sorted by ${sort.column}, remove the sorting`}>
+        <Button variant="outline" size="sm" className="h-8" onClick={onClear} aria-label={t("explorer.sortedByRemoveTheSorting", { column: sort.column })}>
             {sort.dir === "asc" ? <ArrowUp /> : <ArrowDown />}
             <span className="max-w-40 truncate">{sort.column}</span>
             <X className="text-muted-foreground" />
@@ -156,15 +161,16 @@ export function SortChip({ sort, onClear }: { sort: RowSort; onClear: () => void
 
 /** Which columns the rows show. */
 export function ColumnsMenu({ columns, hidden, onToggle }: { columns: ColumnInfo[]; hidden: Set<string>; onToggle: (column: string, shown: boolean) => void }) {
+    const t = useTranslations();
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="size-8" aria-label="Pick the columns">
+                <Button variant="outline" size="icon" className="size-8" aria-label={t("explorer.pickTheColumns")}>
                     <Columns3 />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Columns</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{t("common.columns")}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {columns.map((column) => (
                     <DropdownMenuCheckboxItem key={column.name} checked={!hidden.has(column.name)} onCheckedChange={(shown) => onToggle(column.name, shown === true)} onSelect={(event) => event.preventDefault()}>

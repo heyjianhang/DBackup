@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Download, Import, KeyRound, LockKeyhole, MoreHorizontal, Plus } from "lucide-react";
@@ -37,6 +38,7 @@ interface VaultClientProps {
  * and a phone gets cards.
  */
 export function VaultClient({ access, counts, attention, layouts }: VaultClientProps) {
+    const t = useTranslations();
     const router = useRouter();
     const searchParams = useSearchParams();
     const isMobile = useIsMobileState();
@@ -59,19 +61,19 @@ export function VaultClient({ access, counts, attention, layouts }: VaultClientP
             <PageHead>
                 <PageTabs
                     tabs={[
-                        ...(access.canReadCredentials ? [{ value: "credentials", label: "Credentials", icon: LockKeyhole, attention: attention.credentials }] : []),
-                        { value: "encryption", label: "Encryption", icon: KeyRound, attention: attention.encryption },
+                        ...(access.canReadCredentials ? [{ value: "credentials", label: t("vault.credentials"), icon: LockKeyhole, attention: attention.credentials }] : []),
+                        { value: "encryption", label: t("backup.encrypt"), icon: KeyRound, attention: attention.encryption },
                     ]}
                     value={active}
                     onValueChange={setTab}
-                    label="Vault list"
+                    label={t("vault.vaultList")}
                 />
 
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                     {active === "credentials" && access.canWrite && (
-                        <Button tone="create" onClick={() => credentials.current?.openCreate()} aria-label="New profile">
+                        <Button tone="create" onClick={() => credentials.current?.openCreate()} aria-label={t("vault.newProfile")}>
                             <Plus />
-                            <span className="hidden sm:inline">New profile</span>
+                            <span className="hidden sm:inline">{t("vault.newProfile")}</span>
                         </Button>
                     )}
                     {active === "encryption" && access.canManageKeys && (
@@ -81,31 +83,31 @@ export function VaultClient({ access, counts, attention, layouts }: VaultClientP
                             <div className="sm:hidden">
                                 <DropdownMenu modal={false}>
                                     <DropdownMenuTrigger asChild>
-                                        <Button variant="outline" size="icon" aria-label="More key actions">
+                                        <Button variant="outline" size="icon" aria-label={t("vault.moreKeyActions")}>
                                             <MoreHorizontal />
                                         </Button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end" className="w-48">
                                         <DropdownMenuItem onSelect={() => keys.current?.openKit()} disabled={counts.keys === 0}>
-                                            <Download /> Recovery kit
+                                            <Download /> {t("vault.recoveryKit")}
                                         </DropdownMenuItem>
                                         <DropdownMenuItem tone="create" onSelect={() => keys.current?.openImport()}>
-                                            <Import /> Import key
+                                            <Import /> {t("vault.importKey")}
                                         </DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             </div>
                             <Button variant="outline" className="hidden sm:inline-flex" onClick={() => keys.current?.openKit()} disabled={counts.keys === 0}>
                                 <Download />
-                                Recovery kit
+                                {t("vault.recoveryKit")}
                             </Button>
                             <Button variant="outline" className="hidden sm:inline-flex" onClick={() => keys.current?.openImport()}>
                                 <Import />
-                                Import key
+                                {t("vault.importKey")}
                             </Button>
-                            <Button tone="create" onClick={() => keys.current?.openCreate()} aria-label="New key">
+                            <Button tone="create" onClick={() => keys.current?.openCreate()} aria-label={t("common.newKey")}>
                                 <Plus />
-                                <span className="hidden sm:inline">New key</span>
+                                <span className="hidden sm:inline">{t("common.newKey")}</span>
                             </Button>
                         </>
                     )}

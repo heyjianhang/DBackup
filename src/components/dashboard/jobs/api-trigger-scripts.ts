@@ -3,6 +3,7 @@
  * seconds until it is done and ends with 0 after Success, 2 after Partial and 1 after Failed or
  * Cancelled, so whatever runs it can tell them apart.
  */
+import { english, localized } from "@/i18n/translate";
 import { curlStatus, curlTrigger, type TriggerExample, type TriggerTarget } from "./api-trigger-examples";
 
 const bash = ({ baseUrl, jobId, apiKey }: TriggerTarget) => `#!/bin/bash
@@ -191,27 +192,27 @@ func main() {
 	}
 }`;
 
-export const SCRIPT_EXAMPLES: TriggerExample[] = [
+export const localizedScriptExamples = localized<TriggerExample[]>((t) => [
     {
         id: "curl",
         group: "script",
         label: "cURL",
-        description: "One request at a time, to try the API or to build your own script around it.",
+        description: t("jobs.oneRequestAtATimeTo"),
         files: [
-            { title: "Start a run", name: "curl", language: "bash", code: curlTrigger, note: "Answers with the executionId of the run." },
+            { title: t("jobs.startARun"), name: "curl", language: "bash", code: curlTrigger, note: t("jobs.answersWithTheExecutionIdOfThe") },
             {
-                title: "Ask for its status",
+                title: t("jobs.askForItsStatus"),
                 name: "curl",
                 language: "bash",
                 code: (target) => curlStatus(target),
-                note: "Swap EXECUTION_ID for the executionId. The run is Pending or Running until it ends as Success, Partial, Failed or Cancelled.",
+                note: t("jobs.swapEXECUTIONIDForTheExecutionId"),
             },
             {
-                title: "With its log",
+                title: t("jobs.withItsLog"),
                 name: "curl",
                 language: "bash",
                 code: (target) => curlStatus(target, "?includeLogs=true"),
-                note: "The same answer with every log line of the run.",
+                note: t("jobs.theSameAnswerWithEveryLog"),
             },
         ],
     },
@@ -219,28 +220,29 @@ export const SCRIPT_EXAMPLES: TriggerExample[] = [
         id: "bash",
         group: "script",
         label: "Bash",
-        description: "Starts the job and waits until its run is done. Needs curl and jq.",
+        description: t("jobs.startsTheJobAndWaitsUntil"),
         files: [{ name: "backup.sh", language: "bash", code: bash }],
     },
     {
         id: "python",
         group: "script",
         label: "Python",
-        description: "Starts the job and waits until its run is done. Needs requests, install it with pip install requests.",
+        description: t("jobs.startsTheJobAndWaitsUntilApiTriggerScripts"),
         files: [{ name: "backup.py", language: "python", code: python }],
     },
     {
         id: "typescript",
         group: "script",
         label: "TypeScript",
-        description: "Starts the job and waits until its run is done. Runs with Bun, Deno or tsx on Node 18 and later.",
+        description: t("jobs.startsTheJobAndWaitsUntilApiTriggerScriptsAlt"),
         files: [{ name: "backup.ts", language: "typescript", code: typescript }],
     },
     {
         id: "go",
         group: "script",
         label: "Go",
-        description: "Starts the job and waits until its run is done, with the standard library only.",
+        description: t("jobs.startsTheJobAndWaitsUntilApiTriggerScriptsAltAlt"),
         files: [{ name: "main.go", language: "go", code: go }],
     },
-];
+]);
+export const SCRIPT_EXAMPLES = localizedScriptExamples(english);

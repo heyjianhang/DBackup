@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { logger } from "@/lib/logging/logger";
 import type { ExplorerDestination, ExplorerJob } from "@/services/storage/explorer-types";
@@ -10,10 +12,10 @@ const log = logger.child({ component: "storage-explorer" });
 const POLL_MS = 3_000;
 const MAX_POLLS = 60;
 
-async function fetchData<T>(url: string): Promise<T> {
+async function fetchData<T>(url: string, t = english): Promise<T> {
     const res = await fetch(url);
     const payload = await res.json().catch(() => null);
-    if (!res.ok || !payload?.success) throw new Error(payload?.error ?? "The backups could not be loaded.");
+    if (!res.ok || !payload?.success) throw new Error(payload?.error ?? t("backups.theBackupsCouldNotBeLoadedExplorerData"));
     return payload.data as T;
 }
 
@@ -28,6 +30,7 @@ interface Loaded<T> {
  * while `reload` keeps what is shown until the fresh answer is in.
  */
 export function useExplorerData<T>(url: string | null) {
+    const t = useTranslations();
     const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
     const [version, setVersion] = useState(0);
     const [reloading, setReloading] = useState(false);
@@ -35,14 +38,14 @@ export function useExplorerData<T>(url: string | null) {
     useEffect(() => {
         if (!url) return;
         let ignore = false;
-        fetchData<T>(url)
+        fetchData<T>(url, t)
             .then((data) => {
                 if (!ignore) setLoaded({ url, data, error: null });
             })
             .catch((error: unknown) => {
                 if (ignore) return;
                 log.error("Loading the backups failed", { url }, error instanceof Error ? error : undefined);
-                setLoaded((previous) => ({ url, data: previous?.url === url ? previous.data : null, error: error instanceof Error ? error.message : "The backups could not be loaded." }));
+                setLoaded((previous) => ({ url, data: previous?.url === url ? previous.data : null, error: error instanceof Error ? error.message : t("backups.theBackupsCouldNotBeLoadedExplorerData") }));
             })
             .finally(() => {
                 if (!ignore) setReloading(false);
@@ -50,7 +53,7 @@ export function useExplorerData<T>(url: string | null) {
         return () => {
             ignore = true;
         };
-    }, [url, version]);
+    }, [url, version, t]);
 
     const reload = useCallback(() => {
         setReloading(true);
@@ -65,14 +68,14 @@ export function useExplorerData<T>(url: string | null) {
  * Asks DBackup to compare these destinations with the storage. The listings run in the background,
  * the index reports them as `listing` until they are done.
  */
-export async function checkNow(destinations: ExplorerDestination[]): Promise<void> {
+export async function checkNow(destinations: ExplorerDestination[], t = english): Promise<void> {
     const res = await fetch("/api/storage/explorer/refresh", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ destinationIds: destinations.map((destination) => destination.id) }),
     });
     const payload = await res.json().catch(() => null);
-    if (!res.ok || !payload?.success) throw new Error(payload?.error ?? "The destinations could not be checked.");
+    if (!res.ok || !payload?.success) throw new Error(payload?.error ?? t("backups.theDestinationsCouldNotBeCheckedExplorerData"));
 }
 
 /** The job a key stands for, and where its backups lie. */

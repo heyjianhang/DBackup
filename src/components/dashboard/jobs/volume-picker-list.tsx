@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId } from "react";
 import { ArrowRight, HardDrive, Hash, Layers, TriangleAlert, Unlink, type LucideIcon } from "lucide-react";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
@@ -29,13 +30,14 @@ interface VolumeListProps {
  * an anonymous volume goes by its container, since its own name says nothing.
  */
 export function VolumeList({ sections, term, picked, inJob, sizes, sizesLoading, onToggle }: VolumeListProps) {
+    const t = useTranslations();
     const id = useId();
     const shown = sections
         .map((section) => ({ section, volumes: section.volumes.filter((volume) => matchesVolume(volume, term)) }))
         .filter((entry) => entry.volumes.length > 0);
 
     if (shown.length === 0) {
-        return <p className="py-10 text-center text-sm text-muted-foreground">{term.trim() ? "No volume matches the filter." : "Docker on this host has no volumes yet."}</p>;
+        return <p className="py-10 text-center text-sm text-muted-foreground">{term.trim() ? t("jobs.noVolumeMatchesTheFilter") : t("jobs.dockerOnThisHostHasNo")}</p>;
     }
 
     return (
@@ -49,10 +51,10 @@ export function VolumeList({ sections, term, picked, inJob, sizes, sizesLoading,
                 return (
                     <section key={section.key} aria-label={section.title}>
                         <div className="flex items-center gap-2.5 border-b bg-muted/40 px-4 py-2">
-                            <Checkbox checked={state} onCheckedChange={() => onToggle(names, state !== true)} aria-label={`Pick every volume of ${section.title}`} />
+                            <Checkbox checked={state} onCheckedChange={() => onToggle(names, state !== true)} aria-label={t("jobs.pickEveryVolumeOf", { title: section.title })} />
                             <Icon className={cn("size-4 shrink-0", section.kind === "missing" ? "text-warning" : "text-muted-foreground")} aria-hidden="true" />
                             <span className={cn("shrink-0 text-sm font-semibold", section.kind === "unused" && "text-muted-foreground")}>{section.title}</span>
-                            <span className="min-w-0 truncate text-xs text-muted-foreground">{sectionMeta(section, volumes.length)}</span>
+                            <span className="min-w-0 truncate text-xs text-muted-foreground">{sectionMeta(section, volumes.length, t)}</span>
                             {measured.length > 0 && <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{formatBytes(measured.reduce((sum, size) => sum + size, 0), 1)}</span>}
                         </div>
                         <ul>
@@ -93,7 +95,8 @@ export function VolumeList({ sections, term, picked, inJob, sizes, sizesLoading,
 }
 
 function VolumeLines({ volume, kind, term, on, inJob }: { volume: DockerVolumeEntry; kind: VolumeSectionKind; term: string; on: boolean; inJob: boolean }) {
-    const tag = inJob && <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">In the job</span>;
+    const t = useTranslations();
+    const tag = inJob && <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{t("jobs.inTheJob")}</span>;
     const [first] = volume.users;
 
     if (volume.anonymous && first) {
@@ -127,15 +130,15 @@ function VolumeLines({ volume, kind, term, on, inJob }: { volume: DockerVolumeEn
                 {tag}
             </span>
             {kind === "missing" ? (
-                <span className="mt-1 block text-xs text-warning">The host no longer has it. Untick it to take it out of the job.</span>
+                <span className="mt-1 block text-xs text-warning">{t("jobs.theHostNoLongerHasIt")}</span>
             ) : volume.users.length > 0 ? (
                 <Users users={volume.users} term={term} />
             ) : (
                 <span className="mt-1 block text-xs text-muted-foreground">
-                    No container mounts it
+                    {t("jobs.noContainerMountsIt")}
                     {volume.createdAt && (
                         <>
-                            {" · created "}
+                            {t("jobs.createdVolumePickerList")}
                             <RelativeTime date={volume.createdAt} />
                         </>
                     )}
@@ -147,6 +150,7 @@ function VolumeLines({ volume, kind, term, on, inJob }: { volume: DockerVolumeEn
 
 /** The containers that mount a volume, with whether they run, and where they mount it. */
 function Users({ users, term }: { users: DockerVolumeUser[]; term: string }) {
+    const t = useTranslations();
     const mounts = [...new Set(users.map((user) => user.mount))];
     return (
         <span className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
@@ -157,7 +161,7 @@ function Users({ users, term }: { users: DockerVolumeUser[]; term: string }) {
                         <span className="text-foreground">
                             <Highlight text={user.container} term={term} />
                         </span>
-                        {!user.running && <span>stopped</span>}
+                        {!user.running && <span>{t("jobs.stopped")}</span>}
                         {index < users.length - 1 && ","}
                     </span>
                 ))}
@@ -171,10 +175,11 @@ function Users({ users, term }: { users: DockerVolumeUser[]; term: string }) {
 }
 
 function StateDot({ running }: { running: boolean }) {
+    const t = useTranslations();
     return (
         <>
             <span className={cn("size-1.5 shrink-0 rounded-full", running ? "bg-success" : "border border-muted-foreground")} aria-hidden="true" />
-            {running && <span className="sr-only">running,</span>}
+            {running && <span className="sr-only">{t("jobs.runningVolumePickerList")}</span>}
         </>
     );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useImperativeHandle, useMemo, useState } from "react";
 import { CalendarClock, Trash } from "lucide-react";
 import { createSchedulePreset } from "@/app/actions/templates";
@@ -32,6 +33,7 @@ const inUse = (row: ScheduleRow) => row.jobIds.length > 0;
  * and the jobs that follow a preset, and every dialog of a preset. A phone gets cards.
  */
 export function ScheduleTab({ ref, model, isLoading, refresh, afterChange, cards, canManage, initialLayout }: TemplateTabProps) {
+    const t = useTranslations();
     const layout = useTableLayout(TEMPLATE_TABLE_IDS.schedules, initialLayout);
     const [details, setDetails] = useState<{ id: string; open: boolean } | null>(null);
     const [form, setForm] = useState<{ open: boolean; preset?: ScheduleRow }>({ open: false });
@@ -51,30 +53,30 @@ export function ScheduleTab({ ref, model, isLoading, refresh, afterChange, cards
     } : {}, [canManage]);
 
     // A preset has no default: a job picks its schedule itself.
-    const actionsOf = useCallback((row: ScheduleRow, inPanel = false) => templateActions(row, handlers, { isDefault: false, inPanel }), [handlers]);
+    const actionsOf = useCallback((row: ScheduleRow, inPanel = false) => templateActions(row, handlers, { isDefault: false, inPanel }, t), [handlers, t]);
     const open = useCallback((row: ScheduleRow) => setDetails({ id: row.id, open: true }), []);
     // A link like the search in the header opens one with `?open=`.
     useOpenFromLink(rows, open);
     const columns = useMemo(
-        () => scheduleColumns({ jobs, timezone, onOpen: open, renderActions: (row) => <BackupRowMenu name={row.name} groups={actionsOf(row)} /> }),
-        [jobs, timezone, open, actionsOf]
+        () => scheduleColumns({ jobs, timezone, onOpen: open, renderActions: (row) => <BackupRowMenu name={row.name} groups={actionsOf(row)} /> }, t),
+        [jobs, timezone, open, actionsOf, t]
     );
-    const filters = useMemo(() => scheduleFilters(rows ?? [], jobs), [rows, jobs]);
+    const filters = useMemo(() => scheduleFilters(rows ?? [], jobs, t), [rows, jobs, t]);
     const bulkActions = useMemo<BulkAction<ScheduleRow>[]>(() => canManage ? [{
         id: "delete",
-        labels: { verb: "delete", verbPast: "deleted", noun: "schedule preset" },
+        labels: { verb: "delete", verbPast: "deleted", noun: t("templates.schedulePreset") },
         icon: Trash,
         variant: "destructive",
         itemName: (row) => row.name,
-        itemDetail: (row) => (row.jobIds.length > 0 ? `${count(row.jobIds.length, "job")} keep its time` : describeSchedule(row.schedule).text),
+        itemDetail: (row) => (row.jobIds.length > 0 ? t("templates.keepItsTime", { count: count(row.jobIds.length, "job", undefined, t) }) : describeSchedule(row.schedule, t).text),
         confirm: {
-            title: (selected) => `Delete ${count(selected.length, "schedule preset")}?`,
+            title: (selected) => t("common.deleteApiKeyConfirmDialogs", { name: count(selected.length, "schedule preset", undefined, t) }),
             description: (selected) =>
-                selected.some(inUse) ? "The jobs that follow them keep running at the same time on their own. A later change of a preset no longer reaches them." : undefined,
-            confirmLabel: "Delete",
+                selected.some(inUse) ? t("templates.theJobsThatFollowThemKeep") : undefined,
+            confirmLabel: t("common.delete"),
         },
         run: (selected) => unwrapBulkAction(bulkDeleteSchedulePresets(selected.map((row) => row.id))),
-    }] : [], [canManage]);
+    }] : [], [canManage, t]);
 
     const shown = details && rows ? rows.find((row) => row.id === details.id) ?? null : null;
     const done = (after: () => void) => () => {
@@ -92,9 +94,9 @@ export function ScheduleTab({ ref, model, isLoading, refresh, afterChange, cards
                 onRefresh={refresh}
                 columns={columns}
                 filters={filters}
-                searchPlaceholder="Search presets"
+                searchPlaceholder={t("templates.searchPresets")}
                 inUse={inUse}
-                loadingLabel="Loading schedule presets"
+                loadingLabel={t("templates.loadingSchedulePresets")}
                 cards={cards}
                 selectable={canManage}
                 bulkActions={bulkActions}
@@ -105,16 +107,16 @@ export function ScheduleTab({ ref, model, isLoading, refresh, afterChange, cards
                     <TemplateCard
                         kind="schedule"
                         name={row.name}
-                        sub={row.description || "Schedule"}
+                        sub={row.description || t("job.schedule")}
                         what={<ScheduleWords schedule={row.schedule} />}
-                        usage={<JobsStack jobs={followersOf(row, jobs)} empty="no job follows it" />}
+                        usage={<JobsStack jobs={followersOf(row, jobs)} empty={t("templates.noJobFollowsIt")} />}
                         updatedAt={row.updatedAt}
                         onOpen={() => open(row)}
                         actions={<BackupRowMenu name={row.name} groups={actionsOf(row)} />}
                     />
                 )}
                 renderRowMenu={(row, bulk) => (
-                    <BackupContextMenu tile={<KindTile kind="schedule" size="sm" />} title={row.name} note={describeSchedule(row.schedule).text} groups={actionsOf(row)} bulk={bulk} />
+                    <BackupContextMenu tile={<KindTile kind="schedule" size="sm" />} title={row.name} note={describeSchedule(row.schedule, t).text} groups={actionsOf(row)} bulk={bulk} />
                 )}
             />
 
@@ -137,9 +139,9 @@ export function ScheduleTab({ ref, model, isLoading, refresh, afterChange, cards
             {copying && (
                 <TemplateDuplicateDialog
                     from={copying.name}
-                    noun="preset"
+                    noun={t("templates.preset")}
                     existingNames={(rows ?? []).map((row) => row.name)}
-                    facts={[{ icon: CalendarClock, text: `The copy runs ${lowerFirst(describeSchedule(copying.schedule).text)}. No job follows it until one picks it.` }]}
+                    facts={[{ icon: CalendarClock, text: t("templates.theCopyRunsNoJobFollows", { lowerFirst: lowerFirst(describeSchedule(copying.schedule, t).text) }) }]}
                     create={(name) => createSchedulePreset({ name, description: copying.description ?? undefined, schedule: copying.schedule })}
                     onClose={() => setCopying(null)}
                     onDone={done(() => setCopying(null))}

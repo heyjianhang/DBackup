@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { KeyRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PickList, type PickEntry } from "@/components/ui/pick-list";
 import type { CredentialProfileSummary } from "@/components/settings/credential-profile-dialog";
-import { CREDENTIAL_TYPE_INFO } from "@/components/settings/credential-types";
+import { localizedCredentialTypeInfo } from "@/components/settings/credential-types";
 import { getAdapterDefinition } from "@/lib/adapters/definitions";
 import type { CredentialType } from "@/lib/core/credentials";
 import { nounOf } from "@/lib/utils";
@@ -32,26 +34,26 @@ interface LoginListProps {
 
 const byName = (a: CredentialProfileSummary, b: CredentialProfileSummary) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 
-function connections(count: number): string {
-    return count === 1 ? "Used by 1 connection" : `Used by ${count} connections`;
+function connections(count: number, t = english): string {
+    return count === 1 ? t("adapter.usedBy1Connection") : t("adapter.usedByConnections", { count });
 }
 
 /**
  * Where a login is in use. Among the suggestions the kind goes without saying and the count is
  * shown, everywhere else the kind, so a login made for another system is not picked by mistake.
  */
-function usage(profile: CredentialProfileSummary, byKind: boolean): string {
+function usage(profile: CredentialProfileSummary, byKind: boolean, t = english): string {
     const count = profile.usageCount ?? 0;
-    if (count === 0) return "Not used yet";
-    if (!byKind || !profile.usedBy?.length) return connections(count);
-    return `Used by ${profile.usedBy.map((id) => getAdapterDefinition(id)?.name ?? id).join(", ")}`;
+    if (count === 0) return t("common.notUsedYet");
+    if (!byKind || !profile.usedBy?.length) return connections(count, t);
+    return t("common.usedBy", { value: profile.usedBy.map((id) => getAdapterDefinition(id)?.name ?? id).join(", ") });
 }
 
-function entryOf(profile: CredentialProfileSummary, byKind: boolean): PickEntry {
+function entryOf(profile: CredentialProfileSummary, byKind: boolean, t = english): PickEntry {
     return {
         id: profile.id,
         name: profile.name,
-        meta: [profile.description, usage(profile, byKind)].filter(Boolean).join(" · "),
+        meta: [profile.description, usage(profile, byKind, t)].filter(Boolean).join(" · "),
         keywords: profile.description ? [profile.description] : undefined,
     };
 }
@@ -62,20 +64,21 @@ function entryOf(profile: CredentialProfileSummary, byKind: boolean): PickEntry 
  * login is and where it is in use, so two with similar names are told apart without opening the Vault.
  */
 export function LoginList({ profiles, value, requiredType, adapter, noun, required, onPick, onEdit, onCreate }: LoginListProps) {
+    const t = useTranslations();
     const suggested = adapter ? profiles.filter((profile) => profile.usedBy?.includes(adapter.id)).sort(byName) : [];
     const others = profiles.filter((profile) => !suggested.includes(profile)).sort(byName);
 
     return (
         <PickList
             icon={KeyRound}
-            title="Pick from the Vault"
-            note={CREDENTIAL_TYPE_INFO[requiredType].hint}
+            title={t("common.pickFromTheVault")}
+            note={localizedCredentialTypeInfo(t)[requiredType].hint}
             groups={[
-                { heading: adapter && `Used by your ${adapter.name} connections`, entries: suggested.map((profile) => entryOf(profile, false)) },
-                { heading: suggested.length > 0 ? "Others" : undefined, entries: others.map((profile) => entryOf(profile, true)) },
+                { heading: adapter && t("adapter.usedByYourConnections", { name: adapter.name }), entries: suggested.map((profile) => entryOf(profile, false, t)) },
+                { heading: suggested.length > 0 ? t("adapter.others") : undefined, entries: others.map((profile) => entryOf(profile, true, t)) },
             ]}
             value={value}
-            emptyText={profiles.length === 0 ? "Nothing of this kind is saved yet." : "Nothing matches."}
+            emptyText={profiles.length === 0 ? t("adapter.nothingOfThisKindIsSaved") : t("common.nothingMatches")}
             onPick={onPick}
             onEdit={
                 onEdit &&
@@ -84,16 +87,16 @@ export function LoginList({ profiles, value, requiredType, adapter, noun, requir
                     if (profile) onEdit(profile);
                 })
             }
-            createLabel={`New ${nounOf(noun)}`}
+            createLabel={t("common.new", { value: nounOf(noun) })}
             onCreate={onCreate}
             aside={
                 required ? (
-                    <span className="truncate text-xs text-muted-foreground">Required for {adapter?.name ?? "this connection"}</span>
+                    <span className="truncate text-xs text-muted-foreground">{t("adapter.requiredFor")} {adapter?.name ?? t("adapter.thisConnection")}</span>
                 ) : (
                     value && (
                         <Button type="button" variant="outline" size="sm" onClick={() => onPick(null)}>
                             <X />
-                            Use none
+                            {t("adapter.useNone")}
                         </Button>
                     )
                 )

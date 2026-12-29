@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import Link from "next/link";
 import { useFieldArray, useFormContext, type FieldError } from "react-hook-form";
 import { Plus } from "lucide-react";
@@ -18,16 +20,16 @@ import { ListMessage } from "./job-part-destinations";
 /** Sources that back up as a whole, so there is nothing to pick from. */
 const WHOLE_SOURCES = ["sqlite", "redis", "valkey"];
 
-const MODES = [
-    { value: "db", title: "A database", description: "A database server, with all or some of its databases." },
-    { value: "dirs", title: "Folders", description: "Files from storage connections set up as directory sources." },
-    { value: "both", title: "Both", description: "A database and folders together in one backup." },
-];
+const localizedModes = localized((t) => [
+    { value: "db", title: t("jobs.db"), description: t("jobs.dbHelp") },
+    { value: "dirs", title: t("jobs.folders"), description: t("jobs.foldersHelp") },
+    { value: "both", title: t("jobs.both"), description: t("jobs.bothHelp") },
+]);
 
-const SCOPES = [
-    { value: "all", title: "All databases", description: "Also the ones added later." },
-    { value: "some", title: "Some databases", description: "Pick them from the server." },
-];
+const localizedScopes = localized((t) => [
+    { value: "all", title: t("jobs.allDb"), description: t("jobs.allDbHelp") },
+    { value: "some", title: t("jobs.someDb"), description: t("jobs.someDbHelp") },
+]);
 
 interface SourcePartProps {
     sources: AdapterOption[];
@@ -37,6 +39,7 @@ interface SourcePartProps {
 
 /** A database, folders from storage connections, or both. */
 export function SourcePart({ sources, folderOptions, defaultExcludePresetIds }: SourcePartProps) {
+    const t = useTranslations();
     const form = useFormContext<JobFormValues>();
     const folders = useFieldArray({ control: form.control, name: "directorySources" });
     const mode = form.watch("sourceMode");
@@ -61,7 +64,7 @@ export function SourcePart({ sources, folderOptions, defaultExcludePresetIds }: 
         if (value === "both" && source && !isCombinableWithDirectories(source.adapterId)) {
             form.setValue("sourceId", "");
             form.setValue("databases", []);
-            toast.info(`${source.name} cannot go into one backup with folders. Pick another database.`);
+            toast.info(t("jobs.cannotGoIntoOneBackupWith", { name: source.name }));
         }
         form.setValue("sourceMode", value, { shouldValidate: form.formState.isSubmitted });
     };
@@ -95,7 +98,7 @@ export function SourcePart({ sources, folderOptions, defaultExcludePresetIds }: 
                 render={({ field }) => (
                     <FormItem>
                         <FormControl>
-                            <ChoiceCards value={field.value} onValueChange={changeMode} options={MODES} aria-label="What the job backs up" className="grid gap-2.5 sm:grid-cols-3" />
+                            <ChoiceCards value={field.value} onValueChange={changeMode} options={localizedModes(t)} aria-label={t("jobs.whatTheJobBacksUp")} className="grid gap-2.5 sm:grid-cols-3" />
                         </FormControl>
                     </FormItem>
                 )}
@@ -108,7 +111,7 @@ export function SourcePart({ sources, folderOptions, defaultExcludePresetIds }: 
                         name="sourceId"
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Database</FormLabel>
+                                <FormLabel>{t("common.database")}</FormLabel>
                                 <FormControl>
                                     <ConnectionPicker
                                         kind="database"
@@ -119,7 +122,7 @@ export function SourcePart({ sources, folderOptions, defaultExcludePresetIds }: 
                                             if (id !== field.value) form.setValue("databases", []);
                                             field.onChange(id);
                                         }}
-                                        placeholder="Pick a database connection"
+                                        placeholder={t("jobs.pickADatabaseConnection")}
                                     />
                                 </FormControl>
                                 <FormMessage />
@@ -127,7 +130,7 @@ export function SourcePart({ sources, folderOptions, defaultExcludePresetIds }: 
                         )}
                     />
                     {source && WHOLE_SOURCES.includes(source.adapterId) && (
-                        <p className="text-sm text-muted-foreground">{source.name} is backed up as a whole, there are no databases to pick.</p>
+                        <p className="text-sm text-muted-foreground">{source.name} {t("jobs.isBackedUpAsAWhole")}</p>
                     )}
                     {source && !WHOLE_SOURCES.includes(source.adapterId) && (
                         <>
@@ -143,8 +146,8 @@ export function SourcePart({ sources, folderOptions, defaultExcludePresetIds }: 
                                                     if (next === "all") form.setValue("databases", []);
                                                     field.onChange(next);
                                                 }}
-                                                options={SCOPES}
-                                                aria-label="Which databases"
+                                                options={localizedScopes(t)}
+                                                aria-label={t("common.whichDatabases")}
                                             />
                                         </FormControl>
                                     </FormItem>
@@ -182,7 +185,7 @@ export function SourcePart({ sources, folderOptions, defaultExcludePresetIds }: 
                     render={() => (
                         <FormItem className="space-y-3">
                             <div className="flex items-center justify-between gap-3">
-                                <FormLabel>Folders</FormLabel>
+                                <FormLabel>{t("jobs.folders")}</FormLabel>
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -191,7 +194,7 @@ export function SourcePart({ sources, folderOptions, defaultExcludePresetIds }: 
                                     onClick={() => folders.append({ configId: "", path: "", excludePatterns: [], excludePatternPresetIds: defaultExcludePresetIds, stopContainers: true })}
                                 >
                                     <Plus />
-                                    Add folder
+                                    {t("jobs.addFolder")}
                                 </Button>
                             </div>
                             {folders.fields.map((field, index) => (
@@ -199,14 +202,14 @@ export function SourcePart({ sources, folderOptions, defaultExcludePresetIds }: 
                             ))}
                             {folderOptions.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">
-                                    No storage connection is set up as a directory source yet. Add one on the{" "}
+                                    {t("jobs.noStorageConnectionIsSetUp")}{" "}
                                     <Link href="/dashboard/connections?tab=directory-sources" className="font-medium text-foreground hover:underline hover:underline-offset-4">
-                                        Connections page
+                                        {t("jobs.connectionsPage")}
                                     </Link>
                                     .
                                 </p>
                             ) : (
-                                folders.fields.length === 0 && <p className="text-sm text-muted-foreground">No folder yet. Add one, then type its path or browse for it.</p>
+                                folders.fields.length === 0 && <p className="text-sm text-muted-foreground">{t("jobs.noFolderYetAddOneThen")}</p>
                             )}
                             <ListMessage error={form.formState.errors.directorySources as (FieldError & { root?: FieldError }) | undefined} />
                         </FormItem>

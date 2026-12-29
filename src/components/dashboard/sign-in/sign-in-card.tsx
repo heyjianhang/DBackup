@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
 import { ProviderTile } from "@/components/oidc/provider-logo";
 import { isPlainClick } from "@/components/ui/row-click";
@@ -17,6 +18,7 @@ interface SignInCardProps {
 
 /** A provider as a card: where it signs in, who is linked, and what happens to someone new. */
 export function SignInCard({ provider, multiTenant = false, onOpen, actions }: SignInCardProps) {
+    const t = useTranslations();
     return (
         <div
             onClick={(event) => isPlainClick(event) && onOpen(provider)}
@@ -44,21 +46,21 @@ export function SignInCard({ provider, multiTenant = false, onOpen, actions }: S
                 <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
                     <BelongsTo tenant={provider.tenant} className="shrink-0" />
                     <span className="min-w-0 truncate">
-                        {provider.tenant ? <>By an email of <span className="font-mono text-xs text-foreground">{provider.domain ?? "-"}</span></> : "A button on the login page"}
+                        {provider.tenant ? <>{t("signin.byAnEmailOf")} <span className="font-mono text-xs text-foreground">{provider.domain ?? "-"}</span></> : t("signin.aButtonOnTheLoginPage")}
                     </span>
                 </div>
             ) : (
                 <p className="min-w-0 truncate text-sm text-muted-foreground">
-                    Signs in at <span className="text-foreground">{placeLine(provider)}</span>
+                    {t("signin.signsInAt")} <span className="text-foreground">{placeLine(provider)}</span>
                 </p>
             )}
-            <LinkedFaces people={provider.linked} empty="nobody linked yet" />
+            <LinkedFaces people={provider.linked} empty={t("signin.nobodyLinkedYet")} />
             <div className="flex min-w-0 items-center gap-3 border-t pt-3">
                 <div className="min-w-0">
                     <NewPeopleCell provider={provider} withTenant={multiTenant} />
                 </div>
                 <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                    {provider.lastSignIn ? <>last sign-in <RelativeTime date={provider.lastSignIn.at} /></> : "never used"}
+                    {provider.lastSignIn ? <>{t("signin.lastSignIn")} <RelativeTime date={provider.lastSignIn.at} /></> : t("common.neverUsed")}
                 </span>
             </div>
         </div>

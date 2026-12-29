@@ -1,13 +1,15 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { LogIn, MonitorSmartphone, ShieldCheck, UserX, Users } from "lucide-react";
 import { ExplorerStrip } from "@/components/dashboard/storage/explorer/explorer-strip";
 import { listWords } from "@/lib/auth/access-summary";
 import type { UsersModel } from "@/services/user/users-types";
 
 /** "Sara Nguyen", "Jana Keller and Sara Nguyen", "Jana Keller and 2 more". */
-export function listed(names: string[]): string {
-    return names.length <= 2 ? listWords(names) : `${names[0]} and ${names.length - 1} more`;
+export function listed(names: string[], t = english): string {
+    return names.length <= 2 ? listWords(names) : t("common.andMore", { shown: names[0], value: names.length - 1 });
 }
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
@@ -17,6 +19,7 @@ const plural = (count: number, one: string, many: string) => (count === 1 ? one 
  * signed in. In All tenants an account without a tenant is the one that sees nothing.
  */
 export function UsersStrip({ model }: { model: UsersModel | null }) {
+    const t = useTranslations();
     const stats = model?.stats;
     const all = model?.allTenants ?? false;
     const withoutGroup = stats?.withoutGroup ?? [];
@@ -26,42 +29,42 @@ export function UsersStrip({ model }: { model: UsersModel | null }) {
         <ExplorerStrip joined
             cells={[
                 {
-                    label: "Users",
+                    label: t("common.users"),
                     icon: Users,
                     value: stats ? stats.users.toLocaleString() : "-",
-                    extra: stats ? `${stats.inGroup.toLocaleString()} ${all ? "in a tenant or on the platform" : "in a group"}` : " ",
+                    extra: stats ? `${stats.inGroup.toLocaleString()} ${all ? t("users.inATenantOrOnThe") : t("users.inAGroup")}` : " ",
                 },
                 {
-                    label: all ? "In no tenant" : "Without a group",
+                    label: all ? t("users.inNoTenant") : t("users.withoutAGroup"),
                     icon: UserX,
                     value: stats ? withoutGroup.length.toLocaleString() : "-",
                     tone: withoutGroup.length > 0 ? "warning" : undefined,
                     extra: withoutGroup.length > 0
-                        ? `${listed(withoutGroup)} ${plural(withoutGroup.length, "can sign in but sees", "can sign in but see")} nothing`
-                        : all ? "everyone works in a tenant or on the platform" : "everyone has a group",
+                        ? t("users.nothing", { listed: listed(withoutGroup, t), inflection: plural(withoutGroup.length, "can sign in but sees", "can sign in but see") })
+                        : all ? t("users.everyoneWorksInATenantOr") : t("common.everyoneHasAGroup"),
                 },
                 {
-                    label: "Second factor",
+                    label: t("users.secondFactor"),
                     icon: ShieldCheck,
                     value: stats ? stats.protected.toLocaleString() : "-",
-                    unit: stats ? `of ${stats.users.toLocaleString()}` : undefined,
+                    unit: stats ? t("common.ofConnectionStrip", { count: stats.users.toLocaleString() }) : undefined,
                     extra: passwordOnly.length > 0
-                        ? `${listed(passwordOnly)} ${plural(passwordOnly.length, "uses", "use")} a password only`
-                        : "nobody signs in with a password alone",
+                        ? t("users.aPasswordOnly", { listed: listed(passwordOnly, t), inflection: plural(passwordOnly.length, "uses", "use") })
+                        : t("users.nobodySignsInWithAPassword"),
                 },
                 {
-                    label: "Signed in",
+                    label: t("users.signedIn"),
                     icon: LogIn,
                     value: stats ? stats.signedIn.toLocaleString() : "-",
-                    unit: "in 30 days",
-                    extra: never.length > 0 ? `${listed(never)} never` : "everyone at least once",
+                    unit: t("users.in30Days"),
+                    extra: never.length > 0 ? t("users.never", { listed: listed(never, t) }) : t("users.everyoneAtLeastOnce"),
                 },
                 {
-                    label: "Sessions",
+                    label: t("common.sessions"),
                     icon: MonitorSmartphone,
                     value: stats ? stats.sessions.toLocaleString() : "-",
-                    unit: "open",
-                    extra: stats && stats.sessions > 0 ? `in ${stats.devices.toLocaleString()} ${plural(stats.devices, "browser", "browsers")}` : "no browser signed in",
+                    unit: t("users.openSessions"),
+                    extra: stats && stats.sessions > 0 ? t("users.browserCount", { count: stats.devices.toLocaleString(), suffix: stats.devices === 1 ? "" : "s" }) : t("users.noBrowserSignedIn"),
                 },
             ]}
         />

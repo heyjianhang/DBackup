@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useFormContext } from "react-hook-form";
 import { Info } from "lucide-react";
 import { ChoiceCards, type ModeOption } from "@/components/adapter/connection-mode-choice";
@@ -11,19 +13,19 @@ import { PartSection } from "./job-part-section";
 type DumpAlgo = Exclude<PgCompressionAlgo, "LEGACY">;
 
 /** What pg_dump can compress with, and the PostgreSQL each one needs. */
-const DUMP: { value: DumpAlgo; title: string; description: string; since?: number }[] = [
-    { value: "GZIP", title: "Gzip", description: "The usual pick, works everywhere" },
-    { value: "LZ4", title: "LZ4", description: "Fastest, a little larger", since: 14 },
-    { value: "ZSTD", title: "Zstd", description: "Small and fast", since: 16 },
-    { value: "NONE", title: "None", description: "DBackup compresses the dump instead" },
-];
+const localizedDump = localized<{ value: DumpAlgo; title: string; description: string; since?: number }[]>((t) => [
+    { value: "GZIP", title: "Gzip", description: t("jobs.theUsualPickWorksEverywhere") },
+    { value: "LZ4", title: "LZ4", description: t("jobs.fastestALittleLarger"), since: 14 },
+    { value: "ZSTD", title: "Zstd", description: t("jobs.smallAndFast"), since: 16 },
+    { value: "NONE", title: t("common.none"), description: t("jobs.dBackupCompressesTheDumpInstead") },
+]);
 
 /** What DBackup itself compresses a backup with. */
-const ARCHIVE: ModeOption[] = [
-    { value: "NONE", title: "None", description: "Fastest, keeps the full size" },
-    { value: "GZIP", title: "Gzip", description: "Small and fast, the usual pick" },
-    { value: "BROTLI", title: "Brotli", description: "Smallest, takes longer" },
-];
+const localizedArchive = localized<ModeOption[]>((t) => [
+    { value: "NONE", title: t("common.none"), description: t("jobs.fastestKeepsTheFullSize") },
+    { value: "GZIP", title: "Gzip", description: t("jobs.smallAndFastTheUsualPick") },
+    { value: "BROTLI", title: "Brotli", description: t("jobs.smallestTakesLonger") },
+]);
 
 interface CompressionPartProps {
     isPostgres: boolean;
@@ -36,6 +38,7 @@ interface CompressionPartProps {
  * with what it is good for, the level of pg_dump a slider between faster and smaller.
  */
 export function CompressionPart({ isPostgres, pgMajorVersion }: CompressionPartProps) {
+    const t = useTranslations();
     const form = useFormContext<JobFormValues>();
     const withFolders = form.watch("sourceMode") !== "db";
     const algo = form.watch("pgCompressionAlgo");
@@ -44,13 +47,13 @@ export function CompressionPart({ isPostgres, pgMajorVersion }: CompressionPartP
     const levels = PG_LEVELS[dumpAlgo];
     const native = isPostgres && dumpAlgo !== "NONE";
 
-    const dumpOptions: ModeOption[] = DUMP.map((option) => {
+    const dumpOptions: ModeOption[] = localizedDump(t).map((option) => {
         const tooOld = option.since !== undefined && pgMajorVersion !== null && pgMajorVersion < option.since;
         return {
             value: option.value,
             title: option.title,
             description: option.description,
-            badge: tooOld ? `Needs PostgreSQL ${option.since}` : option.value === "GZIP" ? "Default" : undefined,
+            badge: tooOld ? t("jobs.needsPostgreSQL", { since: option.since }) : option.value === "GZIP" ? t("common.default") : undefined,
             disabled: tooOld,
         };
     });
@@ -65,8 +68,8 @@ export function CompressionPart({ isPostgres, pgMajorVersion }: CompressionPartP
     return (
         <>
             {isPostgres && (
-                <PartSection title="The dump" hint={pgMajorVersion !== null ? `pg_dump · PostgreSQL ${pgMajorVersion}` : "pg_dump"}>
-                    <ChoiceCards value={dumpAlgo} onValueChange={pickDump} options={dumpOptions} aria-label="How pg_dump compresses the dump" />
+                <PartSection title={t("jobs.theDump")} hint={pgMajorVersion !== null ? `pg_dump · PostgreSQL ${pgMajorVersion}` : "pg_dump"}>
+                    <ChoiceCards value={dumpAlgo} onValueChange={pickDump} options={dumpOptions} aria-label={t("jobs.howPgDumpCompressesTheDump")} />
                     {levels && (
                         <FormField
                             control={form.control}
@@ -79,11 +82,11 @@ export function CompressionPart({ isPostgres, pgMajorVersion }: CompressionPartP
                                     <FormItem className="gap-2.5 pt-2">
                                         <div className="flex items-baseline justify-between gap-3">
                                             <FormLabel>
-                                                Level {value}
-                                                {value === levels.default && <span className="font-normal text-muted-foreground"> · the default</span>}
+                                                {t("jobs.level")} {value}
+                                                {value === levels.default && <span className="font-normal text-muted-foreground"> {t("jobs.theDefault")}</span>}
                                             </FormLabel>
                                             <span className="text-xs text-muted-foreground">
-                                                {low} to {high}
+                                                {low} {t("common.toAssignmentOnDemandDialog")} {high}
                                             </span>
                                         </div>
                                         <FormControl>
@@ -98,15 +101,15 @@ export function CompressionPart({ isPostgres, pgMajorVersion }: CompressionPartP
                                                     if (algo === "LEGACY") form.setValue("pgCompressionAlgo", "GZIP", { shouldDirty: true });
                                                     field.onChange(next);
                                                 }}
-                                                aria-label="Level"
+                                                aria-label={t("jobs.level")}
                                             />
                                         </FormControl>
                                         <div className="flex justify-between text-xs text-muted-foreground">
-                                            <span>Faster</span>
-                                            <span>Smaller</span>
+                                            <span>{t("jobs.faster")}</span>
+                                            <span>{t("jobs.smaller")}</span>
                                         </div>
                                         {dumpAlgo === "ZSTD" && value > 19 && (
-                                            <p className="text-xs text-muted-foreground">Levels above 19 need a lot of memory, when the backup is made and when it is restored.</p>
+                                            <p className="text-xs text-muted-foreground">{t("jobs.levelsAbove19NeedALot")}</p>
                                         )}
                                     </FormItem>
                                 );
@@ -122,14 +125,14 @@ export function CompressionPart({ isPostgres, pgMajorVersion }: CompressionPartP
                     name="compression"
                     render={({ field }) => (
                         <FormItem>
-                            <PartSection title={native ? "The folders" : "The backup"} hint={isPostgres && !native ? "compressed by DBackup instead" : "compressed by DBackup"}>
+                            <PartSection title={native ? t("jobs.theFolders") : t("common.theBackup")} hint={isPostgres && !native ? t("jobs.compressedByDBackupInstead") : t("jobs.compressedByDBackup")}>
                                 <FormControl>
                                     <ChoiceCards
                                         value={field.value}
                                         onValueChange={field.onChange}
-                                        options={ARCHIVE}
+                                        options={localizedArchive(t)}
                                         className="sm:grid-cols-3"
-                                        aria-label={native ? "How DBackup compresses the folders" : "How DBackup compresses the backup"}
+                                        aria-label={native ? t("jobs.howDBackupCompressesTheFolders") : t("jobs.howDBackupCompressesTheBackup")}
                                     />
                                 </FormControl>
                             </PartSection>
@@ -142,8 +145,8 @@ export function CompressionPart({ isPostgres, pgMajorVersion }: CompressionPartP
                 <p className="flex gap-2.5 text-sm text-muted-foreground">
                     <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     {withFolders
-                        ? "pg_dump compresses the dump while it writes it, DBackup compresses the folders."
-                        : "pg_dump compresses the dump while it writes it, so DBackup does not compress it a second time."}
+                        ? t("jobs.pgDumpCompressesTheDumpWhile")
+                        : t("jobs.pgDumpCompressesTheDumpWhileJobPartCompression")}
                 </p>
             )}
         </>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { HardDrive, RotateCw } from "lucide-react";
 import { FileBrowserFilter, FileBrowserFooter, HiddenToggle } from "@/components/system/file-browser-parts";
@@ -43,6 +44,7 @@ export function VolumePickerDialog(props: VolumePickerDialogProps) {
 }
 
 function PickerBody({ onOpenChange, configId, connectionName, initialRows, onConfirm }: VolumePickerDialogProps) {
+    const t = useTranslations();
     const { listing, sizes, sizesLoading, reload } = useDockerVolumes(configId);
     const [picked, setPicked] = useState<string[]>(() => initialRows.map((row) => row.path));
     const [term, setTerm] = useState("");
@@ -54,7 +56,7 @@ function PickerBody({ onOpenChange, configId, connectionName, initialRows, onCon
     const byName = new Map(volumes.map((volume) => [volume.name, volume]));
     const rows = new Map(initialRows.map((row) => [row.path, row]));
     const missing = listing.status === "loaded" ? initialRows.map((row) => row.path).filter((name) => !byName.has(name)) : [];
-    const sections = volumeSections(volumes, missing);
+    const sections = volumeSections(volumes, missing, t);
     const unused = sections.find((section) => section.kind === "unused")?.volumes.length ?? 0;
     const filtering = term.trim() !== "";
     // A search looks through the ones not in use as well, since a name typed on purpose should be found.
@@ -80,15 +82,15 @@ function PickerBody({ onOpenChange, configId, connectionName, initialRows, onCon
     };
 
     const note =
-        listing.status === "loading" ? "Loading the volumes"
-        : listing.status === "failed" ? "The volumes could not be loaded"
-        : `${volumes.length} ${volumes.length === 1 ? "volume" : "volumes"}, ${volumes.filter((volume) => volume.users.length > 0).length} in use`;
+        listing.status === "loading" ? t("jobs.loadingTheVolumes")
+        : listing.status === "failed" ? t("jobs.theVolumesCouldNotBeLoaded")
+        : t("jobs.inUse", { count: volumes.length, value: t.unit(volumes.length, "volume", "volumes"), count3: volumes.filter((volume) => volume.users.length > 0).length });
     const names = entries.map((entry) => shortName(byName.get(entry.name) ?? { name: entry.name, anonymous: /^[0-9a-f]{64}$/.test(entry.name) }));
 
     return (
         <>
             <DialogHead tone="pick" icon={HardDrive} className="px-5 py-4">
-                <DialogTitle className="truncate text-base">Pick volumes from {connectionName}</DialogTitle>
+                <DialogTitle className="truncate text-base">{t("jobs.pickVolumesFrom")} {connectionName}</DialogTitle>
                 <DialogDescription className={dialogNoteClass("pick")}>{note}</DialogDescription>
             </DialogHead>
 
@@ -96,18 +98,18 @@ function PickerBody({ onOpenChange, configId, connectionName, initialRows, onCon
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                     <div className="flex items-center gap-3 border-b px-4 py-3">
                         <div className="min-w-0 flex-1">
-                            <FileBrowserFilter value={term} onChange={setTerm} label="Filter by volume, container, image or path" />
+                            <FileBrowserFilter value={term} onChange={setTerm} label={t("jobs.filterByVolumeContainerImageOr")} />
                         </div>
                         {filtering && listing.status === "loaded" && (
                             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                {matches} of {volumes.length} match
+                                {t("jobs.volumeMatches", { shown: matches, total: volumes.length })}
                             </span>
                         )}
-                        <RefreshButton variant="outline" onRefresh={reload} busy={listing.status === "loading"} label="Load the volumes again" icon={RotateCw} iconClassName="size-3.5" className="size-8 shrink-0" />
+                        <RefreshButton variant="outline" onRefresh={reload} busy={listing.status === "loading"} label={t("jobs.loadTheVolumesAgain")} icon={RotateCw} iconClassName="size-3.5" className="size-8 shrink-0" />
                     </div>
                     <ScrollArea className="min-h-0 flex-1">
                         {listing.status === "loading" ? (
-                            <div className="grid gap-3 p-4" aria-busy="true" aria-label="Loading the volumes">
+                            <div className="grid gap-3 p-4" aria-busy="true" aria-label={t("jobs.loadingTheVolumes")}>
                                 {["w-2/5", "w-1/3", "w-1/2", "w-1/4", "w-2/5"].map((width, index) => (
                                     <div key={index} className="flex items-center gap-3">
                                         <Skeleton className="size-4" />
@@ -121,7 +123,7 @@ function PickerBody({ onOpenChange, configId, connectionName, initialRows, onCon
                                 <p className="text-sm text-muted-foreground">{listing.message}</p>
                                 <Button type="button" variant="outline" size="sm" onClick={reload}>
                                     <RotateCw />
-                                    Try again
+                                    {t("common.tryAgain")}
                                 </Button>
                             </div>
                         ) : (
@@ -134,7 +136,7 @@ function PickerBody({ onOpenChange, configId, connectionName, initialRows, onCon
                                 count={unused}
                                 shown={showUnused}
                                 onToggle={() => setShowUnused((current) => !current)}
-                                labels={{ show: `Show ${unused} not in use`, hide: "Hide the ones not in use" }}
+                                labels={{ show: t("jobs.showNotInUse", { unused }), hide: t("jobs.hideTheOnesNotInUse") }}
                             />
                         )}
                     </div>
@@ -142,7 +144,7 @@ function PickerBody({ onOpenChange, configId, connectionName, initialRows, onCon
 
                 <VolumePlan
                     groups={groups}
-                    summary={planSummary(groups, sizeOf, (bytes) => formatBytes(bytes, 1))}
+                    summary={planSummary(groups, sizeOf, (bytes) => formatBytes(bytes, 1), t)}
                     stopNew={stopNew}
                     onStopNewChange={setStopNew}
                     newCount={newCount}
@@ -151,9 +153,9 @@ function PickerBody({ onOpenChange, configId, connectionName, initialRows, onCon
             </div>
 
             <FileBrowserFooter
-                label={newCount > 0 ? `${entries.length} picked, ${newCount} new` : `${entries.length} picked`}
+                label={newCount > 0 ? t("jobs.pickedNew", { count: entries.length, newCount }) : t("common.pickedVolumePickerDialog", { count: entries.length })}
                 chosen={names.length > 0 ? names.join(", ") : null}
-                action={entries.length === 1 ? "Use this volume" : `Use ${entries.length} volumes`}
+                action={entries.length === 1 ? t("jobs.useThisVolume") : t("jobs.useVolumes", { count: entries.length })}
                 disabled={listing.status !== "loaded"}
                 onUse={confirm}
                 cut="end"

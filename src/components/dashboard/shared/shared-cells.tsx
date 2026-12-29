@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Building2 } from "lucide-react";
 import { formatBytes } from "@/lib/utils";
 import type { SharedRow } from "./shared-model";
@@ -10,7 +11,9 @@ export const checkOf = (row: Pick<SharedRow, "verification">) =>
     row.verification ? { verifiedAt: row.verification.at, passed: row.verification.passed, trigger: "scheduled" as const } : undefined;
 
 /** A small tag beside a database that is no longer the tenant's, or whose server was deleted. */
-export function FormerTag({ label = "Former" }: { label?: string }) {
+export function FormerTag({ label: labelProp }: { label?: string }) {
+    const t = useTranslations();
+    const label = labelProp ?? t("shared.former");
     return <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium whitespace-nowrap text-muted-foreground">{label}</span>;
 }
 
@@ -26,11 +29,12 @@ export function ProviderChip({ name }: { name: string }) {
 
 /** The size of the dump of the one database, never of the archive around it. */
 export function DumpSizeCell({ row }: { row: Pick<SharedRow, "dump"> }) {
-    if (!row.dump) return <div className="text-right text-sm text-muted-foreground" title="Not read from the backup yet">-</div>;
+    const t = useTranslations();
+    if (!row.dump) return <div className="text-right text-sm text-muted-foreground" title={t("shared.notReadFromTheBackupYet")}>-</div>;
     return (
         <div className="text-right tabular-nums">
             <div className="text-sm font-medium">{formatBytes(row.dump.stored)}</div>
-            {row.dump.unpacked > row.dump.stored && <div className="text-xs text-muted-foreground">{formatBytes(row.dump.unpacked)} unpacked</div>}
+            {row.dump.unpacked > row.dump.stored && <div className="text-xs text-muted-foreground">{formatBytes(row.dump.unpacked)} {t("shared.unpacked")}</div>}
         </div>
     );
 }

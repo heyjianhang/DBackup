@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { HardDrive } from "lucide-react";
@@ -46,6 +47,7 @@ interface RestoreClientProps {
  * lines from the backup to where it goes. The bar at the foot says what happens and starts it.
  */
 export function RestoreClient({ canManageVault = false, canDownload = false, canRestoreConfig = false }: RestoreClientProps) {
+    const t = useTranslations();
     const router = useRouter();
     const searchParams = useSearchParams();
     const file = useMemo(() => decodeUrlPayload<FileInfo>(searchParams.get("file")), [searchParams]);
@@ -74,8 +76,8 @@ export function RestoreClient({ canManageVault = false, canDownload = false, can
 
     if (!file || !destinationId) {
         return (
-            <RestorePlaceholder icon={HardDrive} title="No backup is picked" action={{ label: "Back to Backups", onClick: () => router.push("/dashboard/backups") }}>
-                Open a backup on the Backups page and pick Restore.
+            <RestorePlaceholder icon={HardDrive} title={t("restore.noBackupIsPicked")} action={{ label: t("restore.backToBackups"), onClick: () => router.push("/dashboard/backups") }}>
+                {t("restore.openABackupOnTheBackups")}
             </RestorePlaceholder>
         );
     }
@@ -92,13 +94,15 @@ export function RestoreClient({ canManageVault = false, canDownload = false, can
     });
     const serverName = databases.options.find((option) => option.id === databases.target)?.name ?? null;
     // A server DBackup cannot connect to holds the start back, unless no database goes there.
-    const unreachable = validity.dbTargetNeeded && databases.problem ? `DBackup cannot connect to ${serverName ?? "the server"}` : null;
+    const unreachable = validity.dbTargetNeeded && databases.problem ? t("restore.dBackupCannotConnectTo", { value: serverName ?? t("restore.theServer") }) : null;
     const dbCount = named ? pickedCount(databases.rows) : validity.classicMode ? 1 : 0;
     const folderCount = folders.folders.filter((folder) => folder.selected).length;
+    const volumeCount = folders.folders.filter((folder) => folder.selected && folder.targetConfigId && folders.shapeOf(folder.targetConfigId).flat).length;
+    const folderOnlyCount = folderCount - volumeCount;
     const blocker = analysis.loading
-        ? "Reading what the backup holds"
+        ? t("common.readingWhatTheBackupHolds")
         : databases.loadingServer
-            ? "Looking at the server"
+            ? t("restore.lookingAtTheServer")
             : restoreBlocker({
                 needsServer: validity.dbTargetNeeded,
                 server: databases.target,
@@ -106,15 +110,15 @@ export function RestoreClient({ canManageVault = false, canDownload = false, can
                 anything: validity.atLeastOneSelected,
                 folders: folders.folders,
                 planError: folders.planError,
-            });
+            }, t);
 
-    const what = [dbCount > 0 ? `${plural(dbCount, "database")}${serverName ? ` into ${serverName}` : ""}` : null, folderCount > 0 ? plural(folderCount, "folder") : null].filter(Boolean);
-    const title = what.length > 0 ? `Restores ${what.join(" and ")}` : "Nothing is picked yet";
+    const what = [dbCount > 0 ? `${plural(dbCount, "database", t)}${serverName ? t("restore.into", { serverName }) : ""}` : null, folderOnlyCount > 0 ? plural(folderOnlyCount, "folder", t) : null, volumeCount > 0 ? plural(volumeCount, "volume", t) : null].filter(Boolean);
+    const title = what.length > 0 ? t("restore.restores", { value: what.join(t("common.and")) }) : t("common.nothingIsPickedYet");
     // What happens to each database is only known once the server answered.
-    const waiting = !databases.target ? "Pick the server the databases go to" : databases.loadingServer ? "Looking at the server" : unreachable;
+    const waiting = !databases.target ? t("restore.pickTheServerTheDatabasesGo") : databases.loadingServer ? t("restore.lookingAtTheServer") : unreachable;
     const detail = [
-        named ? (databases.ready || !validity.dbTargetNeeded ? databaseSentence(databases.rows) : waiting) : validity.classicMode ? (databases.classicName ? `The dump comes back as ${databases.classicName}` : "The dump goes back into its original database") : null,
-        folders.plan ? `${folders.plan.fileCount.toLocaleString()} files, ${formatBytes(folders.plan.totalBytes)}` : null,
+        named ? (databases.ready || !validity.dbTargetNeeded ? databaseSentence(databases.rows, t) : waiting) : validity.classicMode ? (databases.classicName ? t("restore.theDumpComesBackAs", { classicName: databases.classicName }) : t("restore.theDumpGoesBackIntoIts")) : null,
+        folders.plan ? t("restore.files", { fileCount: folders.plan.fileCount.toLocaleString(), size: formatBytes(folders.plan.totalBytes) }) : null,
     ].filter(Boolean).join(" · ");
 
     const downloadDatabase = async (name: string, resolvedKey?: KeyResolutionResult): Promise<void> => {
@@ -122,8 +126,8 @@ export function RestoreClient({ canManageVault = false, canDownload = false, can
             destinationId,
             body: { file: file.path, databases: [name], ...applyKeyResolution(resolvedKey) },
             intercept: (res) => interceptKeyRequest(res, (result) => void downloadDatabase(name, result)),
-            preparingLabel: `Preparing ${name}...`,
-        });
+            preparingLabel: t("common.preparing", { name }),
+        }, t);
     };
 
     const start = async (withAdmin: boolean, overwriteCustomerDatabases?: boolean) => {
@@ -143,9 +147,9 @@ export function RestoreClient({ canManageVault = false, canDownload = false, can
         body = (
             <>
                 {analysis.error && (
-                    <Notice tone="destructive" title="This backup could not be read">
+                    <Notice tone="destructive" title={t("common.thisBackupCouldNotBeRead")}>
                         {analysis.error}{" "}
-                        <Button variant="link" className="h-auto p-0" onClick={retry}>Try again</Button>
+                        <Button variant="link" className="h-auto p-0" onClick={retry}>{t("common.tryAgain")}</Button>
                     </Notice>
                 )}
                 {run.failure && (
@@ -164,8 +168,8 @@ export function RestoreClient({ canManageVault = false, canDownload = false, can
                     <RestoreSteps
                         step={current}
                         onStep={setStep}
-                        databases={{ detail: `${dbCount} of ${analysis.databases.length} picked${serverName ? ` · into ${serverName}` : " · no server yet"}`, done: !validity.dbTargetNeeded || databases.ready }}
-                        files={{ detail: `${folderCount} of ${analysis.directories.length} folders${folders.plan ? ` · ${formatBytes(folders.plan.totalBytes)}` : ""}`, done: validity.dirSelectionValid && folderCount > 0 }}
+                        databases={{ detail: t("restore.ofPicked", { dbCount, count: analysis.databases.length, detail: serverName ? t("restore.intoRestoreClient", { serverName }) : t("restore.noServerYet") }), done: !validity.dbTargetNeeded || databases.ready }}
+                        files={{ detail: t("restore.ofFolders", { folderCount, count: analysis.directories.length, detail: folders.plan ? ` · ${formatBytes(folders.plan.totalBytes)}` : "" }), done: validity.dirSelectionValid && folderCount > 0 }}
                     />
                 )}
                 {current === "databases" ? (
@@ -185,7 +189,7 @@ export function RestoreClient({ canManageVault = false, canDownload = false, can
                         toolbarEnd={<ViewSwitch value={view} onChange={setView} views={VIEWS} />}
                     />
                 ) : (
-                    !analysis.error && <Notice tone="warning" title="Nothing to restore here">This backup holds no folder this page can restore.</Notice>
+                    !analysis.error && <Notice tone="warning" title={t("restore.nothingToRestoreHere")}>{t("restore.thisBackupHoldsNoFolderThis")}</Notice>
                 )}
                 <RestoreBar
                     title={title}
@@ -193,8 +197,8 @@ export function RestoreClient({ canManageVault = false, canDownload = false, can
                     blocker={twoSteps && current === "databases" ? null : blocker}
                     onCancel={back}
                     onBack={twoSteps && current === "files" ? () => setStep("databases") : undefined}
-                    next={twoSteps && current === "databases" ? { label: "Next: files", onClick: () => setStep("files") } : undefined}
-                    action={{ label: restoreLabel(dbCount, folderCount), onClick: () => setConfirming(true), pending: run.restoring }}
+                    next={twoSteps && current === "databases" ? { label: t("restore.nextFiles"), onClick: () => setStep("files") } : undefined}
+                    action={{ label: restoreLabel(dbCount, folderOnlyCount, volumeCount, t), onClick: () => setConfirming(true), pending: run.restoring }}
                 />
                 <RestoreConfirm
                     open={confirming}
@@ -205,7 +209,7 @@ export function RestoreClient({ canManageVault = false, canDownload = false, can
                     targets={folders.targets}
                     serverName={serverName}
                     shapeOf={folders.shapeOf}
-                    label={restoreLabel(dbCount, folderCount)}
+                    label={restoreLabel(dbCount, folderOnlyCount, volumeCount, t)}
                     pending={run.restoring}
                     onConfirm={(overwriteCustomerDatabases) => void start(false, overwriteCustomerDatabases)}
                 />
@@ -215,7 +219,7 @@ export function RestoreClient({ canManageVault = false, canDownload = false, can
 
     return (
         <div className="space-y-4 md:space-y-6">
-            <RestoreHead file={file} destinationId={destinationId} scopeLabel={!wantsDatabases ? "Files only" : !wantsFiles ? "Databases only" : null} mode={mode} onBack={back} />
+            <RestoreHead file={file} destinationId={destinationId} scopeLabel={!wantsDatabases ? t("restore.filesOnly") : !wantsFiles ? t("restore.databasesOnly") : null} mode={mode} onBack={back} />
             {body}
             {/* Opens whenever a request reports that no available key opens this backup. */}
             <EncryptionKeyResolutionDialog

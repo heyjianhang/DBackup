@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, RotateCw, Upload } from "lucide-react";
@@ -7,7 +8,7 @@ import { toast } from "sonner";
 import { RestartWait } from "@/components/config-restore/restart-wait";
 import { RestoreContents } from "@/components/config-restore/restore-contents";
 import { EncryptionKeyResolutionDialog, type KeyResolutionResult } from "@/components/common/encryption-key-resolution-dialog";
-import { WRONG_KEY } from "@/hooks/use-encryption-key-recovery";
+import { localizedWrongKey } from "@/hooks/use-encryption-key-recovery";
 import { Button } from "@/components/ui/button";
 import { DIALOG_FOOTER, DIALOG_SURFACE, DialogBackButton, DialogHead, dialogNoteClass } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -62,6 +63,7 @@ async function post<T>(url: string, body: FormData | object): Promise<{ status: 
  * version is imported as a whole and says in a toast what it could not bring back.
  */
 export function ConfigRestoreDialog({ open, onOpenChange }: ConfigRestoreDialogProps) {
+    const t = useTranslations();
     const router = useRouter();
     const [step, setStep] = useState<Step>("file");
     const [checked, setChecked] = useState<Checked | null>(null);
@@ -100,17 +102,17 @@ export function ConfigRestoreDialog({ open, onOpenChange }: ConfigRestoreDialogP
                 // tried and does not fit keeps the dialog open and says so.
                 const tried = formData.has("encryptionKeyHex") || formData.has("encryptionProfileIdOverride");
                 pending.current = formData;
-                setKeyDialog({ open: true, profileId: answer.profileId ?? "", error: tried ? answer.error || WRONG_KEY : undefined });
+                setKeyDialog({ open: true, profileId: answer.profileId ?? "", error: tried ? answer.error || localizedWrongKey(t) : undefined });
                 return false;
             }
             // Any other answer shows in this dialog, so the one of the key steps aside.
             setKeyDialog({ open: false, profileId: "" });
-            setProblem(answer.error ?? "The file could not be read.");
+            setProblem(answer.error ?? t("common.theFileCouldNotBeRead"));
             return false;
         } catch (error: unknown) {
             log.warn("Checking a configuration backup failed", {}, wrapError(error));
             setKeyDialog({ open: false, profileId: "" });
-            setProblem("The file could not be read.");
+            setProblem(t("common.theFileCouldNotBeRead"));
             return false;
         } finally {
             setBusy(false);
@@ -134,7 +136,7 @@ export function ConfigRestoreDialog({ open, onOpenChange }: ConfigRestoreDialogP
         try {
             const { answer } = await post<{ restarting?: boolean; notes?: string[] }>("/api/settings/config-backup/restore/apply", { token: checked.token });
             if (!answer.success || !answer.data) {
-                setProblem(answer.error ?? "The restore failed.");
+                setProblem(answer.error ?? t("common.theRestoreFailed"));
                 return;
             }
             if (answer.data.restarting) {
@@ -143,24 +145,24 @@ export function ConfigRestoreDialog({ open, onOpenChange }: ConfigRestoreDialogP
             }
             const notes = answer.data.notes ?? [];
             if (notes.length > 0) {
-                toast.warning(notes.length === 1 ? "The configuration is restored, 1 thing needs a look" : `The configuration is restored, ${notes.length} things need a look`, {
+                toast.warning(notes.length === 1 ? t("settings.theConfigurationIsRestored1Thing") : t("settings.theConfigurationIsRestoredThingsNeed", { count: notes.length }), {
                     description: notes.join(" "),
                 });
             } else {
-                toast.success("The configuration is restored");
+                toast.success(t("settings.theConfigurationIsRestored"));
             }
             onOpenChange(false);
             reset();
             router.refresh();
         } catch (error: unknown) {
             log.warn("Restoring a configuration failed", {}, wrapError(error));
-            setProblem("The restore failed.");
+            setProblem(t("common.theRestoreFailed"));
         } finally {
             setBusy(false);
         }
     };
 
-    const note = step === "file" ? "Step 1 of 2 · The file" : step === "check" ? (database ? "Step 2 of 2 · Replaces everything here" : "Step 2 of 2 · Restores it as a whole") : "Restarting";
+    const note = step === "file" ? t("settings.step1Of2TheFile") : step === "check" ? (database ? t("settings.step2Of2ReplacesEverything") : t("settings.step2Of2RestoresIt")) : t("settings.restarting");
 
     return (
         <>
@@ -176,9 +178,9 @@ export function ConfigRestoreDialog({ open, onOpenChange }: ConfigRestoreDialogP
                     <DialogHead
                         tone={tone}
                         icon={step === "restarting" ? RotateCw : Upload}
-                        action={step === "check" && !busy && <DialogBackButton onClick={reset}>Other file</DialogBackButton>}
+                        action={step === "check" && !busy && <DialogBackButton onClick={reset}>{t("common.otherFile")}</DialogBackButton>}
                     >
-                        <DialogTitle className="text-base">Restore from a file</DialogTitle>
+                        <DialogTitle className="text-base">{t("settings.restoreFromAFile")}</DialogTitle>
                         <DialogDescription className={dialogNoteClass(tone)}>{note}</DialogDescription>
                     </DialogHead>
 
@@ -191,24 +193,24 @@ export function ConfigRestoreDialog({ open, onOpenChange }: ConfigRestoreDialogP
                         >
                             <div className="space-y-4 p-5">
                                 <div className="space-y-2">
-                                    <Label htmlFor="config-backup-file">Configuration backup</Label>
+                                    <Label htmlFor="config-backup-file">{t("common.configurationBackup")}</Label>
                                     <Input id="config-backup-file" name="backupFile" type="file" required accept=".db,.json,.gz,.enc,.br" onChange={() => setProblem(null)} />
-                                    <p className="text-xs text-muted-foreground">The file itself, like config_backup_2026-09-29.db.gz.enc, up to 10 MB.</p>
+                                    <p className="text-xs text-muted-foreground">{t("settings.theFileItselfLikeConfigBackup")}</p>
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="config-meta-file">Its metadata</Label>
+                                    <Label htmlFor="config-meta-file">{t("settings.itsMetadata")}</Label>
                                     <Input id="config-meta-file" name="metaFile" type="file" accept=".json" onChange={() => setProblem(null)} />
-                                    <p className="text-xs text-muted-foreground">The .meta.json beside it, needed for an encrypted file. DBackup looks for the key by itself and asks when it finds none.</p>
+                                    <p className="text-xs text-muted-foreground">{t("settings.theMetaJsonBesideItNeeded")}</p>
                                 </div>
                                 {problem && <p className="text-xs text-destructive">{problem}</p>}
                             </div>
                             <div className={cn(DIALOG_FOOTER, "flex justify-end gap-2")}>
                                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-                                    Cancel
+                                    {t("common.cancel")}
                                 </Button>
                                 <Button type="submit" disabled={busy}>
                                     {busy ? <Loader2 className="animate-spin" /> : <Upload />}
-                                    Check the file
+                                    {t("settings.checkTheFile")}
                                 </Button>
                             </div>
                         </form>
@@ -221,8 +223,8 @@ export function ConfigRestoreDialog({ open, onOpenChange }: ConfigRestoreDialogP
                                     <RestoreContents preview={checked.preview} fileName={checked.fileName} />
                                     {database && (
                                         <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm">
-                                            <span className="font-medium">Everything here is replaced.</span>{" "}
-                                            <span className="text-muted-foreground">Connections, jobs, users and the history of this DBackup become the ones of the backup, and DBackup restarts for about a minute.</span>
+                                            <span className="font-medium">{t("settings.everythingHereIsReplaced")}</span>{" "}
+                                            <span className="text-muted-foreground">{t("settings.connectionsJobsUsersAndTheHistory")}</span>
                                         </p>
                                     )}
                                     {problem && <p className="text-xs text-destructive">{problem}</p>}
@@ -230,11 +232,11 @@ export function ConfigRestoreDialog({ open, onOpenChange }: ConfigRestoreDialogP
                             </ScrollArea>
                             <div className={cn(DIALOG_FOOTER, "flex justify-end gap-2")}>
                                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-                                    Cancel
+                                    {t("common.cancel")}
                                 </Button>
                                 <Button type="button" onClick={() => void restore()} disabled={busy}>
                                     {busy ? <Loader2 className="animate-spin" /> : database ? <RotateCw /> : <Upload />}
-                                    {database ? "Replace and restart" : "Restore and overwrite"}
+                                    {database ? t("common.replaceAndRestart") : t("settings.restoreAndOverwrite")}
                                 </Button>
                             </div>
                         </>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { zhCN } from "date-fns/locale/zh-CN";
 import { formatDistanceToNowStrict } from "date-fns";
 
 interface RelativeTimeProps {
@@ -12,10 +14,11 @@ interface RelativeTimeProps {
  * and the browser can disagree by a minute and the hydration warning is suppressed.
  */
 export function RelativeTime({ date, className }: RelativeTimeProps) {
+    const t = useTranslations();
     const value = typeof date === "string" ? new Date(date) : date;
     return (
         <time dateTime={value.toISOString()} className={className} suppressHydrationWarning>
-            {formatDistanceToNowStrict(value, { addSuffix: true })}
+            {formatDistanceToNowStrict(value, { locale: t.locale === "zh-CN" ? zhCN : undefined, addSuffix: true })}
         </time>
     );
 }

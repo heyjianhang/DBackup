@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import { ChevronRight, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { CredentialType } from "@/lib/core/credentials";
 import { cn } from "@/lib/utils";
-import { CREDENTIAL_TYPE_INFO, CREDENTIAL_TYPE_ORDER, servicesOf } from "./credential-types";
+import { localizedCredentialTypeInfo, CREDENTIAL_TYPE_ORDER, servicesOf } from "./credential-types";
 
 /**
  * The first step of a new profile from the Vault: which kind it is. Every row names the
@@ -17,27 +18,28 @@ import { CREDENTIAL_TYPE_INFO, CREDENTIAL_TYPE_ORDER, servicesOf } from "./crede
  * finds a kind by a service as well. Looks and works like the type picker before a connection.
  */
 export function CredentialTypeList({ onPick }: { onPick: (type: CredentialType) => void }) {
+    const t = useTranslations();
     const [search, setSearch] = useState("");
     const types = useMemo(() => {
         const term = search.trim().toLowerCase();
-        return CREDENTIAL_TYPE_ORDER.map((type) => ({ type, info: CREDENTIAL_TYPE_INFO[type], services: servicesOf(type) })).filter(
+        return CREDENTIAL_TYPE_ORDER.map((type) => ({ type, info: localizedCredentialTypeInfo(t)[type], services: servicesOf(type, t) })).filter(
             ({ info, services }) => !term || `${info.title} ${info.hint} ${services}`.toLowerCase().includes(term)
         );
-    }, [search]);
+    }, [search, t]);
 
     return (
         <>
             <DialogHead tone="create" icon={Plus} className="px-5 py-4">
-                <DialogTitle className="text-base">New credential profile</DialogTitle>
-                <DialogDescription className={dialogNoteClass("create")}>What do you want to save?</DialogDescription>
+                <DialogTitle className="text-base">{t("settings.newCredentialProfile")}</DialogTitle>
+                <DialogDescription className={dialogNoteClass("create")}>{t("settings.whatDoYouWantToSave")}</DialogDescription>
             </DialogHead>
 
             <div className="px-5 pt-4">
                 <div className="relative">
                     <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                     <Input
-                        placeholder="Search by name or service"
-                        aria-label="Search by name or service"
+                        placeholder={t("settings.searchByNameOrService")}
+                        aria-label={t("settings.searchByNameOrService")}
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                         className="pl-8"
@@ -48,7 +50,7 @@ export function CredentialTypeList({ onPick }: { onPick: (type: CredentialType) 
             {/* Block instead of Radix's `display: table` wrapper, so the long service lines are cut off. */}
             <ScrollArea className="*:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-12rem)] [&>[data-slot=scroll-area-viewport]>div]:block!">
                 <div className="px-5 py-3">
-                    {types.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nothing matches your search.</p>}
+                    {types.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("settings.nothingMatchesYourSearch")}</p>}
                     {types.map(({ type, info, services }) => (
                         <button
                             key={type}
@@ -70,10 +72,10 @@ export function CredentialTypeList({ onPick }: { onPick: (type: CredentialType) 
             </ScrollArea>
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-between gap-3")}>
-                <span className="text-xs text-muted-foreground">Step 1 of 2</span>
+                <span className="text-xs text-muted-foreground">{t("common.step1Of2")}</span>
                 <DialogClose asChild>
                     <Button variant="outline" size="sm">
-                        Cancel
+                        {t("common.cancel")}
                     </Button>
                 </DialogClose>
             </div>

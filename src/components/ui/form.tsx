@@ -1,5 +1,6 @@
 "use client"
 
+import { useTranslations } from "@/i18n/client"
 import * as React from "react"
 import type * as LabelPrimitive from "@radix-ui/react-label"
 import { Slot } from "@radix-ui/react-slot"
@@ -136,8 +137,9 @@ function FormDescription({ className, ...props }: React.ComponentProps<"p">) {
 }
 
 function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
+  const t = useTranslations()
   const { error, formMessageId } = useFormField()
-  const body = error ? String(error?.message ?? "") : props.children
+  const body = error ? t.schema(String(error?.message ?? "")) : props.children
 
   if (!body) {
     return null

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useContext, useId, useState } from "react";
 import { Bell, Loader2, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -7,7 +8,7 @@ import { createNotificationTemplate, updateNotificationTemplate } from "@/app/ac
 import { ConnectionAddedContext, ConnectionPicker } from "@/components/dashboard/jobs/connection-picker";
 import type { AdapterOption } from "@/components/dashboard/jobs/job-form-schema";
 import { Pill } from "@/components/dashboard/jobs/schedule-fields";
-import { OUTCOME_DOTS, OUTCOME_LABELS, OUTCOMES, parseOutcomes, type NotificationTemplateItem, type Outcome } from "@/components/templates/notification-model";
+import { localizedOutcomeLabels, OUTCOME_DOTS, OUTCOMES, parseOutcomes, type NotificationTemplateItem, type Outcome } from "@/components/templates/notification-model";
 import { Button } from "@/components/ui/button";
 import { DIALOG_FOOTER, DIALOG_SURFACE, DialogHead, dialogNoteClass } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -49,9 +50,10 @@ interface TemplateFormProps {
 }
 
 function OutcomePills({ value, onChange, label }: { value: Outcome[]; onChange: (outcomes: Outcome[]) => void; label: string }) {
+    const t = useTranslations();
     return (
         <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs text-muted-foreground">Hears about</span>
+            <span className="mr-1 text-xs text-muted-foreground">{t("settings.hearsAbout")}</span>
             {OUTCOMES.map((outcome) => (
                 <Pill
                     key={outcome}
@@ -59,7 +61,7 @@ function OutcomePills({ value, onChange, label }: { value: Outcome[]; onChange: 
                     onClick={() => onChange(value.includes(outcome) ? value.filter((entry) => entry !== outcome) : OUTCOMES.filter((entry) => entry === outcome || value.includes(entry)))}
                 >
                     <span className={cn("mr-1.5 size-1.5 rounded-full", OUTCOME_DOTS[outcome])} aria-hidden="true" />
-                    {OUTCOME_LABELS[outcome]}
+                    {localizedOutcomeLabels(t)[outcome]}
                 </Pill>
             ))}
         </div>
@@ -68,6 +70,7 @@ function OutcomePills({ value, onChange, label }: { value: Outcome[]; onChange: 
 
 /** The content of the dialog, mounted on every open, so it always starts from the saved template. */
 function TemplateForm({ template, channels, start, onSuccess }: TemplateFormProps) {
+    const t = useTranslations();
     const [name, setName] = useState(template?.name ?? start?.name ?? "");
     const [description, setDescription] = useState(template?.description ?? "");
     const [drafts, setDrafts] = useState<Draft[]>(() => {
@@ -91,10 +94,10 @@ function TemplateForm({ template, channels, start, onSuccess }: TemplateFormProp
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
         const trimmed = name.trim();
-        if (!trimmed) return setProblem({ field: "name", text: "Give the template a name." });
-        if (!drafts.some((draft) => draft.configId)) return setProblem({ field: "channels", text: "Add at least one channel." });
-        if (drafts.some((draft) => !draft.configId)) return setProblem({ field: "channels", text: "Pick a channel in every row, or remove the row." });
-        if (drafts.some((draft) => draft.outcomes.length === 0)) return setProblem({ field: "channels", text: "Pick at least one run for every channel." });
+        if (!trimmed) return setProblem({ field: "name", text: t("settings.giveTheTemplateAName") });
+        if (!drafts.some((draft) => draft.configId)) return setProblem({ field: "channels", text: t("settings.addAtLeastOneChannel") });
+        if (drafts.some((draft) => !draft.configId)) return setProblem({ field: "channels", text: t("settings.pickAChannelInEveryRow") });
+        if (drafts.some((draft) => draft.outcomes.length === 0)) return setProblem({ field: "channels", text: t("settings.pickAtLeastOneRunFor") });
 
         setIsSaving(true);
         const input = {
@@ -106,15 +109,15 @@ function TemplateForm({ template, channels, start, onSuccess }: TemplateFormProp
         try {
             const res = template ? await updateNotificationTemplate(template.id, input) : await createNotificationTemplate(input);
             if (res.success && res.data) {
-                toast.success(template ? "Notification template updated" : "Notification template created");
+                toast.success(template ? t("settings.notificationTemplateUpdated") : t("settings.notificationTemplateCreated"));
                 onSuccess(res.data);
                 return;
             }
-            toast.error(res.error || "The template could not be saved.");
+            toast.error(res.error || t("settings.theTemplateCouldNotBeSaved"));
         } catch (error: unknown) {
             // Without the right to write templates the action throws instead of answering.
             log.warn("Notification template could not be saved", {}, wrapError(error));
-            toast.error("The template could not be saved.");
+            toast.error(t("settings.theTemplateCouldNotBeSaved"));
         }
         setIsSaving(false);
     };
@@ -122,9 +125,9 @@ function TemplateForm({ template, channels, start, onSuccess }: TemplateFormProp
     return (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
             <DialogHead tone={tone} icon={template ? Pencil : Bell} className="px-5 py-4">
-                <DialogTitle className="text-base">{template ? "Edit notification template" : "New notification template"}</DialogTitle>
+                <DialogTitle className="text-base">{template ? t("settings.editNotificationTemplate") : t("settings.newNotificationTemplate")}</DialogTitle>
                 <DialogDescription className={cn(dialogNoteClass(tone), "truncate")}>
-                    {template ? `${template.name} · A change applies to every job that uses it` : "Which channels hear about a run, and after which runs"}
+                    {template ? t("settings.aChangeAppliesToEveryJob", { name: template.name }) : t("settings.whichChannelsHearAboutARun")}
                 </DialogDescription>
             </DialogHead>
 
@@ -137,7 +140,7 @@ function TemplateForm({ template, channels, start, onSuccess }: TemplateFormProp
                 <ScrollArea className={BODY_SCROLL}>
                     <div className="space-y-5 p-5">
                         <div className="space-y-2">
-                            <Label htmlFor={nameId}>Name</Label>
+                            <Label htmlFor={nameId}>{t("common.name")}</Label>
                             <Input
                                 id={nameId}
                                 value={name}
@@ -145,7 +148,7 @@ function TemplateForm({ template, channels, start, onSuccess }: TemplateFormProp
                                     setName(event.target.value);
                                     setProblem(null);
                                 }}
-                                placeholder="e.g. Ops alerts"
+                                placeholder={t("settings.eGOpsAlerts")}
                                 autoComplete="off"
                                 aria-invalid={problem?.field === "name" || undefined}
                                 aria-describedby={problem?.field === "name" ? `${nameId}-message` : undefined}
@@ -157,20 +160,20 @@ function TemplateForm({ template, channels, start, onSuccess }: TemplateFormProp
                             )}
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor={`${nameId}-description`}>Description</Label>
+                            <Label htmlFor={`${nameId}-description`}>{t("common.description")}</Label>
                             <Input
                                 id={`${nameId}-description`}
                                 value={description}
                                 onChange={(event) => setDescription(event.target.value)}
-                                placeholder="Optional, like who it is meant for"
+                                placeholder={t("settings.optionalLikeWhoItIsMeant")}
                                 autoComplete="off"
                             />
                         </div>
 
                         <div className="space-y-2.5">
                             <div className="flex items-baseline justify-between gap-3">
-                                <p className="text-sm font-medium">Channels</p>
-                                <span className="text-xs text-muted-foreground">Each one hears about the runs picked for it</span>
+                                <p className="text-sm font-medium">{t("common.channels")}</p>
+                                <span className="text-xs text-muted-foreground">{t("settings.eachOneHearsAboutTheRuns")}</span>
                             </div>
                             {drafts.map((draft, index) => (
                                 <div key={draft.key} className="space-y-2.5 rounded-lg border p-3">
@@ -181,8 +184,8 @@ function TemplateForm({ template, channels, start, onSuccess }: TemplateFormProp
                                             value={draft.configId}
                                             onChange={(configId) => change(draft.key, { configId })}
                                             taken={drafts.filter((other) => other.key !== draft.key).map((other) => other.configId).filter(Boolean)}
-                                            placeholder="Pick a channel"
-                                            aria-label={`Channel ${index + 1}`}
+                                            placeholder={t("settings.pickAChannel")}
+                                            aria-label={t("settings.channel", { value: index + 1 })}
                                             className="flex-1"
                                         />
                                         <Button
@@ -193,12 +196,12 @@ function TemplateForm({ template, channels, start, onSuccess }: TemplateFormProp
                                                 setDrafts((list) => list.filter((other) => other.key !== draft.key));
                                                 setProblem(null);
                                             }}
-                                            aria-label={`Remove channel ${index + 1}`}
+                                            aria-label={t("settings.removeChannel", { value: index + 1 })}
                                         >
                                             <X />
                                         </Button>
                                     </div>
-                                    <OutcomePills value={draft.outcomes} onChange={(outcomes) => change(draft.key, { outcomes })} label={`Runs channel ${index + 1} hears about`} />
+                                    <OutcomePills value={draft.outcomes} onChange={(outcomes) => change(draft.key, { outcomes })} label={t("settings.runsChannelHearsAbout", { value: index + 1 })} />
                                 </div>
                             ))}
                             {problem?.field === "channels" && <p className="text-sm text-destructive">{problem.text}</p>}
@@ -212,7 +215,7 @@ function TemplateForm({ template, channels, start, onSuccess }: TemplateFormProp
                                 }}
                             >
                                 <Plus />
-                                Add channel
+                                {t("settings.addChannel")}
                             </Button>
                         </div>
                     </div>
@@ -221,11 +224,11 @@ function TemplateForm({ template, channels, start, onSuccess }: TemplateFormProp
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                 <DialogClose asChild>
-                    <Button type="button" variant="ghost">Cancel</Button>
+                    <Button type="button" variant="ghost">{t("common.cancel")}</Button>
                 </DialogClose>
                 <Button type="submit" disabled={isSaving}>
                     {isSaving && <Loader2 className="animate-spin" />}
-                    {template ? "Save changes" : "Create template"}
+                    {template ? t("jobs.save") : t("settings.createTemplate")}
                 </Button>
             </div>
         </form>

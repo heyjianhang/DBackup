@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { KeyRound, Loader2, ShieldCheck, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -42,8 +43,9 @@ interface EncryptionStepProps {
  * skipped, unless the destination takes only encrypted backups.
  */
 export function EncryptionStep({ number, step, keys, canCreate = true, requiredBy = null, picked, onSkip, onDone }: EncryptionStepProps) {
+    const t = useTranslations();
     const nameId = useId();
-    const [name, setName] = useState(() => freeKeyName(keys.map((key) => key.name)));
+    const [name, setName] = useState(() => freeKeyName(keys.map((key) => key.name), t));
     const [creating, setCreating] = useState(false);
     const [selected, setSelected] = useState<string | null>(picked?.id ?? null);
     const selectedKey = keys.find((key) => key.id === selected);
@@ -55,13 +57,13 @@ export function EncryptionStep({ number, step, keys, canCreate = true, requiredB
         try {
             const result = await createEncryptionProfile(trimmed);
             if (result.success && result.data) {
-                toast.success("Key created");
+                toast.success(t("common.keyCreated"));
                 onDone({ id: result.data.id, name: trimmed });
                 return;
             }
-            toast.error(result.error || "The key could not be created.");
+            toast.error(result.error || t("common.theKeyCouldNotBeCreated"));
         } catch {
-            toast.error("The key could not be created.");
+            toast.error(t("common.theKeyCouldNotBeCreated"));
         }
         setCreating(false);
     };
@@ -74,12 +76,12 @@ export function EncryptionStep({ number, step, keys, canCreate = true, requiredB
                 <>
                     {!requiredBy && (
                         <Button type="button" variant="ghost" onClick={onSkip}>
-                            Skip
+                            {t("setup.skip")}
                         </Button>
                     )}
                     {keys.length > 0 && (
                         <Button type="button" variant="outline" disabled={!selectedKey} onClick={() => selectedKey && onDone({ id: selectedKey.id, name: selectedKey.name })}>
-                            Use this key
+                            {t("common.useThisKey")}
                         </Button>
                     )}
                 </>
@@ -87,23 +89,23 @@ export function EncryptionStep({ number, step, keys, canCreate = true, requiredB
         >
             {requiredBy && (
                 <p className="mb-5 rounded-lg border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
-                    {requiredBy} takes only encrypted backups, so the job needs a key.
+                    {requiredBy} {t("setup.takesOnlyEncryptedBackupsSoThe")}
                 </p>
             )}
             {keys.length > 0 && (
                 <div className="mb-5">
-                    <p className="mb-2 text-xs font-medium text-muted-foreground">Use a key you have</p>
-                    <ExistingList entries={keys} value={selected} onValueChange={setSelected} label="Keys in the Vault" />
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">{t("setup.useAKeyYouHave")}</p>
+                    <ExistingList entries={keys} value={selected} onValueChange={setSelected} label={t("setup.keysInTheVault")} />
                 </div>
             )}
             {!canCreate && keys.length === 0 && (
                 <p className="rounded-lg border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
-                    There is no key in the Vault yet. Ask someone who may add one.
+                    {t("setup.thereIsNoKeyInThe")}
                 </p>
             )}
-            {canCreate && keys.length > 0 && <p className="mb-2 text-xs font-medium text-muted-foreground">Or create a new one</p>}
+            {canCreate && keys.length > 0 && <p className="mb-2 text-xs font-medium text-muted-foreground">{t("setup.orCreateANewOne")}</p>}
             {canCreate && <div className="grid gap-2">
-                <Label htmlFor={nameId}>Name</Label>
+                <Label htmlFor={nameId}>{t("common.name")}</Label>
                 <div className="flex flex-wrap gap-2">
                     <Input
                         id={nameId}
@@ -120,15 +122,15 @@ export function EncryptionStep({ number, step, keys, canCreate = true, requiredB
                     />
                     <Button type="button" tone="create" disabled={creating || !name.trim()} onClick={() => void create()}>
                         {creating && <Loader2 className="animate-spin" />}
-                        Create key
+                        {t("common.createKey")}
                     </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">Shown in the Vault and on the job.</p>
+                <p className="text-xs text-muted-foreground">{t("setup.shownInTheVaultAndOn")}</p>
             </div>}
             <ul className="mt-5 grid gap-4">
-                <Fact icon={ShieldCheck}>DBackup encrypts every backup with this key before uploading it, so the destination only ever holds encrypted files.</Fact>
+                <Fact icon={ShieldCheck}>{t("setup.dBackupEncryptsEveryBackupWithThis")}</Fact>
                 <Fact icon={KeyRound}>
-                    The key stays in the Vault. Download its recovery kit there and keep it somewhere safe, without it the backups cannot be opened.
+                    {t("setup.theKeyStaysInTheVault")}
                 </Fact>
             </ul>
         </OpenSection>

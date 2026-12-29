@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import { ChevronRight, Plus, Search } from "lucide-react";
 import { AdapterDefinition } from "@/lib/adapters/definitions";
@@ -52,23 +53,25 @@ function groupAdapters(adapters: AdapterDefinition[]): AdapterGroup[] {
 
 /** The groups a search leaves, as one list of hits that keeps each group as a line under the name. */
 function useAdapterGroups(adapters: AdapterDefinition[], search: string): AdapterGroup[] {
+    const t = useTranslations();
     return useMemo(() => {
         const term = search.trim().toLowerCase();
         if (!term) return groupAdapters(adapters);
         const hits = adapters.filter(
-            (adapter) => adapter.name.toLowerCase().includes(term) || (adapter.group ?? "").toLowerCase().includes(term)
+            (adapter) => adapter.name.toLowerCase().includes(term) || (adapter.group ?? "").toLowerCase().includes(term) || t.schema(adapter.name).toLowerCase().includes(term) || t.schema(adapter.group ?? "").toLowerCase().includes(term)
         );
         return hits.length > 0 ? [{ label: "", items: hits }] : [];
-    }, [adapters, search]);
+    }, [adapters, search, t]);
 }
 
 function AdapterSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+    const t = useTranslations();
     return (
         <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
-                placeholder="Search types"
-                aria-label="Search types"
+                placeholder={t("adapter.searchTypes")}
+                aria-label={t("adapter.searchTypes")}
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 className="pl-8"
@@ -78,6 +81,7 @@ function AdapterSearch({ value, onChange }: { value: string; onChange: (value: s
 }
 
 function AdapterRow({ adapter, onSelect }: { adapter: AdapterDefinition; onSelect: (adapter: AdapterDefinition) => void }) {
+    const t = useTranslations();
     return (
         <button
             type="button"
@@ -89,12 +93,12 @@ function AdapterRow({ adapter, onSelect }: { adapter: AdapterDefinition; onSelec
             </span>
             <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
-                    <span className="truncate text-sm font-medium">{adapter.name}</span>
+                    <span className="truncate text-sm font-medium">{t.schema(adapter.name)}</span>
                     {adapter.beta && (
-                        <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">Beta</span>
+                        <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{t("adapter.beta")}</span>
                     )}
                 </span>
-                {adapter.group && <span className="block truncate text-xs text-muted-foreground">{adapter.group}</span>}
+                {adapter.group && <span className="block truncate text-xs text-muted-foreground">{t.schema(adapter.group)}</span>}
             </span>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
@@ -106,8 +110,9 @@ function AdapterRow({ adapter, onSelect }: { adapter: AdapterDefinition; onSelec
  * scrolls, which is what makes one long list readable as the adapter list grows.
  */
 function AdapterGroups({ groups, onSelect }: { groups: AdapterGroup[]; onSelect: (adapter: AdapterDefinition) => void }) {
+    const t = useTranslations();
     if (groups.length === 0) {
-        return <p className="py-6 text-center text-sm text-muted-foreground">No type matches your search.</p>;
+        return <p className="py-6 text-center text-sm text-muted-foreground">{t("adapter.noTypeMatchesYourSearch")}</p>;
     }
 
     return (
@@ -115,7 +120,7 @@ function AdapterGroups({ groups, onSelect }: { groups: AdapterGroup[]; onSelect:
             {groups.map((group) => (
                 <div key={group.label || "results"}>
                     {group.label && (
-                        <p className="sticky top-0 z-10 bg-card px-2 py-1.5 text-xs font-medium text-muted-foreground">{group.label}</p>
+                        <p className="sticky top-0 z-10 bg-card px-2 py-1.5 text-xs font-medium text-muted-foreground">{t.schema(group.label)}</p>
                     )}
                     {group.items.map((adapter) => (
                         <AdapterRow key={adapter.id} adapter={adapter} onSelect={onSelect} />
@@ -136,16 +141,17 @@ interface AdapterPickerProps {
  * them once there are more than fit at a glance.
  */
 export function AdapterTiles({ adapters: offered, onSelect }: AdapterPickerProps) {
+    const t = useTranslations();
     const adapters = useAddableAdapters(offered);
     const [search, setSearch] = useState("");
     const term = search.trim().toLowerCase();
-    const shown = term ? adapters.filter((adapter) => adapter.name.toLowerCase().includes(term) || (adapter.group ?? "").toLowerCase().includes(term)) : adapters;
+    const shown = term ? adapters.filter((adapter) => adapter.name.toLowerCase().includes(term) || (adapter.group ?? "").toLowerCase().includes(term) || t.schema(adapter.name).toLowerCase().includes(term) || t.schema(adapter.group ?? "").toLowerCase().includes(term)) : adapters;
 
     return (
         <div className="space-y-3">
             {adapters.length > 12 && <AdapterSearch value={search} onChange={setSearch} />}
             {shown.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">No type matches your search.</p>
+                <p className="py-4 text-center text-sm text-muted-foreground">{t("adapter.noTypeMatchesYourSearch")}</p>
             ) : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                     {shown.map((adapter) => (
@@ -158,8 +164,8 @@ export function AdapterTiles({ adapters: offered, onSelect }: AdapterPickerProps
                             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50">
                                 <AdapterIcon adapterId={adapter.id} className="size-4" />
                             </span>
-                            <span className="min-w-0 flex-1 truncate text-sm font-medium">{adapter.name}</span>
-                            {adapter.beta && <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">Beta</span>}
+                            <span className="min-w-0 flex-1 truncate text-sm font-medium">{t.schema(adapter.name)}</span>
+                            {adapter.beta && <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{t("adapter.beta")}</span>}
                         </button>
                     ))}
                 </div>
@@ -182,6 +188,7 @@ export function AdapterPickerDialog({
     /** Names what is being created, like "New database". */
     title: string;
 }) {
+    const t = useTranslations();
     const adapters = useAddableAdapters(offered);
     const [search, setSearch] = useState("");
     const groups = useAdapterGroups(adapters, search);
@@ -190,7 +197,7 @@ export function AdapterPickerDialog({
         <>
             <DialogHead tone="create" icon={Plus} className="px-5 py-4">
                 <DialogTitle className="text-base">{title}</DialogTitle>
-                <DialogDescription className={dialogNoteClass("create")}>Pick a type, then fill in the connection.</DialogDescription>
+                <DialogDescription className={dialogNoteClass("create")}>{t("adapter.pickATypeThenFillIn")}</DialogDescription>
             </DialogHead>
 
             <div className="px-5 pt-4">
@@ -207,10 +214,10 @@ export function AdapterPickerDialog({
             </ScrollArea>
 
             <div className={`${DIALOG_FOOTER} flex items-center justify-between gap-3`}>
-                <span className="text-xs text-muted-foreground">Step 1 of 2</span>
+                <span className="text-xs text-muted-foreground">{t("common.step1Of2")}</span>
                 <DialogClose asChild>
                     <Button variant="outline" size="sm">
-                        Cancel
+                        {t("common.cancel")}
                     </Button>
                 </DialogClose>
             </div>

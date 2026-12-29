@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useDeferredValue, useMemo } from "react";
 import { useFormContext } from "react-hook-form";
 import { Database, FolderOpen, TriangleAlert, type LucideIcon } from "lucide-react";
@@ -17,36 +19,36 @@ import { PartSection } from "./job-part-section";
 import { describeSchedule } from "./job-schedule";
 import { useSchedulerTimezone } from "./use-scheduler-timezone";
 
-const MODES: ModeOption[] = [
-    { value: "FULL", title: "Every backup in full", description: "Each one stands on its own" },
-    { value: "INCREMENTAL", title: "Only what changed", description: "Folders store changed files, chained to a full" },
-];
+const localizedModes = localized<ModeOption[]>((t) => [
+    { value: "FULL", title: t("inc.full"), description: t("inc.fullHelp") },
+    { value: "INCREMENTAL", title: t("inc.changed"), description: t("inc.changedHelp") },
+]);
 
 /** How many runs of a chain the strip draws before it only counts the rest. */
 const STRIP_RUNS = 12;
 
 const TILE = "flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground";
 
-const daysText = (days: number) => (days === 1 ? "day" : `${days} days`);
+const daysText = (days: number, t = english) => (days === 1 ? t("jobs.dailyUnit") : t("common.days", { days }));
 
 /** "7", "up to 45" or "at least 1,000", the backups of the longest of the chains. */
-function countOf(size: ChainSize): string {
-    if (size.open) return `at least ${size.first.toLocaleString()}`;
-    return `${size.fewest === size.most ? "" : "up to "}${size.most.toLocaleString()}`;
+function countOf(size: ChainSize, t = english): string {
+    if (size.open) return t("common.atLeast", { first: size.first.toLocaleString() });
+    return `${size.fewest === size.most ? "" : t("jobs.upTo")}${size.most.toLocaleString()}`;
 }
 
 /** What a chain holds, in a sentence under the strip. */
-function captionOf(size: ChainSize, days: number): string {
-    if (size.most === 1) return `Every backup is a full one, since the runs are at least ${days === 1 ? "a day" : `${days} days`} apart.`;
+function captionOf(size: ChainSize, days: number, t = english): string {
+    if (size.most === 1) return t("jobs.everyBackupIsAFullOne", { detail: days === 1 ? t("common.aDayJobPartIncremental") : t("common.days", { days }) });
     const after = (count: number) => (count - 1).toLocaleString();
     const count = size.open
-        ? `at least ${after(size.first)}`
+        ? t("common.atLeast", { first: after(size.first) })
         : size.fewest === size.most
             ? after(size.most)
             : size.fewest === 1
-                ? `up to ${after(size.most)}`
-                : `${after(size.fewest)} to ${after(size.most)}`;
-    return `Each chain is a full backup, then ${count} incremental ${count === "1" ? "one" : "ones"}.`;
+                ? t("jobs.atMostCount", { limit: after(size.most) })
+                : t("jobs.rangeCount", { min: after(size.fewest), max: after(size.most) });
+    return t("jobs.eachChainIsAFullBackup", { count, inflection: count === "1" ? "one" : "ones" });
 }
 
 /** The first chain as boxes, F for its full and i for each incremental, and the full of the next one. */
@@ -72,6 +74,7 @@ function ChainStrip({ size }: { size: ChainSize }) {
 
 /** How often a new chain starts, what one holds on the job's schedule, and a warning when that is long. */
 function ChainSection() {
+    const t = useTranslations();
     const form = useFormContext<JobFormValues>();
     const timezone = useSchedulerTimezone();
     const [schedule, days] = form.watch(["schedule", "fullEveryDays"]);
@@ -85,13 +88,13 @@ function ChainSection() {
     const long = size && deferredDays > 1 && isLongChain(size) ? size : null;
 
     return (
-        <PartSection title="The chain" hint={describeSchedule(schedule).text}>
+        <PartSection title={t("inc.chain")} hint={describeSchedule(schedule, t).text}>
             <FormField
                 control={form.control}
                 name="fullEveryDays"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Full backup every</FormLabel>
+                        <FormLabel>{t("jobs.fullBackupEvery")}</FormLabel>
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                             <FormControl>
                                 <NumberStepper
@@ -100,11 +103,11 @@ function ChainSection() {
                                     onBlur={field.onBlur}
                                     min={1}
                                     max={365}
-                                    decrementLabel="Fewer days"
-                                    incrementLabel="More days"
+                                    decrementLabel={t("common.fewerDays")}
+                                    incrementLabel={t("common.moreDays")}
                                 />
                             </FormControl>
-                            <span className="text-sm text-muted-foreground">{field.value === 1 ? "day" : "days"}, each one starts a new chain</span>
+                            <span className="text-sm text-muted-foreground">{t.unit(field.value, "day", "days")}{t("jobs.eachOneStartsANewChain")}</span>
                         </div>
                         <FormMessage />
                     </FormItem>
@@ -114,7 +117,7 @@ function ChainSection() {
             {size && (
                 <div className="space-y-2 pt-1">
                     <ChainStrip size={size} />
-                    <p className="text-xs text-muted-foreground">{captionOf(size, deferredDays)}</p>
+                    <p className="text-xs text-muted-foreground">{captionOf(size, deferredDays, t)}</p>
                 </div>
             )}
 
@@ -122,8 +125,8 @@ function ChainSection() {
                 <div role="status" className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
                     <TriangleAlert className="size-4 shrink-0 text-warning" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
-                        A chain of {countOf(long)} backups: a damaged one takes every backup built on it.
-                        {shorter && ` A new full every ${daysText(shorter.days)} keeps a chain at ${countOf(shorter.size)}.`}
+                        {t("jobs.aChainOf")} {countOf(long, t)} {t("jobs.backupsADamagedOneTakesEvery")}
+                        {shorter && t("jobs.aNewFullEveryKeepsA", { daysText: daysText(shorter.days, t), countOf: countOf(shorter.size, t) })}
                     </span>
                     {shorter && (
                         <Button
@@ -133,7 +136,7 @@ function ChainSection() {
                             className="h-7 border-warning/50 bg-card text-xs hover:bg-warning/15 dark:border-warning/50 dark:bg-card dark:hover:bg-warning/20"
                             onClick={() => form.setValue("fullEveryDays", shorter.days, { shouldDirty: true, shouldValidate: true })}
                         >
-                            Every {daysText(shorter.days)}
+                            {t("jobs.every")} {daysText(shorter.days, t)}
                         </Button>
                     )}
                 </div>
@@ -155,11 +158,12 @@ const typeOf = (option: AdapterOption) => getAdapterDefinition(option.adapterId)
 
 /** The sources of the Source part, and whether each one stores only its changes. */
 function TakesPart({ sources, folderOptions }: IncrementalPartProps) {
+    const t = useTranslations();
     const form = useFormContext<JobFormValues>();
     const [mode, sourceId, folders] = form.watch(["sourceMode", "sourceId", "directorySources"]);
     const database = mode !== "dirs" ? sources.find((option) => option.id === sourceId) : undefined;
     const rows: Participant[] = [
-        ...(database ? [{ key: database.id, icon: Database, name: database.name, meta: `${typeOf(database)} · a dump is always whole`, changes: false }] : []),
+        ...(database ? [{ key: database.id, icon: Database, name: database.name, meta: t("inc.db", { engine: typeOf(database) }), changes: false }] : []),
         ...folders.flatMap((folder, index) => {
             const connection = folderOptions.find((option) => option.id === folder.configId);
             if (!connection) return [];
@@ -168,7 +172,7 @@ function TakesPart({ sources, folderOptions }: IncrementalPartProps) {
     ];
 
     return (
-        <PartSection title="What takes part" hint="from the Source part">
+        <PartSection title={t("inc.scope")} hint={t("inc.scopeHelp")}>
             {rows.length > 0 ? (
                 <ul className="divide-y rounded-lg border">
                     {rows.map((row) => (
@@ -186,13 +190,13 @@ function TakesPart({ sources, folderOptions }: IncrementalPartProps) {
                                     row.changes ? "bg-success/12 text-success" : "border text-muted-foreground",
                                 )}
                             >
-                                {row.changes ? "Only changes" : "In full every run"}
+                                {row.changes ? t("inc.files") : t("inc.always")}
                             </span>
                         </li>
                     ))}
                 </ul>
             ) : (
-                <p className="text-sm text-muted-foreground">No folders yet. Add them in the Source part.</p>
+                <p className="text-sm text-muted-foreground">{t("inc.empty")}</p>
             )}
         </PartSection>
     );
@@ -211,6 +215,7 @@ interface IncrementalPartProps {
  * gets a shorter setting to use.
  */
 export function IncrementalPart({ sources, folderOptions }: IncrementalPartProps) {
+    const t = useTranslations();
     const form = useFormContext<JobFormValues>();
     const incremental = form.watch("backupMode") === "INCREMENTAL";
 
@@ -222,9 +227,9 @@ export function IncrementalPart({ sources, folderOptions }: IncrementalPartProps
                 render={({ field }) => (
                     <FormItem>
                         <FormControl>
-                            <ChoiceCards value={field.value} onValueChange={field.onChange} options={MODES} aria-label="What a backup stores" />
+                            <ChoiceCards value={field.value} onValueChange={field.onChange} options={localizedModes(t)} aria-label={t("jobs.whatABackupStores")} />
                         </FormControl>
-                        {!incremental && <p className="text-xs text-muted-foreground">Every backup is complete on its own. Losing one costs only that one.</p>}
+                        {!incremental && <p className="text-xs text-muted-foreground">{t("inc.fullNote")}</p>}
                     </FormItem>
                 )}
             />
@@ -239,9 +244,9 @@ export function IncrementalPart({ sources, folderOptions }: IncrementalPartProps
                             render={({ field }) => (
                                 <FormItem className="flex items-center gap-4 px-4 py-3">
                                     <div className="grid min-w-0 flex-1 gap-0.5">
-                                        <FormLabel>Detect changes by content</FormLabel>
+                                        <FormLabel>{t("inc.detect")}</FormLabel>
                                         <p className="text-xs text-muted-foreground">
-                                            Reads every file instead of trusting its size and time. Only needed where those can stay the same after a change.
+                                            {t("inc.detectHelp")}
                                         </p>
                                     </div>
                                     <FormControl>

@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { loginHref } from "@/lib/auth/sign-in-target";
 
 /**
@@ -33,10 +34,10 @@ export function refusalField(message: string): "name" | "email" | "password" | n
  * The warning for an account that signs in through the provider of a customer's tenant, which signs
  * in only accounts that work in its tenant alone, so joining another tenant ends that sign-in.
  */
-export function providerEndNote(providers: string[], tenantName: string): string {
-    const names = providers.length === 1 ? providers[0] : `${providers.slice(0, -1).join(", ")} and ${providers[providers.length - 1]}`;
+export function providerEndNote(providers: string[], tenantName: string, t = english): string {
+    const names = providers.length === 1 ? providers[0] : t("common.andConnectionDeleteDialog", { value: providers.slice(0, -1).join(", "), value2: providers[providers.length - 1] });
     const one = providers.length === 1;
-    const rule = one ? "It signs in only accounts that work in its tenant alone." : "They sign in only accounts that work in their tenant alone.";
-    return `Once you join ${tenantName}, ${names} no longer ${one ? "signs" : "sign"} you in. ${rule} Make sure you can sign in with a password or a passkey first.`;
+    const rule = one ? t("auth.itSignsInOnlyAccountsThat") : t("auth.theySignInOnlyAccountsThat");
+    return t("auth.onceYouJoinNoLongerYou", { tenantName, names, inflection: one ? "signs" : "sign", rule });
 }
 

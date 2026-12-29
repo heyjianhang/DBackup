@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useState } from "react";
 import { Check, ChevronDown, ClockAlert, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
@@ -19,7 +21,7 @@ const GROUP_FROM = 6;
 
 type Freshness = "listing" | "behind" | "current";
 
-const GROUP_TITLES: Record<Freshness, string> = { listing: "Listing now", behind: "Not up to date", current: "Up to date" };
+const localizedGroupTitles = localized<Record<Freshness, string>>((t) => ({ listing: t("backups.listingNow"), behind: t("backups.notUpToDate"), current: t("backups.upToDate") }));
 
 interface FreshnessButtonProps {
     /** The destinations whose lists the page shows. */
@@ -42,10 +44,10 @@ function oldestListing(destinations: ExplorerDestination[]): string | null {
 }
 
 /** Why a list is not up to date, on the hover of its row. */
-function behindReason(destination: ExplorerDestination): string {
-    if (destination.listError) return `Listing failed: ${destination.listError}`;
-    if (destination.health.status === "OFFLINE") return "Offline, it does not answer the connection check";
-    return "Not listed yet";
+function behindReason(destination: ExplorerDestination, t = english): string {
+    if (destination.listError) return t("backups.listingFailed", { listError: destination.listError });
+    if (destination.health.status === "OFFLINE") return t("backups.offlineItDoesNotAnswerThe");
+    return t("backups.notListedYet");
 }
 
 /**
@@ -53,15 +55,17 @@ function behindReason(destination: ExplorerDestination): string {
  * destination. One that is behind shows the date, so its age reads without a hover.
  */
 function StateLine({ destination, state }: { destination: ExplorerDestination; state: Freshness }) {
-    if (state === "listing") return <>Comparing now</>;
-    if (!destination.listedAt) return <>Not compared yet</>;
-    if (state === "behind") return <>Compared <DateDisplay date={destination.listedAt} format="Pp" /></>;
-    return <>Compared <RelativeTime date={destination.listedAt} /></>;
+    const t = useTranslations();
+    if (state === "listing") return <>{t("backups.comparingNow")}</>;
+    if (!destination.listedAt) return <>{t("backups.notComparedYet")}</>;
+    if (state === "behind") return <>{t("backups.compared")} <DateDisplay date={destination.listedAt} format="Pp" /></>;
+    return <>{t("backups.compared")} <RelativeTime date={destination.listedAt} /></>;
 }
 
 function DestinationRow({ destination }: { destination: ExplorerDestination }) {
+    const t = useTranslations();
     const state = freshnessOf(destination);
-    const reason = state === "behind" ? behindReason(destination) : undefined;
+    const reason = state === "behind" ? behindReason(destination, t) : undefined;
     // In All tenants the list holds the destinations of every tenant, so each names its tenant.
     const { allTenants } = useTenantView();
     const tenant = useTenantName()(allTenants ? destination.tenantId : null);
@@ -92,6 +96,7 @@ function DestinationGroup({ state, destinations, open, onToggle }: {
     open: boolean;
     onToggle: () => void;
 }) {
+    const t = useTranslations();
     return (
         <li>
             <button
@@ -101,7 +106,7 @@ function DestinationGroup({ state, destinations, open, onToggle }: {
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium outline-none hover:bg-muted/50 focus-visible:bg-muted/50"
             >
                 <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} aria-hidden="true" />
-                <span className="flex-1">{GROUP_TITLES[state]}</span>
+                <span className="flex-1">{localizedGroupTitles(t)[state]}</span>
                 {state === "behind" && <ClockAlert className="size-3.5 shrink-0 text-warning" aria-hidden="true" />}
                 <span className="text-xs font-normal text-muted-foreground tabular-nums">{destinations.length}</span>
             </button>
@@ -121,6 +126,7 @@ function DestinationGroup({ state, destinations, open, onToggle }: {
  * the ones up to date and the rest, and the button counts them instead of naming the oldest.
  */
 export function FreshnessButton({ destinations, onCheckNow }: FreshnessButtonProps) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     const [checking, setChecking] = useState(false);
     // The ones that need a look start open, the ones up to date folded.
@@ -147,15 +153,15 @@ export function FreshnessButton({ destinations, onCheckNow }: FreshnessButtonPro
 
     // The oldest list only speaks for all of them when they are all up to date, or when there is one.
     const label = listing.length > 0
-        ? "Listing"
+        ? t("backups.listing")
         : byState.behind.length > 0 && destinations.length > 1
-            ? `${byState.current.length} of ${destinations.length} up to date`
-            : oldest ? <>Compared <RelativeTime date={oldest} /></> : "Not compared yet";
+            ? t("backups.ofUpToDate", { count: byState.current.length, count2: destinations.length })
+            : oldest ? <>{t("backups.compared")} <RelativeTime date={oldest} /></> : t("backups.notComparedYet");
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
-                <Button variant="outline" className="h-9 gap-2 px-3" aria-label="How old the lists are">
+                <Button variant="outline" className="h-9 gap-2 px-3" aria-label={t("backups.howOldTheListsAre")}>
                     {busy ? <Loader2 className="animate-spin" /> : <RefreshCw className="text-muted-foreground" />}
                     <span className="hidden sm:inline">{label}</span>
                     {!busy && byState.behind.length > 0 && <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />}
@@ -165,19 +171,18 @@ export function FreshnessButton({ destinations, onCheckNow }: FreshnessButtonPro
                 <DialogHead tone={tone} icon={listing.length > 0 ? RefreshCw : behind.length > 0 ? TriangleAlert : Check} className="px-4 py-3">
                     <p className="text-sm font-semibold">
                         {listing.length > 0
-                            ? `Comparing ${count(listing.length, "destination")} with the storage`
-                            : behind.length > 0 ? `${count(behind.length, "destination")} did not answer` : "The lists are up to date"}
+                            ? t("backups.comparingWithTheStorage", { count: count(listing.length, "destination", undefined, t) })
+                            : behind.length > 0 ? t("common.didNotAnswer", { name: count(behind.length, "destination", undefined, t) }) : t("common.theListsAreUpToDate")}
                     </p>
                     <p className={cn(dialogNoteClass(tone), "truncate")}>
                         {listing.length > 0
-                            ? "Their backups show up here as soon as they are in"
-                            : behind.length > 0 ? "Their backups show as they were at the last list" : "Compared with the storage every hour"}
+                            ? t("backups.theirBackupsShowUpHereAs")
+                            : behind.length > 0 ? t("backups.theirBackupsShowAsTheyWere") : t("backups.comparedWithTheStorageEveryHour")}
                     </p>
                 </DialogHead>
                 <div className="space-y-3 px-4 py-3">
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                        DBackup keeps a list of the files at every destination. Its own backups, deletions and checks change it at once,
-                        and every hour it is compared with the storage.
+                        {t("backups.dBackupKeepsAListOfThe")}
                     </p>
                     <ScrollArea className="*:data-[slot=scroll-area-viewport]:max-h-[min(26rem,50vh)]">
                         <ul className="divide-y overflow-hidden rounded-lg border">
@@ -197,11 +202,11 @@ export function FreshnessButton({ destinations, onCheckNow }: FreshnessButtonPro
                 </div>
                 <div className="flex min-h-10 items-center justify-between gap-3 border-t bg-page/60 px-4 py-1.5">
                     <span className="text-xs text-muted-foreground">
-                        {destinations.length === 1 ? "Reads the destination in the background" : `Reads the ${destinations.length} destinations in the background`}
+                        {destinations.length === 1 ? t("backups.readsTheDestinationInTheBackground") : t("backups.readsTheDestinationsInTheBackground", { count: destinations.length })}
                     </span>
                     <Button variant="outline" size="sm" className="h-7" onClick={() => void checkNow()} disabled={busy}>
                         {busy ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-                        Check now
+                        {t("backups.checkNow")}
                     </Button>
                 </div>
             </PopoverContent>

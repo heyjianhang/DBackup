@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,7 +20,7 @@ import type { ProfileModel } from "@/services/user/profile-model";
 
 const log = logger.child({ component: "account-part" });
 
-const FIELDS = { name: { label: "Name" }, email: { label: "Email" } } as const;
+const localizedFields = localized((t) => ({ name: { label: t("common.name") }, email: { label: t("common.email") } } as const));
 
 /** "MF" for Manu Fay, the first two letters of a single name. */
 export function initialsOf(name: string): string {
@@ -36,6 +38,7 @@ async function sendPicture(init: RequestInit): Promise<{ success: boolean; url?:
 
 /** The picture of the viewer, uploaded or removed at once like a file, not through the save bar. */
 function PictureField({ name, image }: { name: string; image: string | null }) {
+    const t = useTranslations();
     const router = useRouter();
     const { refetch } = authClient.useSession();
     const input = useRef<HTMLInputElement>(null);
@@ -67,8 +70,8 @@ function PictureField({ name, image }: { name: string; image: string | null }) {
         body.append("file", file);
         void run(() => sendPicture({ method: "POST", body }), (url) => {
             setPicture(url ?? null);
-            toast.success("Picture saved");
-        }, "The picture could not be saved.");
+            toast.success(t("profile.pictureSaved"));
+        }, t("common.thePictureCouldNotBeSaved"));
     };
 
     return (
@@ -81,19 +84,19 @@ function PictureField({ name, image }: { name: string; image: string | null }) {
                 <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()} disabled={busy}>
                         {busy ? <Loader2 className="animate-spin" /> : <Camera />}
-                        Upload a picture
+                        {t("profile.uploadAPicture")}
                     </Button>
                     {picture && (
                         <Button type="button" variant="ghost-destructive" size="sm" disabled={busy} onClick={() => void run(() => sendPicture({ method: "DELETE" }), () => {
                             setPicture(null);
-                            toast.success("Picture removed");
-                        }, "The picture could not be removed.")}>
+                            toast.success(t("profile.pictureRemoved"));
+                        }, t("common.thePictureCouldNotBeRemoved"))}>
                             <Trash2 />
-                            Remove
+                            {t("common.removeAccountPart")}
                         </Button>
                     )}
                 </div>
-                <p className="text-xs text-muted-foreground">PNG, JPG, GIF or WebP up to 5 MB, shown in the sidebar and beside your name.</p>
+                <p className="text-xs text-muted-foreground">{t("profile.pNGJPGGIFOrWebPUp")}</p>
                 <input ref={input} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" onChange={(event) => event.target.files?.[0] && upload(event.target.files[0])} />
             </div>
         </div>
@@ -102,21 +105,22 @@ function PictureField({ name, image }: { name: string; image: string | null }) {
 
 /** What the group of the viewer lets them do, in the sentences of the Users page. */
 function AccessBox({ model }: { model: ProfileModel }) {
+    const t = useTranslations();
     return (
         <div data-setting="profile.access" className="rounded-lg border p-4">
             <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold">Your access</span>
+                <span className="text-sm font-semibold">{t("profile.yourAccess")}</span>
                 {model.group ? (
                     <span className="rounded-md border px-2 py-0.5 text-xs font-medium">{model.group.name}</span>
                 ) : model.platformAdmin ? (
                     // A platform admin opens every tenant, also one where they hold no group, like All tenants.
-                    <span className="rounded-md border px-2 py-0.5 text-xs font-medium">Platform admin</span>
+                    <span className="rounded-md border px-2 py-0.5 text-xs font-medium">{t("common.platformAdmin")}</span>
                 ) : (
-                    <span className="rounded-md border border-dashed border-warning/60 px-2 py-0.5 text-xs font-medium text-warning">No group</span>
+                    <span className="rounded-md border border-dashed border-warning/60 px-2 py-0.5 text-xs font-medium text-warning">{t("common.noGroup")}</span>
                 )}
                 {model.can.seeGroups && model.group && (
                     <Link href="/dashboard/users?tab=groups" className="ml-auto inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring/50">
-                        Your group
+                        {t("profile.yourGroup")}
                         <ArrowUpRight className="size-3" aria-hidden="true" />
                     </Link>
                 )}
@@ -135,6 +139,7 @@ function AccessBox({ model }: { model: ProfileModel }) {
 
 /** The picture, the name and the email of the viewer, and what their group lets them do. */
 export function AccountPart({ model }: { model: ProfileModel }) {
+    const t = useTranslations();
     const { user, can } = model;
     const { refetch } = authClient.useSession();
     const form = usePartValues("account", { name: user.name, email: user.email });
@@ -146,20 +151,20 @@ export function AccountPart({ model }: { model: ProfileModel }) {
             <PartFrame part="account">
                 <PictureField name={user.name} image={user.image} />
                 <Field
-                    label="Name"
+                    label={t("common.name")}
                     setting="profile.name"
-                    hint={can.updateName ? "Shown in the audit log, in Recently deleted and as who started a run." : "Your group may not change your name."}
+                    hint={can.updateName ? t("profile.shownInTheAuditLogIn") : t("profile.yourGroupMayNotChangeYour")}
                     error={save.errorOf("name")}
                 >
                     {(id) => <Input id={id} value={values.name} maxLength={100} className="max-w-md" disabled={!can.updateName} onChange={(event) => set("name", event.target.value)} />}
                 </Field>
-                <Field label="Email" setting="profile.email" hint={can.updateEmail ? "You sign in with it." : "Your group may not change your email."} error={save.errorOf("email")}>
+                <Field label={t("common.email")} setting="profile.email" hint={can.updateEmail ? t("profile.youSignInWithIt") : t("profile.yourGroupMayNotChangeYourAccountPart")} error={save.errorOf("email")}>
                     {(id) => <Input id={id} type="email" value={values.email} className="max-w-md" disabled={!can.updateEmail} onChange={(event) => set("email", event.target.value)} />}
                 </Field>
                 <AccessBox model={model} />
             </PartFrame>
             <SaveBar
-                changes={changesOf(form.base, values, FIELDS)}
+                changes={changesOf(form.base, values, localizedFields(t), t)}
                 saving={save.saving}
                 onDiscard={() => {
                     form.discard();

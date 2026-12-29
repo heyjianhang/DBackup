@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { wrapError } from "@/lib/logging/errors";
 import { logger } from "@/lib/logging/logger";
@@ -30,18 +32,18 @@ function useSchedulerTimezone(): string {
 }
 
 /** What a part made, in one line, or null while it holds nothing. */
-function valueOf(id: SetupStepId, state: SetupState): string | null {
-    if (id === "job") return state.job && `${state.job.name} · ${scheduleName(state.job.schedule)}`;
+function valueOf(id: SetupStepId, state: SetupState, t = english): string | null {
+    if (id === "job") return state.job && `${state.job.name} · ${scheduleName(state.job.schedule, t)}`;
     const entry = state[id];
     if (!entry) return null;
     // Once the job exists, the channel also says when it hears from it.
-    if (id === "notification" && state.job) return `${entryLabel(entry)} · ${state.job.notifyOn === NOTIFY_ON.always ? "after every run" : "when a run fails"}`;
+    if (id === "notification" && state.job) return `${entryLabel(entry)} · ${state.job.notifyOn === NOTIFY_ON.always ? t("setup.afterEveryRun") : t("setup.whenARunFailsSetupWizard")}`;
     return entryLabel(entry);
 }
 
 /** The first part that holds nothing and was not skipped, the one to open once a part is done. */
-function firstOpen(steps: SetupStep[], state: SetupState): number {
-    const index = steps.findIndex((step) => valueOf(step.id, state) === null && !state.skipped.includes(step.id));
+function firstOpen(steps: SetupStep[], state: SetupState, t = english): number {
+    const index = steps.findIndex((step) => valueOf(step.id, state, t) === null && !state.skipped.includes(step.id));
     return index === -1 ? steps.length : index;
 }
 
@@ -62,12 +64,13 @@ interface SetupWizardProps {
  * to keep up.
  */
 export function SetupWizard({ canCreateVault, canCreateNotification, canRunJob, canOpenVault, keys: vaultKeys }: SetupWizardProps) {
+    const t = useTranslations();
     const [state, setState] = useState<SetupState>(EMPTY_SETUP);
     // A destination that takes only encrypted backups makes the Encryption part required, also
     // for someone who may only pick a key.
     const stepsFor = useCallback(
-        (of: SetupState) => setupSteps({ canCreateVault, canCreateNotification, encryptionRequired: encryptionRequired(of) }),
-        [canCreateVault, canCreateNotification],
+        (of: SetupState) => setupSteps({ canCreateVault, canCreateNotification, encryptionRequired: encryptionRequired(of) }, t),
+        [canCreateVault, canCreateNotification, t],
     );
     const steps = useMemo(() => stepsFor(state), [stepsFor, state]);
     const [current, setCurrent] = useState<SetupStepId | null>(steps[0].id);
@@ -106,7 +109,7 @@ export function SetupWizard({ canCreateVault, canCreateNotification, canRunJob, 
         const nextSteps = stepsFor(next);
         if (!nextSteps.some((step) => step.id === "encryption")) next.encryption = null;
         setState(next);
-        open(firstOpen(nextSteps, next), nextSteps);
+        open(firstOpen(nextSteps, next, t), nextSteps);
     };
 
     const renderOpen = (step: SetupStep, number: number) => {
@@ -166,7 +169,7 @@ export function SetupWizard({ canCreateVault, canCreateNotification, canRunJob, 
         }
         // Once the job exists the parts are its parts, and changing one would no longer reach it.
         const change = state.job ? undefined : () => open(index);
-        const value = valueOf(step.id, state);
+        const value = valueOf(step.id, state, t);
         if (value) return <DoneSection key={step.id} number={number} step={step} value={value} onChange={change} />;
         if (state.skipped.includes(step.id)) return <DoneSection key={step.id} number={number} step={step} value="Skipped, add one later" skipped onChange={change} />;
         return <TodoSection key={step.id} number={number} step={step} onOpen={index <= reached ? change : undefined} />;
@@ -175,7 +178,7 @@ export function SetupWizard({ canCreateVault, canCreateNotification, canRunJob, 
     return (
         <>
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">Quick Setup</h1>
+            <h1 className="sr-only">{t("nav.setup")}</h1>
             <div className="grid items-start gap-4 md:gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_24rem]">
                 <div className="min-w-0 space-y-3">
                     {state.job && (

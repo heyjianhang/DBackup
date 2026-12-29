@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { oneTenantPage } from "@/components/tenant/one-tenant-pages";
 import { HOME_TENANT_ID } from "@/lib/tenant/home";
 
@@ -55,8 +56,8 @@ export function canSwitch(tenants: readonly unknown[]): boolean {
 }
 
 /** "1 tenant", "14 tenants". */
-function tenantsText(count: number): string {
-    return `${count.toLocaleString("en-US")} ${count === 1 ? "tenant" : "tenants"}`;
+function tenantsText(count: number, t = english): string {
+    return `${count.toLocaleString("en-US")} ${t.unit(count, "tenant", "tenants")}`;
 }
 
 /**
@@ -66,22 +67,22 @@ function tenantsText(count: number): string {
  * in an instance of several sees their tenant with "Your backups". Whoever may see the tenants always
  * gets the menu, which holds Manage tenants, but the arrows only show with a switch to make.
  */
-export function sidebarHead(input: HeadInput): HeadLines {
+export function sidebarHead(input: HeadInput, t = english): HeadLines {
     const { tenants, activeTenantId, allTenants, isPlatformAdmin, tenantCount, instanceName, version } = input;
     const switchable = canSwitch(tenants);
     const menu = (input.canSeeTenants ?? isPlatformAdmin) || switchable;
 
     if (allTenants && switchable) {
-        return { title: "All tenants", subtitle: tenantsText(Math.max(tenantCount, tenants.length)), menu, chevrons: true, logo: null };
+        return { title: t("common.allTenants"), subtitle: tenantsText(Math.max(tenantCount, tenants.length), t), menu, chevrons: true, logo: null };
     }
 
     const at = tenants.findIndex((tenant) => tenant.id === activeTenantId);
     const active = at >= 0 ? tenants[at] : null;
     if (active && switchable) {
-        return { title: active.name, subtitle: `Tenant ${at + 1} of ${tenants.length}`, menu, chevrons: true, logo: active.logo ?? null };
+        return { title: active.name, subtitle: t("layout.tenantOf", { value: at + 1, count: tenants.length }), menu, chevrons: true, logo: active.logo ?? null };
     }
     if (active && tenantCount > 1) {
-        return { title: active.name, subtitle: "Your backups", menu, chevrons: menu, logo: active.logo ?? null };
+        return { title: active.name, subtitle: t("common.yourBackups"), menu, chevrons: menu, logo: active.logo ?? null };
     }
 
     // One tenant in the instance, every install before tenants: the name of the instance and its version.
@@ -112,16 +113,16 @@ export function breadcrumbTenant(input: Pick<HeadInput, "tenants" | "activeTenan
 }
 
 /** "1 job · 2 databases", and "· 3 shared" for the databases of other tenants it holds, the line under a tenant in the menu. */
-export function countLine(summary: { jobs: number; databases: number; shared?: number }): string {
-    const count = (value: number, noun: string) => `${value.toLocaleString("en-US")} ${value === 1 ? noun : `${noun}s`}`;
-    const shared = summary.shared ? ` · ${summary.shared.toLocaleString("en-US")} shared` : "";
+export function countLine(summary: { jobs: number; databases: number; shared?: number }, t = english): string {
+    const count = (value: number, noun: string) => t.count(value, noun);
+    const shared = summary.shared ? t("layout.shared", { shared: summary.shared.toLocaleString("en-US") }) : "";
     return `${count(summary.jobs, "job")} · ${count(summary.databases, "database")}${shared}`;
 }
 
 /** What the dot beside a tenant says, none while the newest backup of each job went well. */
-export function healthNote(health: "failed" | "partial" | null | undefined): string | null {
-    if (health === "failed") return "The newest backup of a job failed";
-    if (health === "partial") return "The newest backup of a job missed a copy";
+export function healthNote(health: "failed" | "partial" | null | undefined, t = english): string | null {
+    if (health === "failed") return t("layout.theNewestBackupOfAJob");
+    if (health === "partial") return t("layout.theNewestBackupOfAJobTenantSwitch");
     return null;
 }
 
@@ -132,8 +133,8 @@ const RECORD_PAGES = ["/dashboard/history/run", "/dashboard/explorer/database", 
  * Where a switch leads: the Overview from the page of a record, and from a page of one tenant like
  * the Vault into All tenants, which cannot show it. The same page otherwise, as null.
  */
-export function pageAfterSwitch(pathname: string, toAllTenants = false): string | null {
-    if (toAllTenants && oneTenantPage(pathname)) return "/dashboard";
+export function pageAfterSwitch(pathname: string, toAllTenants = false, t = english): string | null {
+    if (toAllTenants && oneTenantPage(pathname, t)) return "/dashboard";
     return RECORD_PAGES.some((page) => pathname === page || pathname.startsWith(`${page}/`)) ? "/dashboard" : null;
 }
 

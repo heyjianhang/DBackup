@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Database, Server } from "lucide-react";
 import { PageHead } from "@/components/ui/page-head";
 import { PageTabs } from "@/components/ui/page-tabs";
@@ -15,17 +16,18 @@ export function ExplorerTabs({ tab, attention, onTab, children }: {
     onTab: (tab: ExplorerTab) => void;
     children?: React.ReactNode;
 }) {
+    const t = useTranslations();
     return (
         <PageHead>
             <Tabs value={tab} onValueChange={(value) => onTab(value as ExplorerTab)} className="min-w-0 flex-1">
                 <PageTabs
                     tabs={[
-                        { value: "databases", label: "Databases", icon: Database, attention: attention.databases },
-                        { value: "servers", label: "Servers", icon: Server, attention: attention.servers },
+                        { value: "databases", label: t("common.databases"), icon: Database, attention: attention.databases },
+                        { value: "servers", label: t("explorer.servers"), icon: Server, attention: attention.servers },
                     ]}
                     value={tab}
                     onValueChange={(value) => onTab(value as ExplorerTab)}
-                    label="Explorer list"
+                    label={t("explorer.explorerList")}
                 />
             </Tabs>
             <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>

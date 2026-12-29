@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { CopyButton } from "@/components/dashboard/jobs/api-trigger-parts";
 import { UserAvatar } from "@/components/dashboard/users/user-cells";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
@@ -31,18 +32,20 @@ export function CopyLine({ label, value, note }: { label: string; value?: string
 
 /** Someone with no password, no passkey and no other provider, whom switching this one off locks out. */
 export function OnlyWayTag() {
+    const t = useTranslations();
     return (
         <span
             className="shrink-0 rounded-sm border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning"
-            title="No password, passkey or other provider that works. Without this provider they cannot sign in."
+            title={t("signin.noPasswordPasskeyOrOtherProvider")}
         >
-            no other way in
+            {t("signin.noOtherWayIn")}
         </span>
     );
 }
 
 /** A person linked through a provider, with when they last signed in through it. */
 export function LinkedPersonRow({ person }: { person: SsoPerson }) {
+    const t = useTranslations();
     return (
         <li className="flex min-w-0 items-center gap-3 py-2">
             <UserAvatar user={person} />
@@ -54,7 +57,7 @@ export function LinkedPersonRow({ person }: { person: SsoPerson }) {
                 <div className="truncate text-xs text-muted-foreground">{person.email}</div>
             </div>
             <span className="shrink-0 text-xs text-muted-foreground">
-                {person.lastSignInAt ? <>signed in <RelativeTime date={person.lastSignInAt} /></> : "never signed in"}
+                {person.lastSignInAt ? <>{t("common.signedIn")} <RelativeTime date={person.lastSignInAt} /></> : t("signin.neverSignedIn")}
             </span>
         </li>
     );
@@ -69,13 +72,14 @@ interface SetupBoxProps {
 
 /** What to set up on the side of the provider, in three steps, with the callback URL to copy. */
 export function SetupBox({ adapterId, callbackUrl, providerId }: SetupBoxProps) {
-    const copy = adapterCopy(adapterId);
-    const place = adapterId === "generic" ? "the provider" : copy.name;
+    const t = useTranslations();
+    const copy = adapterCopy(adapterId, undefined, t);
+    const place = adapterId === "generic" ? t("common.theProvider") : copy.name;
     return (
         <div className="min-w-0 space-y-3 rounded-lg border bg-muted/30 p-4">
             <div className="flex items-center gap-2.5">
                 <ProviderTile adapterId={adapterId} size="sm" />
-                <span className="text-sm font-medium">In {place}</span>
+                <span className="text-sm font-medium">{t("signin.in")} {place}</span>
             </div>
             <ol className="space-y-2">
                 {copy.setup.map((step, index) => (
@@ -89,13 +93,13 @@ export function SetupBox({ adapterId, callbackUrl, providerId }: SetupBoxProps) 
             </ol>
             <div className="rounded-lg bg-card">
                 <CopyFrame>
-                    <CopyLine label="Callback URL" value={callbackUrl} />
-                    <CopyLine label="Scopes" value={SSO_SCOPES} />
+                    <CopyLine label={t("signin.callbackURL")} value={callbackUrl} />
+                    <CopyLine label={t("signin.scopes")} value={SSO_SCOPES} />
                 </CopyFrame>
             </div>
             {providerId && (
                 <p className="text-xs text-muted-foreground">
-                    The last part, <span className="font-mono">{providerId}</span>, is the provider ID and stays once the provider is saved.
+                    {t("signin.theLastPart")} <span className="font-mono">{providerId}</span>{t("signin.isTheProviderIDAndStays")}
                 </p>
             )}
         </div>

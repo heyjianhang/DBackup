@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import { Building2, EyeOff } from "lucide-react";
 import { TenantTileMark } from "@/components/tenant/tenant-pick";
@@ -21,17 +22,19 @@ export interface OwnerChange {
 
 /** "Apr 1 to Jun 30", how long a tenant held a database, for its line in a picker. */
 export function useRangeText() {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
-    return (from: string, until: string) => `${formatDate(from, "MMM d")} to ${formatDate(until, "MMM d")}`;
+    return (from: string, until: string) => t("common.toAuditDetails", { time: formatDate(from, "MMM d"), time2: formatDate(until, "MMM d") });
 }
 
 /** The tenants of a picker, each with what it holds of the server now and held before. */
 export function useTenantEntries(data: SourceAssignments): PickEntry[] {
+    const t = useTranslations();
     const range = useRangeText();
     return data.customers.map((tenant): PickEntry => ({
         id: tenant.id,
         name: tenant.name,
-        meta: holdingText(holdingOf(tenant.id, data), range),
+        meta: holdingText(holdingOf(tenant.id, data), range, t),
         icon: <TenantTileMark name={tenant.name} className="size-6 border-0 bg-transparent text-[10px]" />,
     }));
 }
@@ -52,6 +55,7 @@ interface OwnerPickerProps {
  * rule gives it again until it is given by name.
  */
 export function OwnerPicker({ row, data, tenantName, onChange }: OwnerPickerProps) {
+    const t = useTranslations();
     const { timezone } = useDateFormatter();
     const [open, setOpen] = useState(false);
     const [day, setDay] = useState<Date | null>(null);
@@ -90,7 +94,7 @@ export function OwnerPicker({ row, data, tenantName, onChange }: OwnerPickerProp
         void save({ databaseName: row.name, tenantId: id, ...(validFrom ? { validFrom } : {}) });
     };
 
-    const nobody: PickEntry = { id: NOBODY, name: "Nobody else", meta: `Only ${tenantName} sees it`, glyph: EyeOff };
+    const nobody: PickEntry = { id: NOBODY, name: t("explorer.nobodyElse"), meta: t("explorer.onlySeesIt", { tenantName }), glyph: EyeOff };
 
     return (
         <Popover open={open} onOpenChange={toggle} modal>
@@ -100,37 +104,37 @@ export function OwnerPicker({ row, data, tenantName, onChange }: OwnerPickerProp
                     leading={owner ? <TenantTileMark name={owner.tenantName} className="size-5 text-[9px]" /> : undefined}
                     loading={pending}
                     aria-expanded={open}
-                    aria-label={`Who sees ${row.name}`}
+                    aria-label={t("explorer.whoSees", { name: row.name })}
                     className="h-8 w-full max-w-56"
                 >
-                    {owner ? <span className="truncate">{owner.tenantName}</span> : <span className="truncate text-muted-foreground">Nobody else</span>}
+                    {owner ? <span className="truncate">{owner.tenantName}</span> : <span className="truncate text-muted-foreground">{t("explorer.nobodyElse")}</span>}
                 </PickTrigger>
             </PopoverTrigger>
             <PopoverContent tone="pick" align="start" className="w-84 overflow-hidden bg-raised p-0">
                 <PickList
                     icon={Building2}
-                    title={`Who sees ${row.name}`}
-                    note="Its backups show there from the start on"
+                    title={t("explorer.whoSees", { name: row.name })}
+                    note={t("explorer.itsBackupsShowThereFromThe")}
                     groups={[
                         { entries: [nobody] },
-                        { heading: "Tenants", entries: tenants },
+                        { heading: t("common.tenants"), entries: tenants },
                     ]}
                     value={ownerKey(row)}
-                    emptyText="No tenant matches."
-                    searchPlaceholder="Search tenants"
+                    emptyText={t("common.noTenantMatches")}
+                    searchPlaceholder={t("common.searchTenants")}
                     onPick={pick}
                     aside={
                         <div className="grid min-w-0 gap-1.5">
                             <StartChoice
                                 compact
-                                label="Starts"
+                                label={t("explorer.starts")}
                                 day={day}
                                 onChange={setDay}
                                 isAllowed={(candidate) => dayAllowed(candidate, timezone, now, from)}
                                 earlierDisabled={limit.kind === "current"}
                             />
-                            {owner?.via === "rule" && <p className="text-xs text-muted-foreground">A rule gives it to {owner.tenantName}. Nobody else takes it back from the rule.</p>}
-                            {limit.kind === "current" && <p className="text-xs text-muted-foreground">{limit.holder ? `${limit.holder} holds it by name` : "It was taken back"}, so a new tenant starts now.</p>}
+                            {owner?.via === "rule" && <p className="text-xs text-muted-foreground">{t("explorer.aRuleGivesItTo")} {owner.tenantName}{t("explorer.nobodyElseTakesItBackFrom")}</p>}
+                            {limit.kind === "current" && <p className="text-xs text-muted-foreground">{limit.holder ? t("explorer.holdsItByName", { holder: limit.holder }) : t("explorer.itWasTakenBack")}{t("explorer.soANewTenantStartsNow")}</p>}
                         </div>
                     }
                 />

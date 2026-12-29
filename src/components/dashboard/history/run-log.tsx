@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowDownToLine, ChevronDown, ChevronUp, Database, ListFilter, ScrollText, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,19 +20,20 @@ import type { SpeedSample } from "./use-run";
 
 /** Which step the log shows, a field in the gray of the filters of a table. */
 function StepSelect({ steps, picked, onPick }: { steps: string[]; picked: string | null; onPick: (step: string | null) => void }) {
+    const t = useTranslations();
     return (
         <span className="flex items-center gap-1">
             <Select value={picked ?? "all"} onValueChange={(value) => onPick(value === "all" ? null : value)}>
-                <SelectTrigger size="sm" className="min-w-36 gap-2 text-xs" aria-label="The step the log shows">
+                <SelectTrigger size="sm" className="min-w-36 gap-2 text-xs" aria-label={t("history.theStepTheLogShows")}>
                     <ListFilter className="size-3.5 text-muted-foreground" aria-hidden="true" />
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                    <SelectItem value="all">Every step</SelectItem>
-                    {steps.map((step) => <SelectItem key={step} value={step}>{stageLabel(step)}</SelectItem>)}
+                    <SelectItem value="all">{t("history.everyStep")}</SelectItem>
+                    {steps.map((step) => <SelectItem key={step} value={step}>{t.schema(stageLabel(step))}</SelectItem>)}
                 </SelectContent>
             </Select>
-            {picked && <Button variant="ghost" size="icon" className="size-8" onClick={() => onPick(null)} aria-label="Show every step"><X /></Button>}
+            {picked && <Button variant="ghost" size="icon" className="size-8" onClick={() => onPick(null)} aria-label={t("history.showEveryStep")}><X /></Button>}
         </span>
     );
 }
@@ -50,6 +52,7 @@ interface RunLogProps {
 
 /** Every line of a run under the step it belongs to, the lines of a problem marked together, live while it runs. */
 export function RunLog({ run, now, speed, picked, onPick, focused, onFocus, tabs, className }: RunLogProps) {
+    const t = useTranslations();
     const [search, setSearch] = useState("");
     const [mode, setMode] = useState<"all" | "problems">("all");
     const live = run.status === "Running" || run.status === "Pending";
@@ -113,33 +116,33 @@ export function RunLog({ run, now, speed, picked, onPick, focused, onFocus, tabs
     const purged = run.logsPurgedAt !== null;
 
     return (
-        <section aria-label="Log" className={className}>
+        <section aria-label={t("run.log")} className={className}>
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
                 {tabs}
                 <div className="relative w-full sm:w-48">
                     <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                    <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search the log" aria-label="Search the log" className="h-8 pl-8" />
+                    <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("history.searchTheLog")} aria-label={t("history.searchTheLog")} className="h-8 pl-8" />
                 </div>
                 <StepSelect steps={run.steps.map((entry) => entry.name)} picked={picked} onPick={onPick} />
                 {order.length > 0 && (
                     <>
                         <Tabs value={mode} onValueChange={(value) => setMode(value as "all" | "problems")}>
                             <TabsList className="h-8">
-                                <TabsTrigger value="all" className="px-2.5 text-xs">All lines</TabsTrigger>
-                                <TabsTrigger value="problems" className="px-2.5 text-xs">Problems <span className="ml-1 font-normal text-muted-foreground">{order.length}</span></TabsTrigger>
+                                <TabsTrigger value="all" className="px-2.5 text-xs">{t("history.allLines")}</TabsTrigger>
+                                <TabsTrigger value="problems" className="px-2.5 text-xs">{t("history.problems")} <span className="ml-1 font-normal text-muted-foreground">{order.length}</span></TabsTrigger>
                             </TabsList>
                         </Tabs>
                         <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                            <Button variant="outline" size="icon" className="size-8" onClick={() => step(-1)} aria-label="The problem before"><ChevronUp /></Button>
-                            {position >= 0 ? `${position + 1} of ${order.length}` : `${order.length}`}
-                            <Button variant="outline" size="icon" className="size-8" onClick={() => step(1)} aria-label="The next problem"><ChevronDown /></Button>
+                            <Button variant="outline" size="icon" className="size-8" onClick={() => step(-1)} aria-label={t("history.theProblemBefore")}><ChevronUp /></Button>
+                            {position >= 0 ? t("common.ofSharedServerActions", { backups: position + 1, namesFor: order.length }) : `${order.length}`}
+                            <Button variant="outline" size="icon" className="size-8" onClick={() => step(1)} aria-label={t("history.theNextProblem")}><ChevronDown /></Button>
                         </span>
                     </>
                 )}
                 <span className="ml-auto flex items-center gap-1.5">
                     {live && (
                         <Button variant="outline" size="sm" onClick={following ? () => setFollowing(false) : follow} aria-pressed={following}>
-                            <ArrowDownToLine />{following ? "Following" : "Follow"}
+                            <ArrowDownToLine />{following ? t("history.following") : t("common.follow")}
                         </Button>
                     )}
                     <LogActions run={run} />
@@ -150,19 +153,19 @@ export function RunLog({ run, now, speed, picked, onPick, focused, onFocus, tabs
                     {purged ? (
                         <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
                             <ScrollText className="size-8 text-muted-foreground" aria-hidden="true" />
-                            <p className="text-sm font-medium">The log of this run was removed</p>
+                            <p className="text-sm font-medium">{t("history.theLogOfThisRunWas")}</p>
                             <p className="max-w-md text-sm text-muted-foreground">
-                                Data retention cleared it on <DateDisplay date={run.logsPurgedAt!} format="PP" />. Its status, size and times are still kept.
+                                {t("history.dataRetentionClearedItOn")} <DateDisplay date={run.logsPurgedAt!} format="PP" />{t("history.itsStatusSizeAndTimesAre")}
                             </p>
                         </div>
                     ) : steps.length === 0 ? (
-                        <p className="px-3 py-10 text-center text-sm text-muted-foreground">{term ? "No line matches the search." : lineCount === 0 ? "No lines yet." : "No line of this step matches."}</p>
+                        <p className="px-3 py-10 text-center text-sm text-muted-foreground">{term ? t("history.noLineMatchesTheSearch") : lineCount === 0 ? t("history.noLinesYet") : t("history.noLineOfThisStepMatches")}</p>
                     ) : steps.map((entry) => (
                         <div key={entry.name}>
                             <GroupHead step={entry} now={now} />
                             <StepLines step={entry} problems={problems} focused={focused} />
                             {entry.name === "Dumping Databases" && entry.state === "running" && dumping && mode === "all" && !term && (
-                                <NowRow lead={<Database className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />} {...dumpNow(dumping)} />
+                                <NowRow lead={<Database className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />} {...dumpNow(dumping, t)} />
                             )}
                             {entry.name === "Uploading" && entry.state === "running" && run.uploads.filter((upload) => upload.state === "uploading").map((upload) => (
                                 <LiveUploadRow key={upload.configId} upload={upload} speed={speed} />
@@ -171,14 +174,14 @@ export function RunLog({ run, now, speed, picked, onPick, focused, onFocus, tabs
                     ))}
                     {pending.length > 0 && !picked && mode === "all" && (
                         <p className="mx-1 mt-2 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
-                            Then {pending.map((entry) => entry.name).join(", ")}{pendingMs > 0 ? `, usually ${formatDuration(pendingMs)} together` : ""}
+                            {t("history.then")} {pending.map((entry) => entry.name).join(", ")}{pendingMs > 0 ? t("history.usuallyTogether", { duration: formatDuration(pendingMs) }) : ""}
                         </p>
                     )}
                 </div>
             </ScrollArea>
             {unseen > 0 && (
                 <Button size="sm" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full shadow-lg" onClick={follow}>
-                    <ArrowDown />{unseen === 1 ? "1 new line" : `${unseen} new lines`}
+                    <ArrowDown />{unseen === 1 ? t("history.1NewLine") : t("history.newLines", { unseen })}
                 </Button>
             )}
         </section>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -20,7 +22,7 @@ import type { TenantSettingsModel } from "@/services/tenant/tenant-settings-mode
 
 const log = logger.child({ component: "tenant-profile-part" });
 
-const FIELDS = { name: { label: "Name" } } as const;
+const localizedFields = localized((t) => ({ name: { label: t("common.name") } } as const));
 
 const TYPE_NAMES: Record<string, string> = { "image/png": "PNG", "image/jpeg": "JPG", "image/gif": "GIF", "image/webp": "WebP" };
 
@@ -33,6 +35,7 @@ async function sendLogo(tenantId: string, init: RequestInit): Promise<{ success:
 
 /** The logo of the tenant, uploaded or removed at once like a file, not through the save bar. */
 function LogoField({ model }: { model: TenantSettingsModel }) {
+    const t = useTranslations();
     const router = useRouter();
     const { readOnly } = useSettingsFrame();
     const input = useRef<HTMLInputElement>(null);
@@ -62,35 +65,35 @@ function LogoField({ model }: { model: TenantSettingsModel }) {
     const upload = (file: File) => {
         const body = new FormData();
         body.append("file", file);
-        void run(() => sendLogo(tenant.id, { method: "POST", body }), "Logo saved", "The logo could not be saved.");
+        void run(() => sendLogo(tenant.id, { method: "POST", body }), t("tenantsettings.logoSaved"), t("tenantsettings.theLogoCouldNotBeSaved"));
     };
 
     return (
         <div data-setting="tenant.logo" className="space-y-2 rounded-lg">
-            <p className="text-sm font-medium">Logo</p>
+            <p className="text-sm font-medium">{t("tenantsettings.logo")}</p>
             <div className="flex max-w-xl flex-wrap items-center gap-4 rounded-lg border border-dashed p-4">
                 <TenantTileMark name={tenant.name} logo={logo?.url ?? null} className="size-14 rounded-xl text-base" />
                 <div className="grid min-w-0 gap-2">
                     <p className="text-sm">
                         {logo ? (
                             <>
-                                <span className="font-medium">{TYPE_NAMES[logo.mimeType] ?? "Picture"}</span>
+                                <span className="font-medium">{TYPE_NAMES[logo.mimeType] ?? t("common.picture")}</span>
                                 <span className="text-muted-foreground"> · {formatBytes(logo.size, 0)}</span>
                             </>
                         ) : (
-                            <span className="text-muted-foreground">No logo yet, the tenant shows its initials.</span>
+                            <span className="text-muted-foreground">{t("tenantsettings.noLogoYetTheTenantShows")}</span>
                         )}
                     </p>
                     {!readOnly && (
                         <div className="flex flex-wrap gap-2">
                             <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()} disabled={busy}>
                                 {busy ? <Loader2 className="animate-spin" /> : <ImagePlus />}
-                                {logo ? "Replace" : "Upload a logo"}
+                                {logo ? t("common.replace") : t("tenantsettings.uploadALogo")}
                             </Button>
                             {logo && (
-                                <Button type="button" variant="ghost-destructive" size="sm" disabled={busy} onClick={() => void run(() => sendLogo(tenant.id, { method: "DELETE" }), "Logo removed", "The logo could not be removed.")}>
+                                <Button type="button" variant="ghost-destructive" size="sm" disabled={busy} onClick={() => void run(() => sendLogo(tenant.id, { method: "DELETE" }), t("tenantsettings.logoRemoved"), t("tenantsettings.theLogoCouldNotBeRemoved"))}>
                                     <Trash2 />
-                                    Remove
+                                    {t("common.removeAccountPart")}
                                 </Button>
                             )}
                         </div>
@@ -98,7 +101,7 @@ function LogoField({ model }: { model: TenantSettingsModel }) {
                 </div>
                 <input ref={input} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" onChange={(event) => event.target.files?.[0] && upload(event.target.files[0])} />
             </div>
-            <p className="text-xs text-muted-foreground">PNG, JPG, GIF or WebP up to 1 MB, square, at least 64 pixels.</p>
+            <p className="text-xs text-muted-foreground">{t("tenantsettings.pNGJPGGIFOrWebPUp")}</p>
         </div>
     );
 }
@@ -116,29 +119,30 @@ function HeadTile({ name, logo }: { name: string; logo: string | null }) {
 
 /** How the name and the logo show: in the head of the sidebar of the tenant and in the tenant switcher of the platform. */
 function Preview({ model, name }: { model: TenantSettingsModel; name: string }) {
+    const t = useTranslations();
     const logo = model.tenant.logo?.url ?? null;
     const shown = name.trim() || model.tenant.name;
     return (
         <div data-setting="tenant.preview" className="space-y-2">
-            <p className="text-sm font-medium">How it shows</p>
+            <p className="text-sm font-medium">{t("tenantsettings.howItShows")}</p>
             <div className="grid gap-3 rounded-xl bg-muted/40 p-4 sm:grid-cols-2">
                 <div className="min-w-0 space-y-1.5">
-                    <p className="text-xs text-muted-foreground">The head of the sidebar</p>
+                    <p className="text-xs text-muted-foreground">{t("tenantsettings.theHeadOfTheSidebar")}</p>
                     <div className="flex min-w-0 items-center gap-2.5 rounded-lg border bg-sidebar px-3 py-2.5">
                         <HeadTile name={shown} logo={logo} />
                         <span className="grid min-w-0 leading-tight">
                             <span className="truncate text-sm font-semibold">{shown}</span>
-                            <span className="truncate text-xs text-muted-foreground">Your backups</span>
+                            <span className="truncate text-xs text-muted-foreground">{t("common.yourBackups")}</span>
                         </span>
                     </div>
                 </div>
                 <div className="min-w-0 space-y-1.5">
-                    <p className="text-xs text-muted-foreground">The tenant switcher of the platform</p>
+                    <p className="text-xs text-muted-foreground">{t("tenantsettings.theTenantSwitcherOfThePlatform")}</p>
                     <div className="flex min-w-0 items-center gap-2.5 rounded-lg border bg-raised px-3 py-2.5">
                         <TenantTileMark name={shown} logo={logo} className="size-6.5 rounded-md text-[10.5px]" />
                         <span className="grid min-w-0 leading-tight">
                             <span className="truncate text-[13.5px]">{shown}</span>
-                            <span className="truncate text-xs text-muted-foreground">{countLine(model.tenant)}</span>
+                            <span className="truncate text-xs text-muted-foreground">{countLine(model.tenant, t)}</span>
                         </span>
                     </div>
                 </div>
@@ -149,6 +153,7 @@ function Preview({ model, name }: { model: TenantSettingsModel; name: string }) 
 
 /** The name and the logo of the open tenant, and how they show. */
 export function TenantProfilePart({ model }: { model: TenantSettingsModel }) {
+    const t = useTranslations();
     const { readOnly } = useSettingsFrame();
     const form = usePartValues("profile", { name: model.tenant.name });
     const save = usePartSave("profile");
@@ -158,9 +163,9 @@ export function TenantProfilePart({ model }: { model: TenantSettingsModel }) {
         <>
             <PartFrame part="profile">
                 <Field
-                    label="Name"
+                    label={t("common.name")}
                     setting="tenant.name"
-                    hint="In the head of the sidebar, in the tenant switcher and on the Tenants page of the platform."
+                    hint={t("tenantsettings.inTheHeadOfTheSidebar")}
                     error={save.errorOf("name")}
                 >
                     {(id) => <Input id={id} value={values.name} maxLength={60} className="max-w-md" disabled={readOnly} onChange={(event) => set("name", event.target.value)} />}
@@ -169,7 +174,7 @@ export function TenantProfilePart({ model }: { model: TenantSettingsModel }) {
                 <Preview model={model} name={values.name} />
             </PartFrame>
             <SaveBar
-                changes={changesOf(form.base, values, FIELDS)}
+                changes={changesOf(form.base, values, localizedFields(t), t)}
                 saving={save.saving}
                 onDiscard={() => {
                     form.discard();

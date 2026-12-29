@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Database, FileJson, KeyRound } from "lucide-react";
 import { useDateFormatter } from "@/hooks/use-date-formatter";
 import type { RestorePreview } from "@/lib/types/config-backup";
@@ -28,9 +29,10 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
  * the restore does with them. The same in Settings, on the Backups page and on the sign-up page.
  */
 export function RestoreContents({ preview, fileName }: { preview: RestorePreview; fileName: string }) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const database = preview.kind === "database";
-    const made = [preview.createdAt ? formatDate(preview.createdAt, "Pp") : null, preview.version ? `by DBackup v${preview.version}` : null].filter(Boolean).join(" ");
+    const made = [preview.createdAt ? formatDate(preview.createdAt, "Pp") : null, preview.version ? t("configrestore.byDBackupV", { version: preview.version }) : null].filter(Boolean).join(" ");
     const count = (value: number) => value.toLocaleString("en-US");
 
     return (
@@ -41,32 +43,32 @@ export function RestoreContents({ preview, fileName }: { preview: RestorePreview
                 </span>
                 <div className="min-w-0">
                     <p className="truncate text-sm font-medium" title={fileName}>{fileName}</p>
-                    <p className="text-xs text-muted-foreground">{database ? "A copy of the whole database of DBackup" : "A configuration file of an older version"}</p>
+                    <p className="text-xs text-muted-foreground">{database ? t("common.aCopyOfTheWholeDatabase") : t("configrestore.aConfigurationFileOfAnOlder")}</p>
                 </div>
             </div>
 
             <div>
-                <p className="mb-2 text-sm font-medium">What it holds</p>
+                <p className="mb-2 text-sm font-medium">{t("configrestore.whatItHolds")}</p>
                 <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-5">
-                    <Stat label="Connections" value={count(preview.counts.connections)} note="databases, destinations, channels" />
-                    <Stat label="Jobs" value={count(preview.counts.jobs)} note="with their destinations" />
-                    <Stat label="Templates" value={database ? count(preview.counts.templates) : "-"} note={database ? "of all five kinds" : "not in this file"} />
-                    <Stat label="Users" value={count(preview.counts.users)} note="with their groups" />
-                    <Stat label="History" value={count(preview.counts.runs)} note={preview.counts.runs > 0 ? "runs" : "left out"} />
+                    <Stat label={t("nav.connections")} value={count(preview.counts.connections)} note={t("configrestore.databasesDestinationsChannels")} />
+                    <Stat label={t("nav.jobs")} value={count(preview.counts.jobs)} note={t("configrestore.withTheirDestinations")} />
+                    <Stat label={t("nav.templates")} value={database ? count(preview.counts.templates) : "-"} note={database ? t("configrestore.ofAllFiveKinds") : t("configrestore.notInThisFile")} />
+                    <Stat label={t("common.users")} value={count(preview.counts.users)} note={t("configrestore.withTheirGroups")} />
+                    <Stat label={t("nav.history")} value={count(preview.counts.runs)} note={preview.counts.runs > 0 ? t("common.runs") : t("configrestore.leftOut")} />
                 </div>
             </div>
 
             <dl className="divide-y text-sm">
-                {made && <Fact label="Made">{made}{database && ". The restart brings an older copy up to date."}</Fact>}
+                {made && <Fact label={t("common.made")}>{made}{database && t("configrestore.theRestartBringsAnOlderCopy")}</Fact>}
                 {database ? (
                     <>
-                        <Fact label="Afterwards">Everyone signs in again, with an account of the backup.</Fact>
-                        <Fact label="Kept">The database of now stays beside it as dbackup.db.before-restore.</Fact>
+                        <Fact label={t("configrestore.afterwards")}>{t("configrestore.everyoneSignsInAgainWithAn")}</Fact>
+                        <Fact label={t("configrestore.kept")}>{t("configrestore.theDatabaseOfNowStaysBeside")}</Fact>
                     </>
                 ) : (
                     <>
-                        <Fact label="Not in it">Templates, the folders of file jobs and second factors. The restore says what that changes.</Fact>
-                        <Fact label="Afterwards">What exists only here stays, nothing is deleted.</Fact>
+                        <Fact label={t("configrestore.notInIt")}>{t("configrestore.templatesTheFoldersOfFileJobs")}</Fact>
+                        <Fact label={t("configrestore.afterwards")}>{t("configrestore.whatExistsOnlyHereStaysNothing")}</Fact>
                     </>
                 )}
             </dl>
@@ -74,7 +76,7 @@ export function RestoreContents({ preview, fileName }: { preview: RestorePreview
             {preview.otherKeys && (
                 <p className="flex gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
                     <KeyRound className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                    It comes from a DBackup with another ENCRYPTION_KEY or BETTER_AUTH_SECRET. Its logins and second factors are encrypted again for this one.
+                    {t("configrestore.itComesFromADBackupWith")}
                 </p>
             )}
         </div>

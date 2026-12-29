@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Link2, Loader2, Unlink } from "lucide-react";
@@ -26,6 +27,7 @@ const LINK_ERROR_URL = "/api/auth/error/error?next=profile";
  * and a code of the login page when the provider could not be linked.
  */
 export function SignInProviders({ canManage }: { canManage: boolean }) {
+    const t = useTranslations();
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -57,10 +59,10 @@ export function SignInProviders({ canManage }: { canManage: boolean }) {
         const failed = searchParams.get("linkError");
         if (searchParams.get("connected") !== "1" && !failed) return;
         if (failed) {
-            const problem = ssoProblem(failed);
+            const problem = ssoProblem(failed, t);
             toast.error(problem.title, { description: problem.text });
         } else {
-            toast.success("Provider linked");
+            toast.success(t("profile.providerLinked"));
         }
         const params = new URLSearchParams(searchParams.toString());
         params.delete("connected");
@@ -69,7 +71,7 @@ export function SignInProviders({ canManage }: { canManage: boolean }) {
         router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
         // Only the address it came back with counts.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [t]);
 
     const unlink = async () => {
         if (!unlinking) return;
@@ -77,14 +79,14 @@ export function SignInProviders({ canManage }: { canManage: boolean }) {
         try {
             const result = await unlinkMySsoAccount(unlinking.providerId, unlinking.accountId);
             if (!result.success) {
-                toast.error(result.error || "The provider could not be unlinked.");
+                toast.error(result.error || t("profile.theProviderCouldNotBeUnlinked"));
                 return;
             }
-            toast.success(`${unlinking.providerName} unlinked`);
+            toast.success(t("profile.unlinked", { providerName: unlinking.providerName }));
             await load();
         } catch (error) {
             log.warn("Unlinking a provider failed", {}, wrapError(error));
-            toast.error("The provider could not be unlinked.");
+            toast.error(t("profile.theProviderCouldNotBeUnlinked"));
         } finally {
             setBusy(false);
             setUnlinking(null);
@@ -104,7 +106,7 @@ export function SignInProviders({ canManage }: { canManage: boolean }) {
             await authClient.signIn.sso({ providerId, callbackURL: result.callbackURL, errorCallbackURL: LINK_ERROR_URL, requestSignUp: false });
         } catch (error) {
             log.warn("Linking a provider failed", { providerId }, wrapError(error));
-            toast.error("The provider could not be linked.");
+            toast.error(t("profile.theProviderCouldNotBeLinked"));
             setLinking(null);
         }
     };
@@ -113,7 +115,7 @@ export function SignInProviders({ canManage }: { canManage: boolean }) {
 
     return (
         <div data-setting="profile.providers" className="grid gap-2">
-            <p className="text-xs font-medium text-muted-foreground">Sign-in providers</p>
+            <p className="text-xs font-medium text-muted-foreground">{t("common.signInProviders")}</p>
             <div className="overflow-hidden rounded-lg border">
                 {connections === null ? (
                     <div className="px-4 py-3">
@@ -121,14 +123,14 @@ export function SignInProviders({ canManage }: { canManage: boolean }) {
                     </div>
                 ) : (
                     <ul className="divide-y">
-                        {connections.length === 0 && connectable.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">No provider is linked to you.</li>}
+                        {connections.length === 0 && connectable.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">{t("profile.noProviderIsLinkedToYou")}</li>}
                         {connections.map((connection) => (
                             <li key={connection.id} className="flex min-w-0 items-center gap-3 px-4 py-2.5">
                                 <ProviderTile adapterId={connection.adapterId} />
                                 <div className="min-w-0 flex-1">
                                     <p className="truncate text-sm font-medium">{connection.providerName}</p>
                                     <p className="truncate text-xs text-muted-foreground">
-                                        {connection.providerAvailable ? "Linked" : "The provider is gone"} since <DateDisplay date={connection.createdAt} format="P" />
+                                        {connection.providerAvailable ? t("common.linked") : t("profile.theProviderIsGone")} {t("common.since")} <DateDisplay date={connection.createdAt} format="P" />
                                     </p>
                                 </div>
                                 {canManage && (
@@ -137,11 +139,11 @@ export function SignInProviders({ canManage }: { canManage: boolean }) {
                                         variant="outline"
                                         size="sm"
                                         disabled={lastWayIn}
-                                        title={lastWayIn ? "It is your only way in. Set a password or add a passkey first." : undefined}
+                                        title={lastWayIn ? t("profile.itIsYourOnlyWayIn") : undefined}
                                         onClick={() => setUnlinking(connection)}
                                     >
                                         <Unlink />
-                                        Unlink
+                                        {t("profile.unlink")}
                                     </Button>
                                 )}
                             </li>
@@ -151,12 +153,12 @@ export function SignInProviders({ canManage }: { canManage: boolean }) {
                                 <ProviderTile adapterId={provider.adapterId} />
                                 <div className="min-w-0 flex-1">
                                     <p className="truncate text-sm font-medium">{provider.name}</p>
-                                    <p className="truncate text-xs text-muted-foreground">Not linked, signs you in with one click once it is</p>
+                                    <p className="truncate text-xs text-muted-foreground">{t("profile.notLinkedSignsYouInWith")}</p>
                                 </div>
                                 {canManage && (
                                     <Button type="button" variant="outline" size="sm" disabled={linking !== null} onClick={() => void link(provider.providerId)}>
                                         {linking === provider.providerId ? <Loader2 className="animate-spin" /> : <Link2 />}
-                                        Link
+                                        {t("profile.link")}
                                     </Button>
                                 )}
                             </li>
@@ -170,10 +172,10 @@ export function SignInProviders({ canManage }: { canManage: boolean }) {
                 onOpenChange={(open) => !open && setUnlinking(null)}
                 icon={Unlink}
                 destructive
-                title={`Unlink ${unlinking?.providerName ?? "the provider"}?`}
-                note="It no longer signs you in"
-                description="Signing in through it again links it again, as long as it lets you in."
-                confirmLabel="Unlink"
+                title={t("profile.unlinkSignInProviders", { value: unlinking?.providerName ?? t("common.theProvider") })}
+                note={t("profile.itNoLongerSignsYouIn")}
+                description={t("profile.signingInThroughItAgainLinks")}
+                confirmLabel={t("profile.unlink")}
                 isPending={busy}
                 onConfirm={() => void unlink()}
             />

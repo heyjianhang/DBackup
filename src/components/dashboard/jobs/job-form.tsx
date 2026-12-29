@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { useFieldArray } from "react-hook-form";
 import { Bell, CalendarClock, Database, HardDrive, Layers, Loader2, Lock, Pencil, Plus, Shrink, SlidersHorizontal, type LucideIcon } from "lucide-react";
@@ -69,6 +70,7 @@ export interface JobFormProps {
  * moves to the first part with a problem.
  */
 export function JobForm({ sources: loadedSources, destinations, directorySourceOptions: loadedFolders, notifications, encryptionProfiles, initialData, onSaved, onConnectionAdded }: JobFormProps) {
+    const t = useTranslations();
     // A connection added from a field shows in every field of its kind at once, until the page
     // brings it along with the others.
     const [added, setAdded] = useState<AdapterOption[]>([]);
@@ -89,9 +91,9 @@ export function JobForm({ sources: loadedSources, destinations, directorySourceO
     const [picked, setPicked] = useState<JobPartId>("basics");
     const values = form.watch();
     const { errors, isSubmitting } = form.formState;
-    const statuses = jobPartStatuses(values, jobErrorKeys(errors));
+    const statuses = jobPartStatuses(values, jobErrorKeys(errors), t);
     // The list follows the source, so Incremental only shows for a job with folders.
-    const parts = jobParts(values.sourceMode);
+    const parts = jobParts(values.sourceMode, t);
     const nav: NavEntry[] = parts.map((part) => ({ id: part.id, label: part.label, icon: PART_ICONS[part.id] }));
     // DESTINATION is the column default, so a connection without a role is a destination too.
     const destinationOptions = withAdded(
@@ -107,7 +109,7 @@ export function JobForm({ sources: loadedSources, destinations, directorySourceO
         .map((option) => option!.name);
 
     const submit = form.handleSubmit(state.save, (invalid) => {
-        const target = firstPartWithError(jobErrorKeys(invalid), jobParts(form.getValues("sourceMode")));
+        const target = firstPartWithError(jobErrorKeys(invalid), jobParts(form.getValues("sourceMode"), t), t);
         if (target) setPicked(target);
     });
 
@@ -141,9 +143,9 @@ export function JobForm({ sources: loadedSources, destinations, directorySourceO
             <Form {...form}>
                 <form onSubmit={submit} noValidate {...toneAttribute(tone)} className="flex min-h-0 flex-1 flex-col">
                     <DialogHead tone={tone} icon={initialData ? Pencil : Plus}>
-                        <DialogTitle className="text-base">{initialData ? "Edit backup job" : "New backup job"}</DialogTitle>
+                        <DialogTitle className="text-base">{initialData ? t("jobs.edit") : t("jobs.new")}</DialogTitle>
                         <DialogDescription className={cn(dialogNoteClass(tone), "truncate")}>
-                            {initialData ? initialData.name : "What goes in, where it goes and when"}
+                            {initialData ? initialData.name : t("jobs.intro")}
                         </DialogDescription>
                     </DialogHead>
 
@@ -172,15 +174,15 @@ export function JobForm({ sources: loadedSources, destinations, directorySourceO
 
                     <div className={cn(DIALOG_FOOTER, "flex flex-wrap items-center justify-between gap-3")}>
                         <span className="hidden text-xs text-muted-foreground sm:inline">
-                            {initialData ? "Changes apply from the next run" : "Every part can be changed later"}
+                            {initialData ? t("jobs.next") : t("jobs.later")}
                         </span>
                         <div className="ml-auto flex shrink-0 items-center gap-2">
                             <DialogClose asChild>
-                                <Button type="button" variant="ghost">Cancel</Button>
+                                <Button type="button" variant="ghost">{t("common.cancel")}</Button>
                             </DialogClose>
                             <Button type="submit" disabled={isSubmitting}>
                                 {isSubmitting && <Loader2 className="animate-spin" />}
-                                {initialData ? "Save changes" : "Create job"}
+                                {initialData ? t("jobs.save") : t("job.create")}
                             </Button>
                         </div>
                     </div>

@@ -1,0 +1,13 @@
+{
+    "check.copy": "复制 {label}",
+    "check.error": "无法校验",
+    "check.impossible": "无校验和",
+    "check.integrity": "完整性检查",
+    "check.mismatch": "校验和不一致",
+    "check.missing": "副本缺失",
+    "check.never": "未校验",
+    "check.passed": "校验通过",
+    "check.verify": "校验",
+    "integrity.progress": "已完成 {done} 项，共 {total} 项",
+    "integrity.verifyAllCopies": "校验全部 {count} 份副本"
+}

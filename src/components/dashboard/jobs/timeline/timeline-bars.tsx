@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { Tooltip, TooltipContent, TooltipHead, TooltipTrigger } from "@/components/ui/tooltip";
 import { stageLabel } from "@/lib/core/logs";
 import { cn } from "@/lib/utils";
@@ -20,40 +22,41 @@ const LIKELY = "border-[1.5px] border-dashed border-destructive";
 
 export const percentOf = (time: number, range: TimeRange) => ((time - range.from) / (range.to - range.from)) * 100;
 
-function waitText(bar: TimelineBar, names: Map<string, string>): string {
-    return waitSentence(bar.run?.waitsFor ?? bar.planned?.waitsFor ?? [], names);
+function waitText(bar: TimelineBar, names: Map<string, string>, t = english): string {
+    return waitSentence(bar.run?.waitsFor ?? bar.planned?.waitsFor ?? [], names, t);
 }
 
 /** What a run tells on hover: its state first, tinted like every tooltip that tells one, then the facts. */
 function BarTip({ group, clock, names, estimate, opens }: { group: BarGroup; clock: TimelineClock; names: Map<string, string>; estimate: number; opens: boolean }) {
+    const t = useTranslations();
     const [bar] = group.bars;
     if (group.bars.length > 1) {
         return (
             <>
-                <p className="font-medium">{group.bars.length} runs</p>
-                <p className="text-muted-foreground">{clock.dayAndTime(group.start)} to {clock.time(group.end)}</p>
+                <p className="font-medium">{group.bars.length} {t("common.runs")}</p>
+                <p className="text-muted-foreground">{clock.dayAndTime(group.start)} {t("common.toAssignmentOnDemandDialog")} {clock.time(group.end)}</p>
             </>
         );
     }
-    const took = aboutLength(bar.end - bar.start);
+    const took = aboutLength(bar.end - bar.start, t);
     switch (bar.kind) {
         case "running":
             return (
                 <>
-                    <p className="font-medium">Running since {clock.time(bar.start)}</p>
+                    <p className="font-medium">{t("jobs.runningSince")} {clock.time(bar.start)}</p>
                     <div className="mt-1 space-y-1 text-muted-foreground">
-                        {bar.run?.stage && <p>{stageLabel(bar.run.stage)}{bar.run.progress !== null ? ` · ${bar.run.progress}%` : ""}</p>}
-                        <p>Usually takes {aboutLength(estimate)}, so it ends about {clock.time(bar.end)}.</p>
+                        {bar.run?.stage && <p>{t.schema(stageLabel(bar.run.stage))}{bar.run.progress !== null ? ` · ${bar.run.progress}%` : ""}</p>}
+                        <p>{t("jobs.usuallyTakes")} {aboutLength(estimate, t)}{t("jobs.soItEndsAbout")} {clock.time(bar.end)}.</p>
                     </div>
                 </>
             );
         case "pending":
             return (
                 <>
-                    <TooltipHead tone="warning">Waits in the queue</TooltipHead>
+                    <TooltipHead tone="warning">{t("jobs.waitsInTheQueue")}</TooltipHead>
                     <div className="space-y-1 text-muted-foreground">
-                        <p>Queued at {clock.time(bar.waitFrom ?? bar.start)}, starts about {clock.time(bar.start)}.</p>
-                        <p>{waitText(bar, names)}.</p>
+                        <p>{t("jobs.queuedAt")} {clock.time(bar.waitFrom ?? bar.start)}{t("jobs.startsAboutTimelineBars")} {clock.time(bar.start)}.</p>
+                        <p>{waitText(bar, names, t)}.</p>
                     </div>
                 </>
             );
@@ -61,22 +64,22 @@ function BarTip({ group, clock, names, estimate, opens }: { group: BarGroup; clo
         case "likely":
             return (
                 <>
-                    {bar.kind === "likely" && <TooltipHead tone="destructive">Its last run failed</TooltipHead>}
-                    <p className="font-medium">Planned for {clock.dayAndTime(bar.waitFrom ?? bar.start)}</p>
+                    {bar.kind === "likely" && <TooltipHead tone="destructive">{t("jobs.itsLastRunFailed")}</TooltipHead>}
+                    <p className="font-medium">{t("jobs.plannedFor")} {clock.dayAndTime(bar.waitFrom ?? bar.start)}</p>
                     <div className="mt-1 space-y-1 text-muted-foreground">
-                        <p>Takes about {took}, like its last runs.</p>
-                        {bar.waitFrom !== null && <p>Waits about {aboutLength(bar.start - bar.waitFrom)} for a slot. {waitText(bar, names)}.</p>}
+                        <p>{t("jobs.takesAbout")} {took}{t("jobs.likeItsLastRuns")}</p>
+                        {bar.waitFrom !== null && <p>{t("jobs.waitsAbout")} {aboutLength(bar.start - bar.waitFrom, t)} {t("jobs.forASlot")} {waitText(bar, names, t)}.</p>}
                     </div>
                 </>
             );
         default: {
-            const head = { success: null, cancelled: null, failed: "Failed", partial: "Partial" }[bar.kind as "success" | "cancelled" | "failed" | "partial"];
+            const head = { success: null, cancelled: null, failed: t("run.failed"), partial: t("run.partial") }[bar.kind as "success" | "cancelled" | "failed" | "partial"];
             return (
                 <>
-                    {head ? <TooltipHead tone={bar.kind === "failed" ? "destructive" : "warning"}>{head}</TooltipHead> : <p className="font-medium">{bar.kind === "success" ? "Succeeded" : "Cancelled"}</p>}
+                    {head ? <TooltipHead tone={bar.kind === "failed" ? "destructive" : "warning"}>{head}</TooltipHead> : <p className="font-medium">{bar.kind === "success" ? t("common.succeeded") : t("run.cancelled")}</p>}
                     <div className="space-y-1 text-muted-foreground">
-                        <p>{clock.dayAndTime(bar.start)} · took {took}</p>
-                        {opens && <p>A click opens the run.</p>}
+                        <p>{clock.dayAndTime(bar.start)} {t("jobs.took")} {took}</p>
+                        {opens && <p>{t("jobs.aClickOpensTheRun")}</p>}
                     </div>
                 </>
             );
@@ -100,6 +103,7 @@ interface BarGroupProps {
 
 /** One run of a job, or several close together, placed at its time in the track of its row. */
 export function TimelineBarGroup({ group, jobName, range, now, clock, names, estimate, opensRuns, onOpen }: BarGroupProps) {
+    const t = useTranslations();
     const [bar] = group.bars;
     const begin = Math.max(bar.waitFrom ?? group.start, range.from);
     const finish = Math.min(Math.max(group.end, group.start), range.to);
@@ -110,7 +114,7 @@ export function TimelineBarGroup({ group, jobName, range, now, clock, names, est
     const waits = bar.waitFrom !== null && group.bars.length === 1 ? share(bar.waitFrom, bar.start) : 0;
     const done = bar.kind === "running" ? share(bar.start, now) : 0;
     const filled = FILLED[bar.kind];
-    const label = `${jobName}, ${group.bars.length > 1 ? `${group.bars.length} runs` : { success: "Succeeded", failed: "Failed", partial: "Partial", cancelled: "Cancelled", running: "Running", pending: "Waits in the queue", planned: "Planned", likely: "Planned, its last run failed" }[bar.kind]}, ${clock.dayAndTime(bar.waitFrom ?? bar.start)}`;
+    const label = `${jobName}, ${group.bars.length > 1 ? t("common.runsJobsTimeline", { slots: group.bars.length }) : { success: t("common.succeeded"), failed: t("run.failed"), partial: t("run.partial"), cancelled: t("run.cancelled"), running: t("run.running"), pending: t("jobs.waitsInTheQueue"), planned: t("common.planned"), likely: t("jobs.plannedItsLastRunFailed") }[bar.kind]}, ${clock.dayAndTime(bar.waitFrom ?? bar.start)}`;
 
     return (
         <Tooltip>
@@ -144,16 +148,17 @@ export function TimelineBarGroup({ group, jobName, range, now, clock, names, est
 
 /** What the marks of the timeline mean, in its foot. */
 export function TimelineLegend() {
+    const t = useTranslations();
     const swatch = "inline-block h-2.5 w-4 shrink-0 rounded-[3px]";
     return (
         <>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-success/85")} />Succeeded</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-destructive")} />Failed</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-warning")} />Partial</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-info")} />Running</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, HATCH)} />Waits in the queue</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, PLANNED)} />Planned</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, LIKELY)} />Planned, its last run failed</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-success/85")} />{t("common.succeeded")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-destructive")} />{t("run.failed")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-warning")} />{t("run.partial")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-info")} />{t("run.running")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, HATCH)} />{t("jobs.waitsInTheQueue")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, PLANNED)} />{t("common.planned")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, LIKELY)} />{t("jobs.plannedItsLastRunFailed")}</span>
         </>
     );
 }

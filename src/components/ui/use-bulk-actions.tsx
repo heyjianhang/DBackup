@@ -1,11 +1,13 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { toast } from "sonner";
 import { BulkConfirmation, BulkFailures, type BulkOutcome, type BulkPartition } from "@/components/ui/data-table-bulk-dialogs";
 import type { BulkAction } from "@/components/ui/data-table-types";
 import { toastMovedToTrash } from "@/components/ui/delete-mode";
-import { countNoun, summarizeBulkResult, BULK_REQUEST_LIMIT, type BulkResult } from "@/lib/core/bulk";
+import { BULK_REQUEST_LIMIT, type BulkResult } from "@/lib/core/bulk";
+import { bulkCount, bulkSummary } from "./bulk-messages";
 import { logger } from "@/lib/logging/logger";
 
 const log = logger.child({ component: "useBulkActions" });
@@ -46,6 +48,7 @@ export function useBulkActions<TData>({
     onComplete,
     getRowId,
 }: BulkActionsOptions<TData>): BulkActions<TData> {
+    const t = useTranslations();
     const [pendingAction, setPendingAction] = React.useState<BulkAction<TData> | null>(null);
     // The action with a dialog of its own, and the rows it was opened for.
     const [openDialog, setOpenDialog] = React.useState<{ action: BulkAction<TData>; rows: TData[] } | null>(null);
@@ -56,8 +59,8 @@ export function useBulkActions<TData>({
 
     const nameOf = React.useCallback(
         (action: BulkAction<TData>, row: TData, index: number) =>
-            action.itemName?.(row) ?? `Item ${index + 1}`,
-        []
+            action.itemName?.(row) ?? t("common.item", { value: index + 1 }),
+        [t]
     );
 
     /** Splits the selection into what this action will touch and what it skips. */
@@ -78,11 +81,11 @@ export function useBulkActions<TData>({
     const report = React.useCallback((action: BulkAction<TData>, result: BulkResult, rows: TData[], permanently = false) => {
         const succeeded = result.succeeded.length;
         const failed = result.failed.length;
-        const summary = summarizeBulkResult(result, action.labels);
+        const summary = bulkSummary(result, action.labels, t);
         const trash = action.trash;
 
         if (failed === 0 && trash && !permanently) {
-            toastMovedToTrash(`${countNoun(succeeded, action.labels)} moved to Recently deleted`, trash.days, () => trash.undo(result.succeeded));
+            toastMovedToTrash(t("common.movedToRecentlyDeleted", { name: bulkCount(succeeded, action.labels, t) }), trash.days, () => trash.undo(result.succeeded), t);
             return;
         }
         if (failed === 0) {
@@ -99,17 +102,17 @@ export function useBulkActions<TData>({
         }
 
         if (succeeded === 0) {
-            toast.error(summary, { action: { label: "Details", onClick: showDetails } });
+            toast.error(summary, { action: { label: t("common.details"), onClick: showDetails } });
             return;
         }
 
         toast.warning(summary, {
             action: {
-                label: failed === 1 ? "Show 1 failure" : `Show ${failed} failures`,
+                label: failed === 1 ? t("common.show1Failure") : t("common.showFailures", { failed }),
                 onClick: showDetails,
             },
         });
-    }, []);
+    }, [t]);
 
     const execute = React.useCallback(
         async (action: BulkAction<TData>, rows: TData[], permanently = false) => {
@@ -123,14 +126,14 @@ export function useBulkActions<TData>({
                 // The action itself failed rather than any single row. Nothing is known
                 // about what got through, so the selection stays put for a retry.
                 log.error("Bulk action failed", { actionId: action.id }, error instanceof Error ? error : new Error(String(error)));
-                toast.error(error instanceof Error ? error.message : "The action could not be completed.");
+                toast.error(error instanceof Error ? error.message : t("common.theActionCouldNotBeCompleted"));
             } finally {
                 setRunningId(null);
                 setPendingAction(null);
                 await onComplete?.();
             }
         },
-        [report, onClearSelection, onComplete]
+        [report, onClearSelection, onComplete, t]
     );
 
     const start = React.useCallback(
@@ -142,12 +145,12 @@ export function useBulkActions<TData>({
                 toast.error(
                     skipped.length === 1
                         ? `${skipped[0].name}: ${skipped[0].reason}`
-                        : skipped[0]?.reason ?? "None of the selected entries can be used for this action."
+                        : skipped[0]?.reason ?? t("common.noneOfTheSelectedEntriesCan")
                 );
                 return;
             }
             if (eligible.length > BULK_REQUEST_LIMIT) {
-                toast.error(`Select at most ${BULK_REQUEST_LIMIT} entries for one action.`);
+                toast.error(t("common.selectAtMostEntriesForOne", { LIMIT: BULK_REQUEST_LIMIT }));
                 return;
             }
 
@@ -157,7 +160,7 @@ export function useBulkActions<TData>({
                 setPendingAction(action);
             } else void execute(action, eligible);
         },
-        [partition, execute]
+        [partition, execute, t]
     );
 
     const visibleActions = actions.filter((action) => action.isAvailable?.(selectedRows) ?? true);

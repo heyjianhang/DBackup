@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo } from "react";
 import { fromZonedTime } from "date-fns-tz";
 import { Lock, Scissors, Unlink, X } from "lucide-react";
@@ -68,10 +69,11 @@ function CellTip({ cell, job, destinations, format, at }: {
     format: TimelineFormat;
     at: string[];
 }) {
+    const t = useTranslations();
     const date = format.date(cell.day);
     if (cell.kind === "planned") {
         const [first] = cell.planned;
-        const title = cell.planned.length === 1 ? `Planned for ${date}, ${format.time(first.at)}` : `${cell.planned.length} runs planned on ${date}`;
+        const title = cell.planned.length === 1 ? t("backups.plannedFor", { date, value: format.time(first.at) }) : t("backups.runsPlannedOn", { count: cell.planned.length, date });
         const fulls = cell.planned.filter((run) => run.full).length;
         // What ages out that day, summed per destination with the oldest backup.
         const aged = new Map<string, { count: number; oldest: string }>();
@@ -88,12 +90,12 @@ function CellTip({ cell, job, destinations, format, at }: {
             <>
                 <p className="font-medium">{title}</p>
                 <div className="mt-1 space-y-1 text-muted-foreground">
-                    {fulls > 0 && <p>{cell.planned.length === 1 ? "A full backup starts a new chain." : "One of them starts a new chain with a full backup."}</p>}
-                    {fulls === 0 && first.full === false && <p>{cell.planned.length === 1 ? "It adds to the running chain." : "They add to the running chain."}</p>}
+                    {fulls > 0 && <p>{cell.planned.length === 1 ? t("backups.aFullBackupStartsANew") : t("backups.oneOfThemStartsANew")}</p>}
+                    {fulls === 0 && first.full === false && <p>{cell.planned.length === 1 ? t("backups.itAddsToTheRunningChain") : t("backups.theyAddToTheRunningChain")}</p>}
                     {[...aged].map(([destinationId, entry]) => (
                         <p key={destinationId}>
-                            At {destinations.get(destinationId)?.name ?? "a removed destination"}{" "}
-                            {entry.count === 1 ? `the backup of ${format.dateOf(entry.oldest)} ages out.` : `${entry.count} backups age out, the oldest of ${format.dateOf(entry.oldest)}.`}
+                            {t("common.atDestination")} {destinations.get(destinationId)?.name ?? t("backups.aRemovedDestination")}{" "}
+                            {entry.count === 1 ? t("backups.theBackupOfAgesOut", { value: format.dateOf(entry.oldest) }) : t("backups.backupsAgeOutTheOldestOf", { count: entry.count, value: format.dateOf(entry.oldest) })}
                         </p>
                     ))}
                 </div>
@@ -103,28 +105,28 @@ function CellTip({ cell, job, destinations, format, at }: {
     if (cell.kind === "missed" && cell.missed) {
         return (
             <>
-                <TooltipHead tone="destructive">Run missed</TooltipHead>
+                <TooltipHead tone="destructive">{t("backups.runMissed")}</TooltipHead>
                 <p className="text-muted-foreground">
-                    {cell.missed.runs === 1 ? `The run of ${date}, ${format.time(cell.missed.at)} did not start.` : `None of its runs of ${date} started.`}
+                    {cell.missed.runs === 1 ? t("backups.theRunOfDidNotStart", { date, value: format.time(cell.missed.at) }) : t("backups.noneOfItsRunsOfStarted", { date })}
                 </p>
             </>
         );
     }
-    const backups = `${count(cell.runs.length, "backup")} of ${job.name} on ${date}`;
+    const backups = t("backups.ofOn", { count: count(cell.runs.length, "backup", undefined, t), name: job.name, date });
     const missingAt = [...new Set(cell.runs.flatMap((run) => run.copies.filter((copy) => copy.state === "missing").map((copy) => copy.destinationId)))];
     return (
         <>
-            {cell.kind === "failed" && <TooltipHead tone="destructive">Check failed</TooltipHead>}
-            {cell.kind === "missing" && <TooltipHead tone="warning">Copy missing</TooltipHead>}
+            {cell.kind === "failed" && <TooltipHead tone="destructive">{t("backups.checkFailed")}</TooltipHead>}
+            {cell.kind === "missing" && <TooltipHead tone="warning">{t("backups.copyMissing")}</TooltipHead>}
             <p className={cn(cell.kind !== "failed" && cell.kind !== "missing" && "font-medium")}>{backups}</p>
             <div className="mt-1 space-y-1 text-muted-foreground">
-                {cell.kind === "failed" && <p>{count(cell.runs.filter((run) => failedCheck(run, at)).length, "backup")} failed the integrity check.</p>}
+                {cell.kind === "failed" && <p>{count(cell.runs.filter((run) => failedCheck(run, at)).length, "backup", undefined, t)} {t("backups.failedTheIntegrityCheck")}</p>}
                 {cell.kind === "missing" && missingAt.length > 0 && (
-                    <p>{cell.runs.some((run) => hasMissing(run, at)) ? `Missing at ${missingAt.map((id) => destinations.get(id)?.name ?? "a removed destination").join(", ")}.` : null}</p>
+                    <p>{cell.runs.some((run) => hasMissing(run, at)) ? t("backups.missingAt", { value: missingAt.map((id) => destinations.get(id)?.name ?? t("backups.aRemovedDestination")).join(", ") }) : null}</p>
                 )}
-                {cell.kind === "full" && <p>A full backup starts a chain that day.</p>}
-                {cell.kind === "incremental" && <p>Incremental backups of a chain.</p>}
-                {cell.kind === "locked" && <p>Locked, retention leaves it alone.</p>}
+                {cell.kind === "full" && <p>{t("backups.aFullBackupStartsAChain")}</p>}
+                {cell.kind === "incremental" && <p>{t("backups.incrementalBackupsOfAChain")}</p>}
+                {cell.kind === "locked" && <p>{t("backups.lockedRetentionLeavesItAloneTimelineCells")}</p>}
             </div>
         </>
     );
@@ -175,9 +177,10 @@ export function TimelineCellButton({ cell, job, destinations, format, at, picked
 
 /** Days a row has nothing to show for, as one striped bar with what they mean. */
 export function TimelineSpanBar({ span, job, retention }: { span: TimelineSpan; job: ExplorerJob; retention: string | null }) {
+    const t = useTranslations();
     const text = span.kind === "gone"
-        ? `Job deleted · its ${count(job.runs, "backup")} stay until you delete them`
-        : `Older backups aged out${retention ? `, the job keeps ${retention.charAt(0).toLowerCase()}${retention.slice(1)}` : ""}`;
+        ? t("backups.jobDeletedItsStayUntilYou", { count: count(job.runs, "backup", undefined, t) })
+        : t("backups.olderBackupsAgedOut", { detail: retention ? t("backups.theJobKeeps", { value: retention.charAt(0).toLowerCase(), value2: retention.slice(1) }) : "" });
     const Icon = span.kind === "gone" ? Unlink : Scissors;
     // A short span has no room for its words, the hover still names it.
     const wide = span.end - span.start >= 3;
@@ -203,6 +206,7 @@ export function TimelineTotal({ total, peak, picked, onPick, format }: {
     onPick: (anchor: HTMLElement) => void;
     format: TimelineFormat;
 }) {
+    const t = useTranslations();
     const height = total.count === 0 ? 0 : Math.max(4, Math.round((total.count / Math.max(peak, 1)) * 26));
     const pickable = !total.planned && total.count > 0;
     return (
@@ -212,7 +216,7 @@ export function TimelineTotal({ total, peak, picked, onPick, format }: {
             aria-disabled={!pickable}
             aria-haspopup={pickable ? "dialog" : undefined}
             aria-expanded={pickable ? picked : undefined}
-            aria-label={`${total.planned ? `${total.count} planned` : count(total.count, "backup")}, ${format.date(total.day)}`}
+            aria-label={`${total.planned ? t("backups.planned", { count: total.count }) : count(total.count, "backup", undefined, t)}, ${format.date(total.day)}`}
             className={cn(
                 "flex h-10 min-w-0 flex-col items-center justify-end gap-0.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                 pickable ? "cursor-pointer" : "cursor-default",
@@ -232,16 +236,17 @@ export function TimelineTotal({ total, peak, picked, onPick, format }: {
 
 /** What the marks of the timeline mean, in its foot. */
 export function TimelineLegend() {
+    const t = useTranslations();
     const swatch = "flex h-3 w-3.5 shrink-0 items-center justify-center rounded-[4px]";
     return (
         <>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-foreground/55")} />Backup</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-foreground/85 text-[8px] font-bold text-card")}>F</span>Full</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "border-2 border-foreground/55")} />Incremental</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "border-2 border-warning bg-warning/20")} />Copy missing</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-destructive")} />Check failed</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "border-2 border-dashed border-destructive")} />Run missed</span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "border-[1.5px] border-dashed border-foreground/55")} />Planned</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-foreground/55")} />{t("backup.result")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-foreground/85 text-[8px] font-bold text-card")}>F</span>{t("common.full")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "border-2 border-foreground/55")} />{t("jobs.incremental")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "border-2 border-warning bg-warning/20")} />{t("backups.copyMissing")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "bg-destructive")} />{t("backups.checkFailed")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "border-2 border-dashed border-destructive")} />{t("backups.runMissed")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className={cn(swatch, "border-[1.5px] border-dashed border-foreground/55")} />{t("common.planned")}</span>
         </>
     );
 }

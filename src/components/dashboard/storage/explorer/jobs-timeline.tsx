@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -52,6 +53,7 @@ interface OpenList {
  * gives to this one is a row of its own after the jobs, with dashed days.
  */
 export function JobsTimeline({ runs, jobs, shared = [], plan, destinations, at, onOpen, onShowInList }: JobsTimelineProps) {
+    const t = useTranslations();
     const router = useRouter();
     // In All tenants a job opens in its tenant.
     const openRecord = useOpenRecord();
@@ -138,10 +140,10 @@ export function JobsTimeline({ runs, jobs, shared = [], plan, destinations, at, 
 
     const template = gridTemplate(cols);
     const sub = ahead
-        ? `The last ${cols - AHEAD} days and the next ${AHEAD}, as the schedules plan them`
+        ? t("backups.theLastDaysAndTheNextJobsTimeline", { value: cols - AHEAD, AHEAD })
         : last === today
-            ? `${format.short(days[0])} to today · a click lists the backups right there`
-            : `${format.short(days[0])} to ${format.short(last)} · a click lists the backups right there`;
+            ? t("backups.toTodayAClickListsThe", { value: format.short(days[0]) })
+            : t("backups.toAClickListsTheBackups", { value: format.short(days[0]), value2: format.short(last) });
     const pick = list?.pick ?? null;
     const pickedDay = pick && !pick.jobKey && pick.from === pick.to ? pick.from : null;
     const range = { from: days[0], to: last > today ? today : last };
@@ -150,7 +152,7 @@ export function JobsTimeline({ runs, jobs, shared = [], plan, destinations, at, 
         <div ref={ref} className="min-w-0">
             <div className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
                 <div className="min-w-0">
-                    <p className="font-semibold">Timeline</p>
+                    <p className="font-semibold">{t("common.timeline")}</p>
                     <p className="truncate text-sm text-muted-foreground">{cols > 0 ? sub : " "}</p>
                 </div>
                 <TimelineNav
@@ -171,11 +173,11 @@ export function JobsTimeline({ runs, jobs, shared = [], plan, destinations, at, 
             {cols === 0 ? (
                 <div className="px-5 pb-4"><Skeleton className="h-48 w-full" /></div>
             ) : rows.length === 0 ? (
-                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">No backups with these filters.</p>
+                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">{t("backups.noBackupsWithTheseFilters")}</p>
             ) : (
                 <div className="relative">
                     <TimelineBands days={days} today={today} pickedDay={pickedDay} template={template} />
-                    <TimelineAheadCaption days={days} today={today} template={template}>Next {AHEAD} days, as the schedules plan them</TimelineAheadCaption>
+                    <TimelineAheadCaption days={days} today={today} template={template}>{t("backups.nextScheduleDays", { days: AHEAD })}</TimelineAheadCaption>
                     <TimelineAxis
                         days={days}
                         today={today}
@@ -191,8 +193,8 @@ export function JobsTimeline({ runs, jobs, shared = [], plan, destinations, at, 
                                 <Layers className="size-4 text-muted-foreground" />
                             </span>
                             <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold">Every job</p>
-                                <p className="truncate text-xs text-muted-foreground">A click on a day lists its backups</p>
+                                <p className="truncate text-sm font-semibold">{t("common.everyJob")}</p>
+                                <p className="truncate text-xs text-muted-foreground">{t("backups.aClickOnADayLists")}</p>
                             </div>
                         </div>
                         {totals.map((total) => (
@@ -227,8 +229,8 @@ export function JobsTimeline({ runs, jobs, shared = [], plan, destinations, at, 
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t bg-page/60 px-5 py-2.5 text-xs text-muted-foreground">
                 <TimelineLegend />
-                {shared.length > 0 && <span className="inline-flex items-center gap-1.5"><SharedSwatch />A backup of a shared database</span>}
-                <span className="ml-auto">Missed runs are looked for over the last 90 days</span>
+                {shared.length > 0 && <span className="inline-flex items-center gap-1.5"><SharedSwatch />{t("backups.aBackupOfASharedDatabase")}</span>}
+                <span className="ml-auto">{t("backups.missedRunsAreLookedForOver")}</span>
             </div>
 
             <Popover open={list !== null} onOpenChange={(open) => !open && setList(null)}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import { Building2, Trash } from "lucide-react";
 import { toast } from "sonner";
@@ -29,6 +31,7 @@ interface ConnectionDeleteDialogProps {
  * A server whose databases are given to tenants warns that they keep their backups to download only.
  */
 export function ConnectionDeleteDialog({ config, onClose, onDeleted, onRestored }: ConnectionDeleteDialogProps) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
     const trash = useTrash("connection", onRestored);
     const customers = useServerCustomers(config);
@@ -39,16 +42,16 @@ export function ConnectionDeleteDialog({ config, onClose, onDeleted, onRestored 
             const res = await fetch(`/api/adapters/${config.id}${permanently ? "?permanently=true" : ""}`, { method: "DELETE" });
             const data = await res.json();
             if (res.ok && data.success) {
-                if (permanently) toast.success("Connection deleted");
-                else toastMovedToTrash(`${config.name} moved to Recently deleted`, trash.days, () => trash.undo([config.id]));
+                if (permanently) toast.success(t("adapter.connectionDeleted"));
+                else toastMovedToTrash(t("common.movedToRecentlyDeleted", { name: config.name }), trash.days, () => trash.undo([config.id]), t);
                 onDeleted(config.id);
             } else {
                 // A connection still in use is refused with the names of what uses it.
-                toast.error(data.error || "The connection could not be deleted.");
+                toast.error(data.error || t("adapter.theConnectionCouldNotBeDeleted"));
             }
         } catch (error) {
             log.error("Deleting a connection failed", { configId: config.id }, error instanceof Error ? error : undefined);
-            toast.error("The connection could not be deleted.");
+            toast.error(t("adapter.theConnectionCouldNotBeDeleted"));
         } finally {
             setPending(false);
             onClose();
@@ -59,12 +62,12 @@ export function ConnectionDeleteDialog({ config, onClose, onDeleted, onRestored 
         <TrashConfirmDialog
             onOpenChange={(open) => !open && onClose()}
             icon={Trash}
-            title="Delete connection?"
-            confirmLabel="Delete connection"
+            title={t("adapter.deleteConnectionConnectionDeleteDialog")}
+            confirmLabel={t("adapter.deleteConnectionConnectionDeleteDialogAlt")}
             days={trash.days}
             canDeletePermanently={trash.canDeletePermanently}
-            permanentLine="It skips Recently deleted, with the login it holds. Backups it stored stay where they are."
-            permanentNotice={`${config.name} is gone at once. DBackup keeps no copy of it anywhere.`}
+            permanentLine={t("adapter.itSkipsRecentlyDeletedWithThe")}
+            permanentNotice={t("common.isGoneAtOnceDBackupKeeps", { name: config.name })}
             isPending={pending}
             onConfirm={(permanently) => void remove(permanently)}
         >
@@ -75,7 +78,11 @@ export function ConnectionDeleteDialog({ config, onClose, onDeleted, onRestored 
                 <p className="flex gap-2.5 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2.5 text-sm">
                     <Building2 className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
                     <span>
-                        {whoKeeps(customers)} the backups of {customers.count === 1 ? "its" : "their"} databases on this server to download only, a restore needs the server. A database moved to another server first restores there.
+                        {t("adapter.downloadOnly", {
+                            tenants: whoKeeps(customers, t),
+                            inflection: customers.count === 1 ? "keeps" : "keep",
+                            inflection2: customers.count === 1 ? "its" : "their",
+                        })}
                     </span>
                 </p>
             )}
@@ -84,8 +91,8 @@ export function ConnectionDeleteDialog({ config, onClose, onDeleted, onRestored 
 }
 
 /** "Acme", "Acme and Globex", "Acme, Globex and Initech". */
-function listOf(names: string[]): string {
-    return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+function listOf(names: string[], t = english): string {
+    return names.length <= 1 ? names.join("") : t("common.andConnectionDeleteDialog", { value: names.slice(0, -1).join(", "), value2: names[names.length - 1] });
 }
 
 /** The tenants that hold a database of the server, by name for whoever may see who they are and reaches them. */
@@ -100,12 +107,11 @@ const NO_CUSTOMERS: ServerCustomers = { count: 0, names: null };
  * "Acme keeps", "Acme and Globex keep", "2 tenants keep" without their names, or "Acme and 1 other
  * tenant keep" when the names leave out the tenants beyond the reach of the viewer.
  */
-function whoKeeps({ count, names }: ServerCustomers): string {
+function whoKeeps({ count, names }: ServerCustomers, t = english): string {
     const others = names ? count - names.length : 0;
-    const subject = names && names.length > 0
-        ? listOf(others > 0 ? [...names, others === 1 ? "1 other tenant" : `${others} other tenants`] : names)
-        : count === 1 ? "1 tenant" : `${count} tenants`;
-    return `${subject} ${count === 1 ? "keeps" : "keep"}`;
+    return names && names.length > 0
+        ? listOf(others > 0 ? [...names, others === 1 ? t("adapter.1OtherTenant") : t("adapter.otherTenants", { others })] : names, t)
+        : t.count(count, "tenant");
 }
 
 /** The tenants that hold a database of a server now, while the servers of this tenant share databases. */

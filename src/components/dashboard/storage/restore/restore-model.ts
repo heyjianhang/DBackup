@@ -3,6 +3,7 @@
  * view and the sentences of the bar. Plain functions without React, so the rules can be tested.
  */
 
+import { english } from "@/i18n/translate";
 import type { ArchiveTreeSelection } from "@/components/dashboard/storage/archive-tree-selection";
 
 /** A database of the backup and the name it gets on the server it is restored into. */
@@ -54,13 +55,13 @@ const holderName = (holders: CustomerHolders, name: string): { customer?: string
     holders.has(name) ? { customer: holders.get(name) ?? null } : {};
 
 /** What the page says of the databases among the rows a customer holds, null for none: "Acme holds it", "2 of them are held by Acme, Globex". */
-export function customerNote(rows: DbRow[]): string | null {
+export function customerNote(rows: DbRow[], t = english): string | null {
     const held = rows.filter((row) => row.customer !== undefined);
     if (held.length === 0) return null;
     const named = [...new Set(held.map((row) => row.customer).filter((name): name is string => !!name))].sort((a, b) => a.localeCompare(b));
-    if (rows.length === 1) return named.length > 0 ? `${named[0]} holds it` : "A customer holds it";
+    if (rows.length === 1) return named.length > 0 ? t("restore.holdsIt", { customer: named[0] }) : t("restore.aCustomerHoldsIt");
     const who = held.every((row) => row.customer) ? named.join(", ") : "customers";
-    return `${held.length} of them ${held.length === 1 ? "is" : "are"} held by ${who}`;
+    return t("restore.ofThemHeldBy", { count: held.length, inflection: held.length === 1 ? "is" : "are", who });
 }
 
 /** The customers among the rows, by name, for whoever may see them, else none. */
@@ -162,35 +163,42 @@ export function copyName(name: string, taken: Set<string>): string {
     }
 }
 
-function plural(count: number, noun: string): string {
+function plural(count: number, noun: string, t = english): string {
+    if (t.locale === "zh-CN") {
+        if (noun === "database") return t("restore.databaseCount", { count });
+        if (noun === "folder") return t("restore.folderCount", { count });
+        if (noun === "volume") return t("restore.volumeCount", { count });
+    }
     return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 /** A few rows by name, like "shop and billing", or null when there are too many to name. */
-function listed(rows: DbRow[], describe: (row: DbRow) => string): string | null {
-    return rows.length <= 2 ? rows.map(describe).join(" and ") : null;
+function listed(rows: DbRow[], describe: (row: DbRow) => string, t = english): string | null {
+    return rows.length <= 2 ? rows.map(describe).join(t("common.and")) : null;
 }
 
 /** The sentence of the bar for the databases, like "shop is overwritten, billing comes back as billing_restored". */
-export function databaseSentence(rows: DbRow[]): string {
+export function databaseSentence(rows: DbRow[], t = english): string {
     const picked = rows.filter((row) => row.picked && row.source !== null);
-    if (picked.length === 0) return "No database is picked";
+    if (picked.length === 0) return t("restore.noDatabaseIsPicked");
     const overwritten = picked.filter((row) => row.outcome === "overwrite");
-    const renamed = picked.filter((row) => row.outcome !== "overwrite" && row.target !== row.source);
-    const fresh = picked.filter((row) => row.outcome !== "overwrite" && row.target === row.source);
+    const unknown = picked.filter((row) => row.outcome === "unverified");
+    const renamed = picked.filter((row) => row.outcome === "new" && row.target !== row.source);
+    const fresh = picked.filter((row) => row.outcome === "new" && row.target === row.source);
     const parts: string[] = [];
     if (overwritten.length > 0) {
-        const who = listed(overwritten, (row) => row.target);
-        parts.push(who ? `${who} ${overwritten.length === 1 ? "is" : "are"} overwritten` : `${overwritten.length} databases are overwritten`);
+        const who = listed(overwritten, (row) => row.target, t);
+        parts.push(who ? t("restore.overwrittenRestoreModel", { who, inflection: overwritten.length === 1 ? "is" : "are" }) : t("restore.databasesAreOverwritten", { count: overwritten.length }));
     }
     if (renamed.length > 0) {
-        parts.push(listed(renamed, (row) => `${row.source} comes back as ${row.target}`) ?? `${renamed.length} come back under new names`);
+        parts.push(listed(renamed, (row) => t("restore.renameSentence", { source: row.source, target: row.target }), t) ?? t("restore.comeBackUnderNewNames", { count: renamed.length }));
     }
     if (fresh.length > 0) {
-        const who = listed(fresh, (row) => row.target);
-        parts.push(who ? `${who} ${fresh.length === 1 ? "is" : "are"} new there` : `${fresh.length} are new there`);
+        const who = listed(fresh, (row) => row.target, t);
+        parts.push(who ? t("restore.newThere", { who, inflection: fresh.length === 1 ? "is" : "are" }) : t("restore.areNewThere", { count: fresh.length }));
     }
-    return parts.join(", ");
+    if (unknown.length) parts.push(t("restore.unverifiedDatabases", { count: unknown.length }));
+    return parts.join(t.locale === "zh-CN" ? "，" : ", ");
 }
 
 export function pickedCount(rows: DbRow[]): number {
@@ -198,9 +206,9 @@ export function pickedCount(rows: DbRow[]): number {
 }
 
 /** What the button says, like "Restore 2 databases, 1 folder". */
-export function restoreLabel(databases: number, folders: number): string {
-    const parts = [...(databases > 0 ? [plural(databases, "database")] : []), ...(folders > 0 ? [plural(folders, "folder")] : [])];
-    return parts.length > 0 ? `Restore ${parts.join(", ")}` : "Restore";
+export function restoreLabel(databases: number, folders: number, volumes = 0, t = english): string {
+    const parts = [...(databases > 0 ? [plural(databases, "database", t)] : []), ...(folders > 0 ? [plural(folders, "folder", t)] : []), ...(volumes > 0 ? [plural(volumes, "volume", t)] : [])];
+    return parts.length > 0 ? t("common.restore", { name: parts.join(t.locale === "zh-CN" ? "、" : ", ") }) : t("restore.data");
 }
 
 export { plural };
@@ -241,13 +249,13 @@ export function restoreBlocker(input: {
     anything: boolean;
     folders: FolderChoice[];
     planError: string | null;
-}): string | null {
+}, t = english): string | null {
     if (input.blockedBy) return input.blockedBy;
-    if (!input.anything) return "Pick a database or a folder to restore";
-    if (input.needsServer && !input.server) return "Pick the server the databases go to";
+    if (!input.anything) return t("restore.pickADatabaseOrAFolder");
+    if (input.needsServer && !input.server) return t("restore.pickTheServerTheDatabasesGo");
     const folder = input.folders.find((entry) => entry.selected && (!entry.targetConfigId || !entry.targetPath.trim()));
-    if (folder) return `${folder.label} needs a directory source and a path`;
+    if (folder) return t("restore.needsADirectorySourceAndA", { label: folder.label });
     const empty = input.folders.find((entry) => entry.selected && entry.selection !== null && entry.selection.length === 0);
-    if (empty) return `No file of ${empty.label} is picked, leave the folder out instead`;
+    if (empty) return t("restore.noFileOfIsPickedLeave", { label: empty.label });
     return input.planError;
 }

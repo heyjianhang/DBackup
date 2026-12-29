@@ -1,5 +1,6 @@
 "use client";
 
+import { english } from "@/i18n/translate";
 import * as React from "react";
 import { ColumnDef } from "@tanstack/react-table";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
  * DataTable prepends this itself when row selection is enabled, so no consumer has to add
  * it to its own column list and the position stays the same everywhere.
  */
-export function selectColumn<TData>(): ColumnDef<TData, unknown> {
+export function selectColumn<TData>(t = english): ColumnDef<TData, unknown> {
     return {
         id: "select",
         enableSorting: false,
@@ -27,7 +28,7 @@ export function selectColumn<TData>(): ColumnDef<TData, unknown> {
                             : false
                 }
                 onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-                aria-label="Select all rows on this page"
+                aria-label={t("common.selectAllRowsOnThisPage")}
             />
         ),
         cell: ({ row }) => (
@@ -37,7 +38,7 @@ export function selectColumn<TData>(): ColumnDef<TData, unknown> {
                 onCheckedChange={(value) => row.toggleSelected(!!value)}
                 // Rows are clickable in some tables. Selecting must not also open the row.
                 onClick={(event) => event.stopPropagation()}
-                aria-label="Select row"
+                aria-label={t("common.selectRow")}
             />
         ),
     };

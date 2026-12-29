@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { NO_GROUP } from "@/components/dashboard/users/user-columns";
 import { freeGroupName } from "@/lib/auth/group-templates";
 import { isEmailDomain, normalizeDomain } from "@/lib/auth/sso-domain";
@@ -40,7 +41,7 @@ export interface SignInProblem {
 
 const PROVIDER_ID = /^[a-z0-9-_]+$/;
 
-export function initialValues(mode: SignInFormMode, adapterId: string, inputs: OIDCInput[], model: SsoProvidersModel): SignInValues {
+export function initialValues(mode: SignInFormMode, adapterId: string, inputs: OIDCInput[], model: SsoProvidersModel, t = english): SignInValues {
     if (mode.kind === "edit") {
         const { provider } = mode;
         return {
@@ -57,7 +58,7 @@ export function initialValues(mode: SignInFormMode, adapterId: string, inputs: O
         };
     }
     return {
-        name: freeGroupName(defaultName(adapterId), model.providers.map((provider) => provider.name)),
+        name: freeGroupName(defaultName(adapterId, t), model.providers.map((provider) => provider.name)),
         providerId: freeProviderId(adapterId, model.providers.map((provider) => provider.providerId)),
         config: Object.fromEntries(inputs.map((input) => [input.name, input.defaultValue ?? ""])),
         clientId: "",
@@ -76,27 +77,27 @@ export function initialValues(mode: SignInFormMode, adapterId: string, inputs: O
  * the same once more. A provider of a tenant is reached by its domain only and adds people to its
  * tenant, so it needs a domain and, while it adds people, a group of that tenant.
  */
-export function problemOf(values: SignInValues, mode: SignInFormMode, inputs: OIDCInput[], takenIds: readonly string[], others: readonly ClaimedDomain[] = []): SignInProblem | null {
-    if (!values.name.trim()) return { field: "name", message: "Give the provider a name." };
+export function problemOf(values: SignInValues, mode: SignInFormMode, inputs: OIDCInput[], takenIds: readonly string[], others: readonly ClaimedDomain[] = [], t = english): SignInProblem | null {
+    if (!values.name.trim()) return { field: "name", message: t("signin.giveTheProviderAName") };
     if (mode.kind === "create") {
         const id = values.providerId.trim();
-        if (!id || !PROVIDER_ID.test(id)) return { field: "providerId", message: "Use lowercase letters, numbers, dashes and underscores." };
-        if (takenIds.includes(id)) return { field: "providerId", message: "Another provider has this ID." };
+        if (!id || !PROVIDER_ID.test(id)) return { field: "providerId", message: t("signin.useLowercaseLettersNumbersDashesAnd") };
+        if (takenIds.includes(id)) return { field: "providerId", message: t("signin.anotherProviderHasThisID") };
     }
     for (const input of inputs) {
-        if (input.required && !values.config[input.name]?.trim()) return { field: `config.${input.name}`, message: `The ${input.label} is missing.` };
+        if (input.required && !values.config[input.name]?.trim()) return { field: `config.${input.name}`, message: t("signin.theIsMissing", { label: input.label }) };
     }
-    if (!values.clientId.trim()) return { field: "clientId", message: "The client ID is missing." };
+    if (!values.clientId.trim()) return { field: "clientId", message: t("signin.theClientIDIsMissing") };
     if (values.replaceSecret && !values.clientSecret) {
-        return { field: "clientSecret", message: mode.kind === "create" ? "The client secret is missing." : "Paste the new secret, or keep the saved one." };
+        return { field: "clientSecret", message: mode.kind === "create" ? t("signin.theClientSecretIsMissing") : t("signin.pasteTheNewSecretOrKeep") };
     }
     const domain = normalizeDomain(values.domain);
     if (domain && !isEmailDomain(domain)) return { field: "domain", message: "Type a domain like example.com, without the @." };
-    if (!domain && values.tenantId) return { field: "domain", message: "A provider of a tenant is reached by its email domain only, so it needs one." };
+    if (!domain && values.tenantId) return { field: "domain", message: t("signin.aProviderOfATenantIs") };
     const owner = domain ? others.find((other) => normalizeDomain(other.domain) === domain) : undefined;
-    if (owner) return { field: "domain", message: `${owner.name} signs in ${domain} already. A domain belongs to one provider.` };
-    if (values.allowProvisioning && !values.groupId) return { field: "group", message: "Pick the group new people start in." };
-    if (values.allowProvisioning && values.tenantId && values.groupId === NO_GROUP) return { field: "group", message: "A provider of a tenant adds people to the tenant, so it needs a group there for them." };
+    if (owner) return { field: "domain", message: t("signin.signsInAlreadyADomainBelongs", { name: owner.name, domain }) };
+    if (values.allowProvisioning && !values.groupId) return { field: "group", message: t("signin.pickTheGroupNewPeopleStart") };
+    if (values.allowProvisioning && values.tenantId && values.groupId === NO_GROUP) return { field: "group", message: t("signin.aProviderOfATenantAdds") };
     return null;
 }
 

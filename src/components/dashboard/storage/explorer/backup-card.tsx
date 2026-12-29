@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
 import { TenantLine } from "@/components/tenant/tenant-column";
 import { isPlainClick } from "@/components/ui/row-click";
@@ -28,7 +29,8 @@ interface BackupCardProps {
  * when it was made, where its copies lie, and its check, size and menu at the foot.
  */
 export function BackupCard({ run, job, destinations, at, onOpen, actions, tenantName = null }: BackupCardProps) {
-    const started = startedBy(run.file);
+    const t = useTranslations();
+    const started = startedBy(run.file, t);
     const date = madeAt(run.file);
     return (
         <div
@@ -46,7 +48,7 @@ export function BackupCard({ run, job, destinations, at, onOpen, actions, tenant
                             job?.kind !== "job" && "text-muted-foreground"
                         )}
                     >
-                        {job?.name ?? "Without a job"}
+                        {job?.name ?? t("backups.withoutAJob")}
                     </button>
                     <p className="truncate text-xs text-muted-foreground">
                         <DateDisplay date={date} format="Pp" /> · <RelativeTime date={date} />
@@ -56,7 +58,7 @@ export function BackupCard({ run, job, destinations, at, onOpen, actions, tenant
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                     <TypeChip file={run.file} />
-                    {job?.kind === "deleted" && <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium">Job deleted</span>}
+                    {job?.kind === "deleted" && <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium">{t("common.jobDeleted")}</span>}
                 </div>
             </div>
 

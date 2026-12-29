@@ -1,7 +1,8 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { QuickFilter } from "@/components/ui/quick-filter";
-import { JOB_FILTERS, type JobFilter } from "./job-status";
+import { localizedJobFilters, type JobFilter } from "./job-status";
 
 /** Failed and partial runs are red like the issues of a connection, a run in progress is the running blue. */
 const DOTS: Partial<Record<JobFilter, string>> = { attention: "bg-destructive", running: "bg-info" };
@@ -15,12 +16,13 @@ interface JobStatusFilterProps {
 
 /** The quick filters of the Jobs page with how many jobs each holds, beside the search like on the Connections page. */
 export function JobStatusFilter({ value, onChange, counts }: JobStatusFilterProps) {
+    const t = useTranslations();
     return (
         <QuickFilter
-            aria-label="Filter by status"
+            aria-label={t("common.filterByStatus")}
             value={value}
             onChange={onChange}
-            options={JOB_FILTERS.map((filter) => ({
+            options={localizedJobFilters(t).map((filter) => ({
                 ...filter,
                 dot: DOTS[filter.value],
                 count: counts?.[filter.value],

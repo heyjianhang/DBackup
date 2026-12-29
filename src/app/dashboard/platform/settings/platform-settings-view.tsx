@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import { redirect } from "next/navigation";
 import { SettingsClient } from "@/components/dashboard/settings/settings-client";
 import { getViewer, hasPermissionWithContext } from "@/lib/auth/access-control";
@@ -11,6 +12,7 @@ import { getSettingsModel } from "@/services/system/settings-model";
  * restores for whoever may change them. With more it is a part of the tenant settings.
  */
 export async function PlatformSettingsView({ tenantCount }: { tenantCount: number }) {
+    const t = await getTranslations();
     const viewer = await getViewer();
     if (!viewer) redirect("/");
     if (!hasPermissionWithContext(viewer, PERMISSIONS.SETTINGS.READ)) redirect("/dashboard");
@@ -28,11 +30,11 @@ export async function PlatformSettingsView({ tenantCount }: { tenantCount: numbe
     return (
         <>
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">{tenantCount > 1 ? "Platform settings" : "Settings"}</h1>
+            <h1 className="sr-only">{tenantCount > 1 ? t("common.platformSettings") : t("nav.settings")}</h1>
             <SettingsClient
                 model={model}
-                viewerName={viewer.name || viewer.email || "Admin"}
-                note={tenantCount > 1 ? `These settings count for the whole instance, all ${tenantCount} tenants. Each tenant keeps its name, logo, notifications and Recently deleted under Settings in the tenant.` : undefined}
+                viewerName={viewer.name || viewer.email || t("platform.admin")}
+                note={tenantCount > 1 ? t("platform.theseSettingsCountForTheWhole", { tenantCount }) : undefined}
             />
         </>
     );

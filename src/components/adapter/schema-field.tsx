@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useFormContext } from "react-hook-form";
 import { z } from "zod";
 import { Info } from "lucide-react";
@@ -31,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { configFieldLabel } from "@/lib/adapters/field-label";
 import { FolderOpen } from "lucide-react";
 import { enumLabel } from "./enum-labels";
-import { PLACEHOLDERS } from "./form-constants";
+import { localizedPlaceholders } from "./form-constants";
 import { useSecretStatus } from "./secret-status-context";
 import { FileBrowserDialog } from "@/components/system/file-browser-dialog";
 import { SQLITE_FILES } from "@/components/system/file-browser-model";
@@ -65,6 +66,7 @@ export function SchemaField({
     descriptionBelow = false,
     browse,
 }: SchemaFieldProps) {
+    const t = useTranslations();
     const { control } = useFormContext();
 
     let unwrappedShape = schemaShape;
@@ -78,7 +80,7 @@ export function SchemaField({
         unwrappedShape = (unwrappedShape as any)._def.innerType;
     }
 
-    const label = labelOverride || configFieldLabel(fieldKey);
+    const label = labelOverride || t.schema(configFieldLabel(fieldKey));
 
     const isBoolean = unwrappedShape instanceof z.ZodBoolean || (unwrappedShape as any)._def?.typeName === "ZodBoolean";
     const isEnum = unwrappedShape instanceof z.ZodEnum || (unwrappedShape as any)._def?.typeName === "ZodEnum";
@@ -86,10 +88,10 @@ export function SchemaField({
     const isTextArea = fieldKey.toLowerCase().includes("privatekey") || fieldKey.toLowerCase().includes("certificate") || fieldKey.toLowerCase().includes("options") || fieldKey === "customHeaders" || fieldKey === "payloadTemplate";
     const schemaDescription: string | undefined = descriptionOverride ?? (schemaShape as any).description;
     // A description that only repeats the label, like "SSH host", says nothing new.
-    const description = schemaDescription && schemaDescription.toLowerCase() !== label.toLowerCase() ? schemaDescription : undefined;
+    const description = schemaDescription && schemaDescription.toLowerCase() !== label.toLowerCase() ? t.schema(schemaDescription) : undefined;
     const tooltip = description && !descriptionBelow ? description : undefined;
 
-    const rawPlaceholder = PLACEHOLDERS[`${adapterId}.${fieldKey}`] || PLACEHOLDERS[fieldKey];
+    const rawPlaceholder = localizedPlaceholders(t)[`${adapterId}.${fieldKey}`] || localizedPlaceholders(t)[fieldKey];
 
     // When editing, the API redacts stored secrets (the value is never sent).
     // `secretStatus[fieldKey]` tells us a value IS stored, so show a "leave blank
@@ -98,7 +100,7 @@ export function SchemaField({
     // host, port or SSH host changes, the server refuses a blank one and the person types it again.
     const secretStatus = useSecretStatus();
     const hasStoredSecret = secretStatus[fieldKey] === true;
-    const placeholder = hasStoredSecret ? "•••••••• saved, leave blank to keep" : rawPlaceholder;
+    const placeholder = hasStoredSecret ? t("adapter.savedLeaveBlankToKeep") : rawPlaceholder;
 
     const isPathField = fieldKey === 'path' || fieldKey === 'sqliteBinaryPath' || fieldKey === 'basePath';
     const [isFileBrowserOpen, setIsFileBrowserOpen] = useState(false);
@@ -116,7 +118,7 @@ export function SchemaField({
 
     // A backup folder is a directory, the SQLite database and its binary are files.
     const selectionType = fieldKey === 'basePath' ? 'directory' : 'file';
-    const browseNoun = nounOf(label);
+    const browseNoun = nounOf(labelOverride || t.schema(configFieldLabel(fieldKey)));
 
     return (
         <FormField
@@ -163,7 +165,7 @@ export function SchemaField({
                             >
                                 <FormControl>
                                     <SelectTrigger>
-                                        <SelectValue placeholder="Select..." />
+                                        <SelectValue placeholder={t("adapter.select")} />
                                     </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
@@ -171,8 +173,8 @@ export function SchemaField({
                                         // The name rather than the stored code, also in the closed field, which shows the text of the item.
                                         <SelectItem key={val} value={val}>
                                             {val === "ssh" ? (
-                                                <span className="inline-flex items-center gap-2">SSH <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">Beta</span></span>
-                                            ) : enumLabel(fieldKey, val)}
+                                                <span className="inline-flex items-center gap-2">SSH <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">{t("adapter.beta")}</span></span>
+                                            ) : enumLabel(fieldKey, val, t)}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -217,8 +219,8 @@ export function SchemaField({
                                             variant="outline"
                                             size="icon"
                                             onClick={() => setIsFileBrowserOpen(true)}
-                                            title={`Pick the ${browseNoun}`}
-                                            aria-label={`Pick the ${browseNoun}`}
+                                            title={t("adapter.pickTheSchemaField", { browseNoun })}
+                                            aria-label={t("adapter.pickTheSchemaField", { browseNoun })}
                                         >
                                             <FolderOpen className="h-4 w-4" />
                                         </Button>
@@ -228,7 +230,7 @@ export function SchemaField({
                                             onSelect={(path) => field.onChange(path)}
                                             initialPath={field.value && field.value.startsWith('/') ? field.value : '/'}
                                             selectionType={selectionType}
-                                            title={`Pick the ${browseNoun}`}
+                                            title={t("adapter.pickTheSchemaField", { browseNoun })}
                                             accept={adapterId === "sqlite" && fieldKey === "path" ? SQLITE_FILES : undefined}
                                             remoteConfig={remoteConfig}
                                             remoteAdapterId={remoteConfig ? adapterId : undefined}

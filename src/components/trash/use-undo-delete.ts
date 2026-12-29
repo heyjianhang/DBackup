@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { undoDeleteAction } from "@/app/actions/settings/trash";
@@ -13,25 +15,26 @@ const log = logger.child({ component: "use-undo-delete" });
  * Tells what a restore from Recently deleted did: what is back with what changed on the way, a name
  * that is taken now, and what failed. `names` names the entries a failure only knows by id.
  */
-export function reportRestore(result: TrashRestoreResult, names: Map<string, string> = new Map()) {
+export function reportRestore(result: TrashRestoreResult, names: Map<string, string> = new Map(), t = english) {
     const { restored, conflicts, failed } = result;
     if (restored.length > 0) {
         const notes = restored.flatMap((entry) => entry.notes.map((note) => (restored.length === 1 ? note : `${entry.name}: ${note}`)));
-        const title = restored.length === 1 ? `${restored[0].name} is back` : `${restored.length} entries are back`;
+        const title = restored.length === 1 ? t("trash.isBack", { value: restored[0].name }) : t("trash.entriesAreBack", { count: restored.length });
         if (notes.length > 0) toast.warning(title, { description: notes.join(" ") });
         else toast.success(title);
     }
     for (const conflict of conflicts) {
-        toast.warning(conflict.message, { description: "Restore it under Settings › Recently deleted with another name." });
+        toast.warning(conflict.message, { description: t("trash.restoreItUnderSettingsRecentlyDeleted") });
     }
     if (failed.length === 1) toast.error(`${names.get(failed[0].id) ?? failed[0].name}: ${failed[0].error}`);
-    else if (failed.length > 1) toast.error(`${failed.length} entries could not be restored.`, { description: failed[0].error });
+    else if (failed.length > 1) toast.error(t("trash.entriesCouldNotBeRestored", { count: failed.length }), { description: failed[0].error });
 }
 
 /**
  * Undo in the toast after a delete: brings the records back and reloads the list through `onRestored`.
  */
 export function useUndoDelete(kind: TrashKind, onRestored?: () => void | Promise<void>) {
+    const t = useTranslations();
     return useCallback(
         async (ids: string[]) => {
             try {
@@ -40,14 +43,14 @@ export function useUndoDelete(kind: TrashKind, onRestored?: () => void | Promise
                     toast.error(result.error);
                     return;
                 }
-                reportRestore(result.data);
+                reportRestore(result.data, undefined, t);
             } catch (error) {
                 log.warn("Undoing a delete failed", { kind, count: ids.length }, wrapError(error));
-                toast.error("The delete could not be undone.");
+                toast.error(t("trash.theDeleteCouldNotBeUndone"));
                 return;
             }
             await onRestored?.();
         },
-        [kind, onRestored]
+        [kind, onRestored, t]
     );
 }

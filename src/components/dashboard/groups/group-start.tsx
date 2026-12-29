@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ChevronRight, DatabaseBackup, Eye, Handshake, Play, Plus, ScrollText, SlidersHorizontal, UserCog, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DIALOG_FOOTER, DialogHead, dialogNoteClass } from "@/components/ui/confirm-dialog";
@@ -38,11 +39,12 @@ export function Tile({ icon: Icon }: { icon: LucideIcon }) {
  * group that exists, or Custom, which starts with nothing. The second step is always the editor.
  */
 export function GroupStart({ groups, onPick }: { groups: GroupRow[]; onPick: (choice: GroupStartChoice) => void }) {
+    const t = useTranslations();
     return (
         <>
             <DialogHead tone="create" icon={Plus}>
-                <DialogTitle className="text-base">New group</DialogTitle>
-                <DialogDescription className={dialogNoteClass("create")}>Pick what it starts with, every permission can change in the next step</DialogDescription>
+                <DialogTitle className="text-base">{t("common.newGroup")}</DialogTitle>
+                <DialogDescription className={dialogNoteClass("create")}>{t("groups.pickWhatItStartsWithEvery")}</DialogDescription>
             </DialogHead>
 
             <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-9rem)]">
@@ -50,14 +52,14 @@ export function GroupStart({ groups, onPick }: { groups: GroupRow[]; onPick: (ch
                     <button type="button" onClick={() => onPick({ kind: "custom" })} className={cn(CARD, "items-center border-dashed")}>
                         <Tile icon={SlidersHorizontal} />
                         <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium">Custom</span>
-                            <span className="block text-xs text-muted-foreground">Starts with no permission, you pick every one yourself</span>
+                            <span className="block text-sm font-medium">{t("common.custom")}</span>
+                            <span className="block text-xs text-muted-foreground">{t("common.startsWithNoPermissionYouPick")}</span>
                         </span>
                         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     </button>
 
                     <section className="space-y-2">
-                        <h3 className="text-xs font-medium text-muted-foreground">Templates</h3>
+                        <h3 className="text-xs font-medium text-muted-foreground">{t("nav.templates")}</h3>
                         <div className="grid gap-2 sm:grid-cols-2">
                             {GROUP_TEMPLATES.map((template) => (
                                 <button key={template.id} type="button" onClick={() => onPick({ kind: "template", template })} className={cn(CARD, "flex-col")}>
@@ -67,7 +69,7 @@ export function GroupStart({ groups, onPick }: { groups: GroupRow[]; onPick: (ch
                                             <span className="flex items-baseline gap-2">
                                                 <span className="truncate text-sm font-medium">{template.label}</span>
                                                 <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-                                                    {template.permissions.length} of {TOTAL_PERMISSIONS}
+                                                    {template.permissions.length} {t("common.of")} {TOTAL_PERMISSIONS}
                                                 </span>
                                             </span>
                                             <span className="block text-xs text-muted-foreground">{template.description}</span>
@@ -81,17 +83,17 @@ export function GroupStart({ groups, onPick }: { groups: GroupRow[]; onPick: (ch
 
                     {groups.length > 0 && (
                         <section className="space-y-2">
-                            <h3 className="text-xs font-medium text-muted-foreground">Copy a group</h3>
+                            <h3 className="text-xs font-medium text-muted-foreground">{t("groups.copyAGroup")}</h3>
                             <div className="space-y-1">
                                 {groups.map((group) => (
                                     <button key={group.id} type="button" onClick={() => onPick({ kind: "copy", group })} className={cn(CARD, "items-center border-transparent px-2 py-2")}>
                                         <GroupTile group={group} />
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate text-sm font-medium">{group.name}</span>
-                                            <span className="block truncate text-xs text-muted-foreground">{groupLine(group)}</span>
+                                            <span className="block truncate text-xs text-muted-foreground">{groupLine(group, t)}</span>
                                         </span>
                                         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                            {permissionCount(group)} of {TOTAL_PERMISSIONS}
+                                            {permissionCount(group)} {t("common.of")} {TOTAL_PERMISSIONS}
                                         </span>
                                         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                     </button>
@@ -103,9 +105,9 @@ export function GroupStart({ groups, onPick }: { groups: GroupRow[]; onPick: (ch
             </ScrollArea>
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-between gap-3")}>
-                <span className="text-xs text-muted-foreground">Step 1 of 2</span>
+                <span className="text-xs text-muted-foreground">{t("common.step1Of2")}</span>
                 <DialogClose asChild>
-                    <Button variant="outline" size="sm">Cancel</Button>
+                    <Button variant="outline" size="sm">{t("common.cancel")}</Button>
                 </DialogClose>
             </div>
         </>

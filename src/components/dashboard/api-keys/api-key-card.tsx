@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { LevelStrip } from "@/components/dashboard/groups/group-cells";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
 import { TenantLine } from "@/components/tenant/tenant-column";
@@ -18,6 +19,7 @@ interface ApiKeyCardProps {
 
 /** A key as a card: what it may do, the level of every area, its owner and its use, and in All tenants its tenant. */
 export function ApiKeyCard({ apiKey, now, onOpen, actions }: ApiKeyCardProps) {
+    const t = useTranslations();
     const { allTenants } = useTenantView();
     const tenantName = useTenantName();
     return (
@@ -45,20 +47,20 @@ export function ApiKeyCard({ apiKey, now, onOpen, actions }: ApiKeyCardProps) {
                 <StateBadge apiKey={apiKey} now={now} />
                 <div className="-mt-1 -mr-2">{actions}</div>
             </div>
-            <p className="text-sm">{keyLine(apiKey)}</p>
+            <p className="text-sm">{keyLine(apiKey, t)}</p>
             <LevelStrip permissions={apiKey.effective} />
             <div className="flex items-center gap-3 border-t pt-3">
                 <OwnerCell apiKey={apiKey} />
                 <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                    {apiKey.lastUsedAt ? <>used <RelativeTime date={apiKey.lastUsedAt} /></> : "never used"}
+                    {apiKey.lastUsedAt ? <>{t("common.used")} <RelativeTime date={apiKey.lastUsedAt} /></> : t("common.neverUsed")}
                     {" · "}
                     {apiKey.expiresAt ? (
                         <>
-                            {apiKey.state === "expired" ? "ran out " : "runs out "}
+                            {apiKey.state === "expired" ? t("apikeys.ranOut") : t("apikeys.runsOut")}
                             <RelativeTime date={apiKey.expiresAt} />
                         </>
                     ) : (
-                        "never runs out"
+                        t("apikeys.neverRunsOut")
                     )}
                 </span>
             </div>

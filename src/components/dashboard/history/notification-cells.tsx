@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { ExecutionStatusBadge } from "@/components/dashboard/widgets/execution-status";
@@ -20,20 +22,22 @@ export function ChannelTile({ adapterId, size = "md" }: { adapterId: string; siz
 }
 
 export function SentBadge({ ok }: { ok: boolean }) {
-    return <ExecutionStatusBadge status={ok ? "Success" : "Failed"} label={ok ? "Sent" : "Failed"} />;
+    const t = useTranslations();
+    return <ExecutionStatusBadge status={ok ? "Success" : "Failed"} label={ok ? t("history.sent") : t("run.failed")} />;
 }
 
 export function EventChip({ eventType }: { eventType: string }) {
-    return <span className="inline-flex h-5 max-w-full items-center truncate rounded-md bg-muted px-1.5 text-xs font-medium">{eventLabel(eventType)}</span>;
+    const t = useTranslations();
+    return <span className="inline-flex h-5 max-w-full items-center truncate rounded-md bg-muted px-1.5 text-xs font-medium">{eventLabel(eventType, t)}</span>;
 }
 
 /** The columns of the notifications, with the channel and the event also as their filters. */
-export function notificationColumns(renderActions: (row: NotificationLogRow) => React.ReactNode): ColumnDef<NotificationLogRow>[] {
+export function notificationColumns(renderActions: (row: NotificationLogRow) => React.ReactNode, t = english): ColumnDef<NotificationLogRow>[] {
     return [
         {
             id: "title",
             accessorFn: (row) => row.title,
-            header: "Notification",
+            header: t("history.notification"),
             enableSorting: false,
             cell: ({ row }) => (
                 <div className="flex min-w-0 items-center gap-3">
@@ -45,11 +49,11 @@ export function notificationColumns(renderActions: (row: NotificationLogRow) => 
                 </div>
             ),
         },
-        { id: "event", accessorFn: (row) => row.eventType, header: "Event", enableSorting: false, cell: ({ row }) => <EventChip eventType={row.original.eventType} /> },
+        { id: "event", accessorFn: (row) => row.eventType, header: t("common.event"), enableSorting: false, cell: ({ row }) => <EventChip eventType={row.original.eventType} /> },
         {
             id: "channel",
             accessorFn: (row) => row.channelName,
-            header: "Channel",
+            header: t("common.channel"),
             enableSorting: false,
             cell: ({ row }) => (
                 <span className="flex min-w-0 items-center gap-2 text-sm">
@@ -61,7 +65,7 @@ export function notificationColumns(renderActions: (row: NotificationLogRow) => 
         {
             id: "status",
             accessorFn: (row) => row.status,
-            header: "Status",
+            header: t("history.status"),
             enableSorting: false,
             cell: ({ row }) => (
                 <div className="min-w-0">
@@ -70,7 +74,7 @@ export function notificationColumns(renderActions: (row: NotificationLogRow) => 
                 </div>
             ),
         },
-        { id: "sent", accessorFn: (row) => row.sentAt, header: "Sent", enableSorting: false, cell: ({ row }) => <StartedCell startedAt={row.original.sentAt} /> },
+        { id: "sent", accessorFn: (row) => row.sentAt, header: t("history.sent"), enableSorting: false, cell: ({ row }) => <StartedCell startedAt={row.original.sentAt} /> },
         { id: "actions", header: "", enableSorting: false, cell: ({ row }) => <div className="flex justify-end">{renderActions(row.original)}</div> },
     ];
 }

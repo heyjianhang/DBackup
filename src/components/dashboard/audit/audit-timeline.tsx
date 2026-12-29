@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useMemo, useState } from "react";
 import { MousePointerClick } from "lucide-react";
 import { gridTemplate, TimelineAxis, TimelineBands, useColumns, useTimelineWindow } from "@/components/dashboard/storage/explorer/timeline-frame";
@@ -42,6 +43,7 @@ const same = (pick: AuditPick | null, next: AuditPick) => pick !== null && pick.
  * failed sign-ins count in a row of their own. A person, a day or a bar picks what the list shows.
  */
 export function AuditTimeline({ filterQuery, pick, onPick }: AuditTimelineProps) {
+    const t = useTranslations();
     const format = useTimelineFormat();
     const { timezone } = useDateFormatter();
     const { ref, cols } = useColumns();
@@ -84,8 +86,8 @@ export function AuditTimeline({ filterQuery, pick, onPick }: AuditTimelineProps)
         <div ref={ref} className="min-w-0">
             <div className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
                 <div className="min-w-0">
-                    <p className="font-semibold">Who did what, by day</p>
-                    <p className="truncate text-sm text-muted-foreground">The amber part handed out data, a click lists the entries below</p>
+                    <p className="font-semibold">{t("audit.whoDidWhatByDay")}</p>
+                    <p className="truncate text-sm text-muted-foreground">{t("audit.theAmberPartHandedOutData")}</p>
                 </div>
                 <TimelineNav
                     days={days}
@@ -96,7 +98,7 @@ export function AuditTimeline({ filterQuery, pick, onPick }: AuditTimelineProps)
                     ready={cols > 0}
                     pickedDay={pickedDay}
                     problems={failedDays}
-                    problemLabel="A failed sign-in"
+                    problemLabel={t("audit.aFailedSignIn")}
                     onToday={toToday}
                     onBack={back}
                     onForward={forward}
@@ -110,7 +112,7 @@ export function AuditTimeline({ filterQuery, pick, onPick }: AuditTimelineProps)
             {cols === 0 || !shown ? (
                 <div className="px-5 pb-4"><Skeleton className="h-48 w-full" /></div>
             ) : shown.rows.length === 0 ? (
-                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">No entries on these days with these filters.</p>
+                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">{t("audit.noEntriesOnTheseDaysWith")}</p>
             ) : (
                 <div className="relative">
                     <TimelineBands days={days} today={today} pickedDay={pickedDay} template={template} />
@@ -124,7 +126,7 @@ export function AuditTimeline({ filterQuery, pick, onPick }: AuditTimelineProps)
             {!pick && (
                 <p className="flex items-center justify-center gap-2 border-t px-5 py-5 text-sm text-muted-foreground">
                     <MousePointerClick className="size-4" aria-hidden="true" />
-                    Pick a person, a day or one of the bars, and its entries show here
+                    {t("audit.pickAPersonADayOr")}
                 </p>
             )}
         </div>
@@ -144,6 +146,7 @@ interface RowProps {
 }
 
 function TimelineActorRow({ row, days, template, peak, pick, format, onToggle, range }: RowProps) {
+    const t = useTranslations();
     const { actor } = row;
     const rowPicked = pick?.who === actor.key;
     const failedRow = actor.kind === "unknown";
@@ -157,8 +160,8 @@ function TimelineActorRow({ row, days, template, peak, pick, format, onToggle, r
             >
                 <ActorFace actor={actor} />
                 <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{failedRow ? "Failed sign-ins and unknown" : actor.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{failedRow ? "nobody signed in" : actor.deleted ? "deleted since" : actor.sub}</span>
+                    <span className="block truncate text-sm font-medium">{failedRow ? t("audit.failedSignInsAndUnknown") : actor.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{failedRow ? t("audit.nobodySignedIn") : actor.deleted ? t("audit.deletedSince") : actor.sub}</span>
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{row.total}</span>
             </button>
@@ -174,7 +177,7 @@ function TimelineActorRow({ row, days, template, peak, pick, format, onToggle, r
                             <button
                                 type="button"
                                 onClick={() => onToggle({ who: actor.key, whoName: actor.name, day })}
-                                aria-label={`${actor.name}, ${format.date(day)}: ${cell.count} entries`}
+                                aria-label={t("audit.entriesAuditTimeline", { name: actor.name, value: format.date(day), count: cell.count })}
                                 aria-pressed={picked}
                                 className={cn(
                                     "flex h-9 min-w-0 items-end justify-center rounded-md pb-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
@@ -194,8 +197,8 @@ function TimelineActorRow({ row, days, template, peak, pick, format, onToggle, r
                             {cell.sensitive > 0 || failedRow ? <TooltipHead tone="warning">{format.date(day)}</TooltipHead> : <p className="font-medium">{format.date(day)}</p>}
                             <p className="text-muted-foreground">
                                 {failedRow
-                                    ? `${cell.count} ${cell.count === 1 ? "entry" : "entries"} without anybody signed in`
-                                    : `${cell.count} ${cell.count === 1 ? "entry" : "entries"} by ${actor.name}${cell.sensitive > 0 ? `, ${cell.sensitive} of them handed out data` : ""}`}
+                                    ? t("audit.withoutAnybodySignedIn", { count: cell.count, value: t.unit(cell.count, "entry", "entries") })
+                                    : t("audit.byAuditTimeline", { count: cell.count, value: t.unit(cell.count, "entry", "entries"), name: actor.name, detail: cell.sensitive > 0 ? t("audit.ofThemHandedOutData", { sensitive: cell.sensitive }) : "" })}
                             </p>
                         </TooltipContent>
                     </Tooltip>

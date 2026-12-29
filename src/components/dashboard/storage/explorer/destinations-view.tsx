@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SortingState } from "@tanstack/react-table";
 import { Archive, ArrowRight, Bell, Building2, HardDrive, Layers, PanelBottomClose, PanelBottomOpen, RefreshCw, TrendingUp } from "lucide-react";
@@ -29,14 +31,14 @@ import { ExplorerStrip } from "./explorer-strip";
 import type { BackupTarget } from "./use-backup-actions";
 import { destinationHref } from "./use-explorer-address";
 
-const STATES: { value: DestinationState; label: string; dot?: string }[] = [
-    { value: "online", label: "Answers right now", dot: "bg-success" },
-    { value: "missed", label: "Missed its last check", dot: "bg-warning" },
-    { value: "offline", label: "Offline", dot: "bg-destructive" },
-    { value: "away", label: "Air-gapped, not connected" },
-    { value: "behind", label: "Its list is old" },
-    { value: "alert", label: "An alert fires" },
-];
+const localizedStates = localized<{ value: DestinationState; label: string; dot?: string }[]>((t) => [
+    { value: "online", label: t("backups.answersRightNow"), dot: "bg-success" },
+    { value: "missed", label: t("common.missedItsLastCheck"), dot: "bg-warning" },
+    { value: "offline", label: t("common.offline"), dot: "bg-destructive" },
+    { value: "away", label: t("common.airGappedNotConnected") },
+    { value: "behind", label: t("backups.itsListIsOldDestinationsView") },
+    { value: "alert", label: t("backups.anAlertFires") },
+]);
 
 /** The tenant of a destination, for the Tenant column in All tenants. */
 const tenantOfDestination = (destination: ExplorerDestination) => destination.tenantId;
@@ -75,11 +77,12 @@ interface DestinationsViewProps {
  * with the destination as a filter.
  */
 export function DestinationsView(props: DestinationsViewProps) {
+    const t = useTranslations();
     const { destinations, destinationsById, jobs, runs, runsError, plan, view, picked, onPick, onOpenBackups, canDelete, canEditAlerts, onCheckNow, onCheckMany, askDelete, onRefresh, refreshing, onChanged } =
         props;
     const [sorting, setSorting] = useState<SortingState>([]);
     const detailsRef = useRef<HTMLDivElement>(null);
-    const summary = useMemo(() => summarizeDestinations(destinations), [destinations]);
+    const summary = useMemo(() => summarizeDestinations(destinations, t), [destinations, t]);
     const pickedDestination = picked ? destinationsById.get(picked) ?? null : null;
     // The destination whose alerts are open from its menu, without going through its details.
     const [alertsOf, setAlertsOf] = useState<ExplorerDestination | null>(null);
@@ -102,20 +105,20 @@ export function DestinationsView(props: DestinationsViewProps) {
     const groupsFor = useCallback((destination: ExplorerDestination): BackupActionGroup[] => {
         const tenantName = allTenants ? tenantNameOf(destination.tenantId) : null;
         const open: BackupActionGroup[] = tenantName
-            ? [{ actions: [{ id: "open-in-tenant", label: `Open in ${tenantName}`, icon: Building2, onSelect: () => openRecord(destination.tenantId, destinationHref(destination.id), () => undefined), tone: "neutral" }] }]
+            ? [{ actions: [{ id: "open-in-tenant", label: t("common.openIn", { tenantNameOf: tenantName }), icon: Building2, onSelect: () => openRecord(destination.tenantId, destinationHref(destination.id), () => undefined), tone: "neutral" }] }]
             : [];
         return [...open, {
             actions: [
                 picked === destination.id
-                    ? { id: "hide", label: "Hide details", icon: PanelBottomClose, onSelect: () => onPick(null), tone: "neutral" }
-                    : { id: "show", label: "Show details", icon: PanelBottomOpen, onSelect: () => onPick(destination.id), tone: "neutral" },
-                { id: "backups", label: "Open backups", icon: ArrowRight, onSelect: () => onOpenBackups(destination.id), tone: "neutral" },
-                { id: "check", label: "Check now", icon: RefreshCw, onSelect: () => onCheckNow(destination), tone: "neutral" },
+                    ? { id: "hide", label: t("common.hideDetails"), icon: PanelBottomClose, onSelect: () => onPick(null), tone: "neutral" }
+                    : { id: "show", label: t("common.showDetails"), icon: PanelBottomOpen, onSelect: () => onPick(destination.id), tone: "neutral" },
+                { id: "backups", label: t("history.backups"), icon: ArrowRight, onSelect: () => onOpenBackups(destination.id), tone: "neutral" },
+                { id: "check", label: t("backups.checkNow"), icon: RefreshCw, onSelect: () => onCheckNow(destination), tone: "neutral" },
                 // The alerts of a destination another tenant shares are that tenant's.
-                ...(canEditAlerts && !destination.provider ? [{ id: "alerts", label: "Edit alerts", icon: Bell, onSelect: () => setAlertsOf(destination), tone: "edit" as const }] : []),
+                ...(canEditAlerts && !destination.provider ? [{ id: "alerts", label: t("backups.editAlerts"), icon: Bell, onSelect: () => setAlertsOf(destination), tone: "edit" as const }] : []),
             ],
         }];
-    }, [picked, onPick, onOpenBackups, onCheckNow, canEditAlerts, allTenants, tenantNameOf, openRecord]);
+    }, [picked, onPick, onOpenBackups, onCheckNow, canEditAlerts, allTenants, tenantNameOf, openRecord, t]);
 
     // What the ticked destinations can do together, in the bar over the table and the right click on one of them.
     const bulkActions = useMemo(() => {
@@ -123,19 +126,19 @@ export function DestinationsView(props: DestinationsViewProps) {
         if (canEditAlerts) {
             actions.push({
                 id: "alerts",
-                labels: { verb: "save the alerts of", verbPast: "saved", noun: "destination" },
-                label: () => "Edit alerts",
+                labels: { verb: t("backups.saveTheAlertsOf"), verbPast: "saved", noun: "destination" },
+                label: () => t("backups.editAlerts"),
                 icon: Bell,
                 tone: "edit",
                 itemName: (destination) => destination.name,
-                ineligible: (destination) => (destination.provider ? `${destination.provider} keeps its alerts` : null),
+                ineligible: (destination) => (destination.provider ? t("backups.keepsItsAlerts", { provider: destination.provider }) : null),
                 dialog: ({ rows, onClose, onDone }) => <BulkAlertsDialog destinations={rows} onClose={onClose} onDone={onDone} />,
             });
         }
         actions.push({
             id: "check",
             labels: { verb: "check", verbPast: "checked", noun: "destination" },
-            label: () => "Check now",
+            label: () => t("backups.checkNow"),
             icon: RefreshCw,
             itemName: (destination) => destination.name,
             run: async (rows) => {
@@ -144,20 +147,20 @@ export function DestinationsView(props: DestinationsViewProps) {
             },
         });
         return actions;
-    }, [canEditAlerts, onCheckMany]);
+    }, [canEditAlerts, onCheckMany, t]);
 
     const columns = useMemo(() => withTenantColumn(destinationColumns({
         jobs,
         renderActions: (destination) => <BackupRowMenu name={destination.name} groups={groupsFor(destination)} />,
-    }), tenantColumn), [jobs, groupsFor, tenantColumn]);
+    }, t), tenantColumn), [jobs, groupsFor, tenantColumn, t]);
 
     const filterableColumns = useMemo<DataTableFilterableColumn<ExplorerDestination>[]>(() => {
         const kinds = [...new Set(destinations.map((destination) => destination.adapterId))];
-        const note = "The numbers count the destinations";
+        const note = t("backups.theNumbersCountTheDestinations");
         return [
             {
                 id: "type",
-                title: "Type",
+                title: t("common.type"),
                 note,
                 options: kinds.map((adapterId) => ({
                     value: adapterId,
@@ -168,10 +171,10 @@ export function DestinationsView(props: DestinationsViewProps) {
             },
             {
                 id: "state",
-                title: "State",
+                title: t("common.state"),
                 note,
                 // Not connected is a state of an air-gapped destination only.
-                options: STATES.filter((state) => state.value !== "away" || destinations.some((destination) => destination.airGapped)).map((state) => ({
+                options: localizedStates(t).filter((state) => state.value !== "away" || destinations.some((destination) => destination.airGapped)).map((state) => ({
                     value: state.value,
                     label: state.label,
                     lead: state.dot ? <span className="flex size-4 shrink-0 items-center justify-center"><span className={`size-2 rounded-full ${state.dot}`} /></span> : undefined,
@@ -180,7 +183,7 @@ export function DestinationsView(props: DestinationsViewProps) {
             },
             ...(tenantFilter ? [tenantFilter] : []),
         ];
-    }, [destinations, tenantFilter]);
+    }, [destinations, tenantFilter, t]);
 
     const [storedValue, storedUnit] = formatBytes(summary.size, 1).split(" ");
 
@@ -190,21 +193,21 @@ export function DestinationsView(props: DestinationsViewProps) {
                 joined
                 cells={[
                     {
-                        label: "Destinations",
+                        label: t("jobs.destinations"),
                         icon: HardDrive,
                         value: summary.destinations.toLocaleString(),
-                        extra: `${summary.answering} answer right now${summary.away > 0 ? `, ${summary.away} air-gapped not connected` : ""}`,
+                        extra: t("backups.answerRightNow", { answering: summary.answering, detail: summary.away > 0 ? t("backups.airGappedNotConnected", { away: summary.away }) : "" }),
                     },
-                    { label: "Stored", icon: Layers, value: storedValue, unit: storedUnit, extra: `at ${count(summary.destinations, "destination")}` },
-                    { label: "Last 7 days", icon: TrendingUp, value: summary.growth === null ? "-" : signedBytes(summary.growth), extra: summary.growth === null ? "not measured a week ago" : "grown by" },
-                    { label: "Backups", icon: Archive, value: summary.backups.toLocaleString(), extra: "copies at every destination" },
+                    { label: t("common.stored"), icon: Layers, value: storedValue, unit: storedUnit, extra: t("common.atBackupsStrip", { scopeName: count(summary.destinations, "destination", undefined, t) }) },
+                    { label: t("common.last7Days"), icon: TrendingUp, value: summary.growth === null ? "-" : signedBytes(summary.growth), extra: summary.growth === null ? t("backups.notMeasuredAWeekAgo") : t("backups.grownBy") },
+                    { label: t("nav.backups"), icon: Archive, value: summary.backups.toLocaleString(), extra: t("backups.copiesAtEveryDestination") },
                     {
-                        label: "Alerts",
+                        label: t("backups.alerts"),
                         icon: Bell,
                         value: summary.alerts.length.toLocaleString(),
-                        unit: "active",
+                        unit: t("backups.activeDestinations"),
                         tone: summary.alerts.length > 0 ? "warning" : undefined,
-                        extra: summary.alerts.length > 0 ? summary.alerts.join(", ") : "none fires",
+                        extra: summary.alerts.length > 0 ? summary.alerts.join(", ") : t("backups.noneFires"),
                     },
                 ]}
             />
@@ -214,7 +217,7 @@ export function DestinationsView(props: DestinationsViewProps) {
                 columns={columns}
                 data={listed}
                 searchKey="destination"
-                searchPlaceholder="Search destinations"
+                searchPlaceholder={t("backups.searchDestinations")}
                 filterableColumns={filterableColumns}
                 toolbarExtra={hasProvided ? <DestinationSourceFilter value={source} onChange={setSource} destinations={destinations} /> : undefined}
                 initialColumnVisibility={{ type: false, state: false }}
@@ -243,7 +246,7 @@ export function DestinationsView(props: DestinationsViewProps) {
                     <BackupContextMenu
                         tile={<DestinationTile destination={destination} />}
                         title={destination.name}
-                        note={`${kindNames.get(destination.adapterId) ?? destination.adapterId} · ${count(destination.count, "backup")}`}
+                        note={`${kindNames.get(destination.adapterId) ?? destination.adapterId} · ${count(destination.count, "backup", undefined, t)}`}
                         groups={groupsFor(destination)}
                         bulk={bulk}
                     />

@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type { DayKey } from "@/components/dashboard/storage/explorer/timeline-model";
 import { attentionOf, combineAttention, type TabAttention } from "@/lib/core/tab-attention";
 import type {
@@ -43,7 +44,7 @@ export function emptyLogicalNames(database: Pick<ExplorerDatabase, "logical" | "
 }
 
 /** Numbered databases in few words, a run of three or more as its ends: "db1, db2, db4 to db15". */
-export function foldedNames(names: string[]): string {
+export function foldedNames(names: string[], t = english): string {
     const numbers = names.map(Number).filter(Number.isInteger).sort((a, b) => a - b);
     const runs: number[][] = [];
     for (const value of numbers) {
@@ -52,7 +53,7 @@ export function foldedNames(names: string[]): string {
         else runs.push([value]);
     }
     return runs
-        .flatMap((run) => (run.length >= 3 ? [`db${run[0]} to db${run[run.length - 1]}`] : run.map((value) => `db${value}`)))
+        .flatMap((run) => (run.length >= 3 ? [t("explorer.dbToDb", { value: run[0], value2: run[run.length - 1] })] : run.map((value) => `db${value}`)))
         .join(", ");
 }
 
@@ -240,15 +241,15 @@ export function runsSpan(first: DayKey, last: DayKey): { from: string; until: st
  * The dots of the Explorer tabs: databases no job backs up are amber, while the viewer sees the jobs,
  * and a server that does not answer is red, one that failed a check amber.
  */
-export function explorerAttention(overview: { servers: Pick<ExplorerServer, "name" | "status">[] }, summary: Pick<DatabaseSummary, "noJob">, coverage: boolean): { databases?: TabAttention; servers?: TabAttention } {
+export function explorerAttention(overview: { servers: Pick<ExplorerServer, "name" | "status">[] }, summary: Pick<DatabaseSummary, "noJob">, coverage: boolean, t = english): { databases?: TabAttention; servers?: TabAttention } {
     const named = (status: string) => overview.servers.filter((server) => server.status === status).map((server) => server.name);
     return {
         databases: coverage && summary.noJob > 0
-            ? { tone: "warning", note: summary.noJob === 1 ? "1 database is in no job" : `${summary.noJob.toLocaleString()} databases are in no job` }
+            ? { tone: "warning", note: summary.noJob === 1 ? t("explorer.1DatabaseIsInNoJob") : t("explorer.databasesAreInNoJob", { noJob: summary.noJob.toLocaleString() }) }
             : undefined,
         servers: combineAttention(
-            attentionOf("destructive", named("OFFLINE"), "does not answer", "do not answer"),
-            attentionOf("warning", named("DEGRADED"), "failed its last check", "failed their last check"),
+            attentionOf("destructive", named("OFFLINE"), t("common.doesNotAnswer"), t("common.doNotAnswer")),
+            attentionOf("warning", named("DEGRADED"), t("common.failedItsLastCheck"), t("common.failedTheirLastCheck")),
         ),
     };
 }

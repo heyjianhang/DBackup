@@ -1,3 +1,7 @@
+"use client";
+
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 
 interface StatusStyle {
@@ -10,25 +14,25 @@ interface StatusStyle {
     tint: string;
 }
 
-const STATUS_STYLES: Record<string, StatusStyle> = {
-    Success: { label: "Done", text: "text-success", fill: "bg-success", tint: "bg-success/12" },
-    Failed: { label: "Failed", text: "text-destructive", fill: "bg-destructive", tint: "bg-destructive/12" },
-    Partial: { label: "Partial", text: "text-warning", fill: "bg-warning", tint: "bg-warning/12" },
-    Running: { label: "Running", text: "text-info", fill: "bg-info", tint: "bg-info/12" },
-    Pending: { label: "Queued", text: "text-muted-foreground", fill: "bg-muted-foreground/60", tint: "bg-muted" },
-    Cancelled: { label: "Cancelled", text: "text-muted-foreground", fill: "bg-muted-foreground/40", tint: "bg-muted" },
-};
+const localizedStatusStyles = localized<Record<string, StatusStyle>>((t) => ({
+    Success: { label: t("run.success"), text: "text-success", fill: "bg-success", tint: "bg-success/12" },
+    Failed: { label: t("run.failed"), text: "text-destructive", fill: "bg-destructive", tint: "bg-destructive/12" },
+    Partial: { label: t("run.partial"), text: "text-warning", fill: "bg-warning", tint: "bg-warning/12" },
+    Running: { label: t("run.running"), text: "text-info", fill: "bg-info", tint: "bg-info/12" },
+    Pending: { label: t("run.queued"), text: "text-muted-foreground", fill: "bg-muted-foreground/60", tint: "bg-muted" },
+    Cancelled: { label: t("run.cancelled"), text: "text-muted-foreground", fill: "bg-muted-foreground/40", tint: "bg-muted" },
+}));
 
-const UNKNOWN_STATUS: StatusStyle = {
-    label: "Unknown",
+const localizedUnknownStatus = localized<StatusStyle>((t) => ({
+    label: t("common.unknown"),
     text: "text-muted-foreground",
     fill: "bg-muted-foreground/40",
     tint: "bg-muted",
-};
+}));
 
-export function getStatusStyle(status: string | null | undefined): StatusStyle {
-    if (!status) return UNKNOWN_STATUS;
-    return STATUS_STYLES[status] ?? { ...UNKNOWN_STATUS, label: status };
+export function getStatusStyle(status: string | null | undefined, t = english): StatusStyle {
+    if (!status) return localizedUnknownStatus(t);
+    return localizedStatusStyles(t)[status] ?? { ...localizedUnknownStatus(t), label: status };
 }
 
 interface ExecutionStatusBadgeProps {
@@ -42,7 +46,8 @@ interface ExecutionStatusBadgeProps {
 
 /** Execution status as a tinted pill with a dot. The dot pulses while the run is live. */
 export function ExecutionStatusBadge({ status, label, still = false, className }: ExecutionStatusBadgeProps) {
-    const style = getStatusStyle(status);
+    const t = useTranslations();
+    const style = getStatusStyle(status, t);
     const isLive = status === "Running" && !still;
 
     return (

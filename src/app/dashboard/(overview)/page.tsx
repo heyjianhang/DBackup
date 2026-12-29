@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ActivityPanel } from "@/components/dashboard/widgets/activity-panel";
@@ -30,7 +31,10 @@ async function providedSummary(tenantId: string): Promise<ProvidedSummary> {
 }
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Overview" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("nav.overview") };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -64,9 +68,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const hasLiveRuns = overview.strip.runningNow + overview.strip.queuedNow > 0;
     const provided = overview.health.state === "empty" && !reach.jobs && viewer.tenantId ? await providedSummary(viewer.tenantId) : null;
 
+    const t = await getTranslations();
     return (
         <DashboardRefresh hasRunningJobs={hasLiveRuns}>
-            <h1 className="sr-only">Overview</h1>
+            <h1 className="sr-only">{t("nav.overview")}</h1>
             <div className="space-y-4 md:space-y-6">
                 <StatusBanner
                     health={overview.health}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import type { LucideIcon } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,6 +19,7 @@ export interface PageTab {
 
 /** The icon and name of a list, and its dot. The dot says in words what it means to screen readers. */
 function TabName({ tab }: { tab: PageTab }) {
+    const t = useTranslations();
     const Icon = tab.icon;
     return (
         <span className="flex items-center gap-2">
@@ -26,7 +28,7 @@ function TabName({ tab }: { tab: PageTab }) {
             {tab.attention && (
                 <>
                     <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", tab.attention.tone === "destructive" ? "bg-destructive" : "bg-warning")} />
-                    <span className="sr-only">, needs a look: {tab.attention.note}</span>
+                    <span className="sr-only">{t("common.needsALook")} {tab.attention.note}</span>
                 </>
             )}
         </span>

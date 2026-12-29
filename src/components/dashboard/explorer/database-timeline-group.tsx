@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ChevronDown, ChevronRight, Database } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { count } from "@/components/dashboard/storage/explorer/explorer-format";
@@ -42,6 +43,7 @@ interface ServerGroupProps {
  * server instead of its rows.
  */
 export function ServerGroup({ group, rows, folded, onFold, days, template, jobsById, format, picked, onPick }: ServerGroupProps) {
+    const t = useTranslations();
     const { server, marks } = group;
     const total = group.rows.length;
     const covered = group.rows.filter((row) => row.database.jobIds.length > 0).length;
@@ -50,8 +52,8 @@ export function ServerGroup({ group, rows, folded, onFold, days, template, jobsB
     const { allTenants } = useTenantView();
     const tenantName = useTenantName()(allTenants ? server.tenantId : null);
     const facts = folded
-        ? `${engineOf(server)} · ${count(total, "database")}, ${covered === total ? "all in a job" : `${covered} in a job`}`
-        : `${engineOf(server)} · ${covered} of ${total} in a job`;
+        ? `${engineOf(server)} · ${count(total, "database", undefined, t)}, ${covered === total ? t("explorer.allInAJob") : t("explorer.inAJob", { covered })}`
+        : t("explorer.ofInAJob", { engineOf: engineOf(server), covered, total });
     const sub = tenantName ? `${tenantName} · ${facts}` : facts;
 
     return (
@@ -62,7 +64,7 @@ export function ServerGroup({ group, rows, folded, onFold, days, template, jobsB
                         type="button"
                         onClick={() => onFold(!folded)}
                         aria-expanded={!folded}
-                        aria-label={`${folded ? "Unfold" : "Fold"} ${server.name}`}
+                        aria-label={`${folded ? t("explorer.unfold") : t("explorer.fold")} ${server.name}`}
                         className="-ml-1.5 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
                         {folded ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
@@ -102,7 +104,7 @@ export function ServerGroup({ group, rows, folded, onFold, days, template, jobsB
                         </div>
                     )}
                     {rows.map(({ database, cells }) => {
-                        const names = database.jobIds.map((id) => jobsById.get(id)?.name ?? "A deleted job");
+                        const names = database.jobIds.map((id) => jobsById.get(id)?.name ?? t("common.aDeletedJob"));
                         return (
                             <div key={database.key} className="relative grid items-center border-b px-5 py-1.5" style={template}>
                                 <RecordLink
@@ -114,7 +116,7 @@ export function ServerGroup({ group, rows, folded, onFold, days, template, jobsB
                                     <span className="min-w-0">
                                         <span className="block truncate text-sm font-medium">{database.name}</span>
                                         <span className={cn("block truncate text-xs", names.length === 0 ? "text-warning" : "text-muted-foreground")}>
-                                            {names.length === 0 ? "In no job" : names.join(", ")}
+                                            {names.length === 0 ? t("explorer.inNoJob") : names.join(", ")}
                                         </span>
                                     </span>
                                 </RecordLink>

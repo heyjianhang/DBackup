@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Scissors, Unplug, X } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipHead, TooltipTrigger } from "@/components/ui/tooltip";
 import { DateDisplay } from "@/components/utils/date-display";
@@ -41,14 +42,15 @@ const KINDS: Record<Kind, string> = {
 };
 
 function CellTip({ cell, destination, format }: { cell: DayCell; destination: ExplorerDestination; format: TimelineFormat }) {
-    const title = `${format.date(cell.day)} at ${destination.name}`;
+    const t = useTranslations();
+    const title = t("common.at", { detail: format.date(cell.day), time: destination.name });
     if (cell.kind === "planned") {
         return (
             <>
                 <p className="font-medium">{title}</p>
                 <div className="mt-1 space-y-1 text-muted-foreground">
-                    <p>{count(cell.arrived, "backup")} arrive from {count(cell.jobs, "job")}.</p>
-                    {cell.leaving > 0 && <p>{count(cell.leaving, "backup")} age out with the retention.</p>}
+                    <p>{count(cell.arrived, "backup", undefined, t)} {t("backups.arriveFrom")} {count(cell.jobs, "job", undefined, t)}.</p>
+                    {cell.leaving > 0 && <p>{count(cell.leaving, "backup", undefined, t)} {t("backups.ageOutWithTheRetention")}</p>}
                 </div>
             </>
         );
@@ -59,25 +61,25 @@ function CellTip({ cell, destination, format }: { cell: DayCell; destination: Ex
                 {/* Away is how an air-gapped destination is meant to be, so its head stays neutral. */}
                 <div className="-mx-3 -mt-2 mb-1.5 flex min-w-0 items-center gap-2 rounded-t-[7px] border-b px-3 py-1.5 font-semibold">
                     <Unplug className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    Not connected
+                    {t("common.notConnected")}
                 </div>
                 <p>{title}</p>
                 <div className="mt-1 space-y-1 text-muted-foreground">
-                    <p>{cell.away > 0 ? `It is air-gapped. ${count(cell.away, "backup")} ran without it, nothing is missing.` : "It is air-gapped and was not connected."}</p>
-                    {destination.health.answeredAt && <p>Last connected <DateDisplay date={destination.health.answeredAt} format="Pp" />.</p>}
+                    <p>{cell.away > 0 ? t("backups.itIsAirGappedRanWithout", { count: count(cell.away, "backup", undefined, t) }) : t("backups.itIsAirGappedAndWas")}</p>
+                    {destination.health.answeredAt && <p>{t("backups.lastConnected")} <DateDisplay date={destination.health.answeredAt} format="Pp" />.</p>}
                 </div>
             </>
         );
     }
     return (
         <>
-            {cell.kind === "offline" && <TooltipHead tone="destructive">Does not answer</TooltipHead>}
-            {cell.kind === "missing" && <TooltipHead tone="warning">A copy is missing</TooltipHead>}
+            {cell.kind === "offline" && <TooltipHead tone="destructive">{t("backups.doesNotAnswer")}</TooltipHead>}
+            {cell.kind === "missing" && <TooltipHead tone="warning">{t("backups.aCopyIsMissing")}</TooltipHead>}
             <p className={cn(cell.kind !== "offline" && cell.kind !== "missing" && "font-medium")}>{title}</p>
             <div className="mt-1 space-y-1 text-muted-foreground">
-                <p>{cell.arrived === 0 ? "No backup arrived." : `${count(cell.arrived, "backup")} arrived.`}</p>
-                {cell.missing > 0 && <p>{count(cell.missing, "copy", "copies")} of that day missing here.</p>}
-                {cell.kind === "offline" && <p>Backups that should arrive fail until it answers.</p>}
+                <p>{cell.arrived === 0 ? t("backups.noBackupArrived") : t("backups.arrived", { count: count(cell.arrived, "backup", undefined, t) })}</p>
+                {cell.missing > 0 && <p>{count(cell.missing, "copy", "copies", t)} {t("backups.ofThatDayMissingHere")}</p>}
+                {cell.kind === "offline" && <p>{t("backups.backupsThatShouldArriveFailUntil")}</p>}
             </div>
         </>
     );

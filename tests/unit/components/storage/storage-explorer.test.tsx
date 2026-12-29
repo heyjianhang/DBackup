@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { formatInTimeZone } from "date-fns-tz";
 import type { ViewMode } from "@/lib/core/table-preferences";
-import { hoursAgo, destination, newest, older, index, stored, run, runs, ok, at, measureTimeline } from "./explorer-fixtures";
+import { now, hoursAgo, destination, newest, older, index, stored, run, runs, ok, at, measureTimeline } from "./explorer-fixtures";
 
 let search = new URLSearchParams();
 const replace = vi.fn((url: string) => {
@@ -142,7 +142,10 @@ describe("Backups page", () => {
         await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledWith("/api/storage/explorer/refresh", expect.objectContaining({ body: JSON.stringify({ destinationIds: ["r2"] }) })));
     });
 
-    it("tells which destination did not answer, with the date of its last list and why on hover", async () => {
+    it("tells which destination did not answer, with the date of its last list and why on hover", async ({ onTestFinished }) => {
+        // Measure the relative label from the same instant as the listing in the fixture.
+        vi.useFakeTimers({ toFake: ["Date"], now });
+        onTestFinished(() => { vi.useRealTimers(); });
         const user = userEvent.setup();
         renderPage();
 

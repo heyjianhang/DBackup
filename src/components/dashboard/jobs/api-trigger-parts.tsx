@@ -1,5 +1,8 @@
 "use client";
 
+import { permissionSentences } from "@/i18n/access";
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, Copy, KeyRound, Plus } from "lucide-react";
@@ -10,7 +13,7 @@ import { useCan, useViewerPermissions } from "@/components/permissions/permissio
 import { Button } from "@/components/ui/button";
 import { CodeBlock, MarkedText, type CodeMark } from "@/components/ui/code-block";
 import { usePageModel } from "@/hooks/use-page-model";
-import { accessSentences, summarizeAccess } from "@/lib/auth/access-summary";
+import { summarizeAccess } from "@/lib/auth/access-summary";
 import { AVAILABLE_PERMISSIONS, PERMISSIONS } from "@/lib/auth/permissions";
 import { COPY_FAILED, copyToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
@@ -30,17 +33,18 @@ const ALL_PERMISSIONS = AVAILABLE_PERMISSIONS.map((permission) => permission.id)
 /** Where the API Keys tab of Access Management opens. */
 export const API_KEYS_HREF = "/dashboard/users?tab=apikeys";
 
-const STATUSES = [
-    { status: "Pending", meaning: "waits for a slot in the queue" },
-    { status: "Running", meaning: "with its progress and stage" },
+const localizedStatuses = localized((t) => [
+    { status: "Pending", meaning: t("jobs.waitsForASlotInThe") },
+    { status: "Running", meaning: t("jobs.withItsProgressAndStage") },
     { status: "Success", meaning: "done" },
-    { status: "Partial", meaning: "done, but part of it failed" },
-    { status: "Failed", meaning: "with the error" },
-    { status: "Cancelled", meaning: "stopped by hand" },
-];
+    { status: "Partial", meaning: t("jobs.doneButPartOfItFailed") },
+    { status: "Failed", meaning: t("jobs.withTheError") },
+    { status: "Cancelled", meaning: t("jobs.stoppedByHand") },
+]);
 
 /** An icon button that copies a value, with a check once it did. `label` names the value for screen readers. */
 export function CopyButton({ value, label }: { value: string; label: string }) {
+    const t = useTranslations();
     const [copied, setCopied] = useState(false);
     const copy = async () => {
         if (!(await copyToClipboard(value))) {
@@ -51,7 +55,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
         setTimeout(() => setCopied(false), 2000);
     };
     return (
-        <Button type="button" variant="ghost" className="size-8 shrink-0 p-0" onClick={copy} aria-label={copied ? `${label} copied` : `Copy ${label}`}>
+        <Button type="button" variant="ghost" className="size-8 shrink-0 p-0" onClick={copy} aria-label={copied ? t("common.copiedApiTriggerParts", { label }) : t("check.copy", { label })}>
             {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5 text-muted-foreground" />}
         </Button>
     );
@@ -93,19 +97,20 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
     );
 }
 
-const triggerRow = (target: TriggerTarget) => (
-    <CopyRow lead={<Method verb="POST" />} value={triggerUrl(target)} note="starts a run" label="the URL that starts a run" />
+const triggerRow = (target: TriggerTarget, t = english) => (
+    <CopyRow lead={<Method verb="POST" />} value={triggerUrl(target)} note={t("jobs.startsARun")} label={t("jobs.theURLThatStartsARun")} />
 );
 
-const statusRow = (target: TriggerTarget) => (
-    <CopyRow lead={<Method verb="GET" />} value={statusUrl(target.baseUrl)} note="its status" label="the URL of a run's status" />
+const statusRow = (target: TriggerTarget, t = english) => (
+    <CopyRow lead={<Method verb="GET" />} value={statusUrl(target.baseUrl)} note={t("jobs.itsStatus")} label={t("jobs.theURLOfARunS")} />
 );
 
 /** The statuses of a run with what each one means. Only the last four end it. */
 function StatusList() {
+    const t = useTranslations();
     return (
         <ul className="grid gap-1.5">
-            {STATUSES.map(({ status, meaning }) => (
+            {localizedStatuses(t).map(({ status, meaning }) => (
                 <li key={status} className="flex items-center gap-3 text-xs text-muted-foreground">
                     <span className="w-24 shrink-0">
                         <ExecutionStatusBadge status={status} label={status} still />
@@ -119,18 +124,19 @@ function StatusList() {
 
 /** The two requests, the key they need and what they answer. */
 export function OverviewPart({ target, mark }: { target: TriggerTarget; mark: CodeMark }) {
+    const t = useTranslations();
     const canSeeKeys = useCan(PERMISSIONS.API_KEYS.READ);
     const header = `Authorization: Bearer ${target.apiKey}`;
     return (
         <>
-            <Section title="Endpoints">
+            <Section title={t("common.endpoints")}>
                 <Frame>
-                    {triggerRow(target)}
-                    {statusRow(target)}
-                    <CopyRow lead={<RowLabel>Job</RowLabel>} value={target.jobId} label="the job ID" />
+                    {triggerRow(target, t)}
+                    {statusRow(target, t)}
+                    <CopyRow lead={<RowLabel>{t("common.job")}</RowLabel>} value={target.jobId} label={t("jobs.theJobID")} />
                 </Frame>
             </Section>
-            <Section title="The key">
+            <Section title={t("common.theKey")}>
                 <Frame>
                     <div className="flex items-start gap-3 p-3">
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted" aria-hidden="true">
@@ -138,23 +144,23 @@ export function OverviewPart({ target, mark }: { target: TriggerTarget; mark: Co
                         </span>
                         <div className="grid min-w-0 flex-1 gap-2 text-sm">
                             <p>
-                                Every request sends an API key. It needs <Permission name={TRIGGER_PERMISSIONS[0]} /> to start the job and{" "}
-                                <Permission name={TRIGGER_PERMISSIONS[1]} /> to follow its run.
+                                {t("jobs.everyRequestSendsAnAPIKey")} <Permission name={TRIGGER_PERMISSIONS[0]} /> {t("jobs.toStartTheJobAnd")}{" "}
+                                <Permission name={TRIGGER_PERMISSIONS[1]} /> {t("jobs.toFollowItsRun")}
                             </p>
                         </div>
                         {canSeeKeys && (
                             <Button asChild variant="outline" size="sm" className="shrink-0">
                                 <Link href={API_KEYS_HREF}>
                                     <ArrowUpRight />
-                                    API keys
+                                    {t("common.apiKeys")}
                                 </Link>
                             </Button>
                         )}
                     </div>
-                    <CopyRow lead={<RowLabel>Header</RowLabel>} value={header} shown={<MarkedText text={header} mark={mark} />} label="the header" />
+                    <CopyRow lead={<RowLabel>{t("jobs.header")}</RowLabel>} value={header} shown={<MarkedText text={header} mark={mark} />} label={t("jobs.theHeader")} />
                 </Frame>
             </Section>
-            <Section title="Response" hint="then ask until the run has one of the last four">
+            <Section title={t("common.response")} hint={t("jobs.thenAskUntilTheRunHas")}>
                 <div className="grid items-start gap-4 sm:grid-cols-2">
                     <CodeBlock name="POST …/run" code={RESPONSE_EXAMPLES.trigger} language="json" />
                     <StatusList />
@@ -198,6 +204,7 @@ interface SetupPartProps {
 
 /** A key, the request that starts the job and the one that follows its run, one step each. */
 export function SetupPart({ target, mark, jobName, created, onCreated, icon }: SetupPartProps) {
+    const t = useTranslations();
     const canCreate = useCan(PERMISSIONS.API_KEYS.WRITE);
     const canSeeKeys = useCan(PERMISSIONS.API_KEYS.READ);
     const viewerPermissions = useViewerPermissions() ?? ALL_PERMISSIONS;
@@ -209,22 +216,22 @@ export function SetupPart({ target, mark, jobName, created, onCreated, icon }: S
         <>
             <ol className="grid gap-6">
                 {created ? (
-                    <Step number={1} done title={`Key ${created.name} created`} text={accessSentences(summarizeAccess(created.permissions)).join(" ")}>
+                    <Step number={1} done title={t("jobs.keyCreated", { name: created.name })} text={permissionSentences(summarizeAccess(created.permissions), t).join(" ")}>
                         <div className="overflow-hidden rounded-lg border border-success/35 bg-success/5">
                             <div className="flex min-w-0 items-center gap-3 py-1.5 pr-1.5 pl-3">
                                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-success">{created.key}</span>
-                                <CopyButton value={created.key} label="the new key" />
+                                <CopyButton value={created.key} label={t("jobs.theNewKey")} />
                             </div>
                             <p className="border-t border-success/25 px-3 py-2 text-xs text-muted-foreground">
-                                DBackup shows it only this once. The examples use it until this dialog closes.
+                                {t("jobs.dBackupShowsItOnlyThisOnce")}
                             </p>
                         </div>
                     </Step>
                 ) : (
                     <Step
                         number={1}
-                        title="An API key"
-                        text={`Scripts sign in with a key that may start this job and follow its run.${canCreate ? " Create key makes one with both rights." : ""}`}
+                        title={t("jobs.anAPIKey")}
+                        text={t("jobs.scriptsSignInWithAKey", { detail: canCreate ? t("jobs.createKeyMakesOneWithBoth") : "" })}
                     >
                         <div className="flex flex-wrap items-center gap-2">
                             {TRIGGER_PERMISSIONS.map((permission) => (
@@ -236,14 +243,14 @@ export function SetupPart({ target, mark, jobName, created, onCreated, icon }: S
                                 {canCreate && (
                                     <Button type="button" tone="create" size="sm" onClick={() => setCreating(true)}>
                                         <Plus />
-                                        Create key
+                                        {t("common.createKey")}
                                     </Button>
                                 )}
                                 {canSeeKeys && (
                                     <Button asChild variant="ghost" size="sm">
                                         <Link href={API_KEYS_HREF}>
                                             <ArrowUpRight />
-                                            API keys
+                                            {t("common.apiKeys")}
                                         </Link>
                                     </Button>
                                 )}
@@ -251,14 +258,14 @@ export function SetupPart({ target, mark, jobName, created, onCreated, icon }: S
                         )}
                     </Step>
                 )}
-                <Step number={2} title="Start the job" text="One request starts a run and answers with its executionId.">
-                    <Frame>{triggerRow(target)}</Frame>
+                <Step number={2} title={t("jobs.startTheJob")} text={t("jobs.oneRequestStartsARunAnd")}>
+                    <Frame>{triggerRow(target, t)}</Frame>
                     <CodeBlock name="curl" code={curlTrigger(target)} language="bash" icon={icon} mark={mark} />
                 </Step>
-                <Step number={3} title="Wait for the result" text="Ask for the run every few seconds until it is Success, Partial, Failed or Cancelled.">
-                    <Frame>{statusRow(target)}</Frame>
+                <Step number={3} title={t("jobs.waitForTheResult")} text={t("jobs.askForTheRunEveryFew")}>
+                    <Frame>{statusRow(target, t)}</Frame>
                     <div className="flex flex-wrap gap-1.5">
-                        {STATUSES.map(({ status }) => (
+                        {localizedStatuses(t).map(({ status }) => (
                             <ExecutionStatusBadge key={status} status={status} label={status} still />
                         ))}
                     </div>
@@ -281,6 +288,7 @@ export function SetupPart({ target, mark, jobName, created, onCreated, icon }: S
 
 /** A script or a pipeline: what it needs, its files, and the secrets a pipeline reads. */
 export function ExamplePart({ example, target, mark, icon }: { example: TriggerExample; target: TriggerTarget; mark: CodeMark; icon: React.ReactNode }) {
+    const t = useTranslations();
     return (
         <>
             {example.files.map((file, index) => (
@@ -291,20 +299,20 @@ export function ExamplePart({ example, target, mark, icon }: { example: TriggerE
                 </div>
             ))}
             {example.secrets && (
-                <Section title="Its secrets" hint="the key never goes into the file">
+                <Section title={t("jobs.itsSecrets")} hint={t("jobs.theKeyNeverGoesIntoThe")}>
                     <Frame>
-                        <CopyRow lead={<span className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{PIPELINE_SECRETS[0]}</span>} value={target.baseUrl} label="the address" />
+                        <CopyRow lead={<span className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{PIPELINE_SECRETS[0]}</span>} value={target.baseUrl} label={t("jobs.theAddress")} />
                         <CopyRow
                             lead={<span className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{PIPELINE_SECRETS[1]}</span>}
                             value={target.apiKey}
                             shown={<MarkedText text={target.apiKey} mark={mark} />}
-                            label="the key"
+                            label={t("jobs.theKey")}
                         />
                     </Frame>
                 </Section>
             )}
             {example.group === "script" && example.id !== "curl" && (
-                <p className="text-xs text-muted-foreground">Ends with 0 after Success, 2 after Partial and 1 after Failed or Cancelled, so whatever runs it can tell them apart.</p>
+                <p className="text-xs text-muted-foreground">{t("jobs.endsWith0AfterSuccess2")}</p>
             )}
         </>
     );

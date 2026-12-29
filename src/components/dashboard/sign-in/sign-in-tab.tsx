@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -46,6 +47,7 @@ interface SignInTabProps {
  * one tenant a provider belongs to the platform or to a tenant, which the list says and filters by.
  */
 export function SignInTab({ ref, view, canManage, initialLayout }: SignInTabProps) {
+    const t = useTranslations();
     const router = useRouter();
     const { model, isLoading, refresh } = usePageModel<SsoProvidersModel>("/api/sso-providers", "The sign-in providers could not be loaded.");
     const layout = useTableLayout(SIGN_IN_TABLE_ID, initialLayout);
@@ -67,8 +69,8 @@ export function SignInTab({ ref, view, canManage, initialLayout }: SignInTabProp
     const toggle = useCallback(async (provider: SsoProviderRow) => {
         // Switching off the only way in of someone asks first.
         if (provider.enabled && onlyWayIn(provider).length > 0) return setDisabling(provider);
-        if (await toggleProvider(provider)) afterChange();
-    }, [afterChange]);
+        if (await toggleProvider(provider, t)) afterChange();
+    }, [afterChange, t]);
 
     const handlers = useMemo<SignInActionHandlers>(() => canManage ? {
         onEdit: (provider) => setForm({ open: true, mode: { kind: "edit", provider } }),
@@ -79,12 +81,12 @@ export function SignInTab({ ref, view, canManage, initialLayout }: SignInTabProp
     const open = useCallback((provider: SsoProviderRow) => setDetails({ id: provider.id, open: true }), []);
     const multiTenant = (model?.tenants.length ?? 0) > 1;
     const columns = useMemo(
-        () => signInColumns({ onOpen: open, multiTenant, renderActions: (provider) => <BackupRowMenu name={provider.name} groups={signInActions(provider, handlers)} /> }),
-        [open, handlers, multiTenant]
+        () => signInColumns({ onOpen: open, multiTenant, renderActions: (provider) => <BackupRowMenu name={provider.name} groups={signInActions(provider, handlers, undefined, t)} /> }, t),
+        [open, handlers, multiTenant, t]
     );
 
     const providers = useMemo(() => model?.providers ?? [], [model]);
-    const filters = useMemo(() => (model && multiTenant ? [belongsToFilter(model.providers, model.tenants)] : []), [model, multiTenant]);
+    const filters = useMemo(() => (model && multiTenant ? [belongsToFilter(model.providers, model.tenants, t)] : []), [model, multiTenant, t]);
     const shown = details ? providers.find((provider) => provider.id === details.id) ?? null : null;
 
     return (
@@ -93,7 +95,7 @@ export function SignInTab({ ref, view, canManage, initialLayout }: SignInTabProp
 
             {!model ? (
                 <div className={cn("space-y-3 rounded-xl border bg-card p-4 shadow-sm", JOIN_END)} aria-busy="true">
-                    <span className="sr-only">Loading sign-in providers</span>
+                    <span className="sr-only">{t("signin.loadingSignInProviders")}</span>
                     <Skeleton className="h-8 w-60" />
                     {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-12 w-full" />)}
                 </div>
@@ -102,14 +104,14 @@ export function SignInTab({ ref, view, canManage, initialLayout }: SignInTabProp
                     <div className="mx-auto flex w-fit gap-2" aria-hidden="true">
                         {NAMED_ADAPTERS.map((adapterId) => <ProviderTile key={adapterId} adapterId={adapterId} />)}
                     </div>
-                    <p className="mt-4 font-medium">No sign-in provider yet</p>
+                    <p className="mt-4 font-medium">{t("signin.noSignInProviderYet")}</p>
                     <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                        Add Authentik, Authelia, Keycloak, Pocket ID or any other OpenID Connect provider, and people sign in through it instead of a password.
+                        {t("signin.addAuthentikAutheliaKeycloakPocketID")}
                     </p>
                     {canManage && (
                         <Button tone="create" className="mt-4" onClick={openCreate}>
                             <Plus />
-                            New provider
+                            {t("common.newProvider")}
                         </Button>
                     )}
                 </div>
@@ -119,7 +121,7 @@ export function SignInTab({ ref, view, canManage, initialLayout }: SignInTabProp
                     columns={columns}
                     data={providers}
                     searchKey="name"
-                    searchPlaceholder={multiTenant ? "Search by name, ID, domain or tenant" : "Search by name, ID or host"}
+                    searchPlaceholder={multiTenant ? t("signin.searchByNameIDDomainOr") : t("signin.searchByNameIDOrHost")}
                     filterableColumns={filters}
                     onRefresh={refresh}
                     isLoading={isLoading}
@@ -129,14 +131,14 @@ export function SignInTab({ ref, view, canManage, initialLayout }: SignInTabProp
                     activeRowId={details?.open ? details.id : null}
                     view={view}
                     renderCard={(row) => (
-                        <SignInCard provider={row.original} multiTenant={multiTenant} onOpen={open} actions={<BackupRowMenu name={row.original.name} groups={signInActions(row.original, handlers)} />} />
+                        <SignInCard provider={row.original} multiTenant={multiTenant} onOpen={open} actions={<BackupRowMenu name={row.original.name} groups={signInActions(row.original, handlers, undefined, t)} />} />
                     )}
                     renderRowMenu={(provider, bulk) => (
                         <BackupContextMenu
                             tile={<ProviderTile adapterId={provider.adapterId} size="sm" />}
                             title={provider.name}
                             note={placeLine(provider)}
-                            groups={signInActions(provider, handlers)}
+                            groups={signInActions(provider, handlers, undefined, t)}
                             bulk={bulk}
                         />
                     )}
@@ -152,7 +154,7 @@ export function SignInTab({ ref, view, canManage, initialLayout }: SignInTabProp
                     model={model}
                     onClose={() => setDetails((current) => current && { ...current, open: false })}
                     onEdit={handlers.onEdit}
-                    menu={shown ? signInActions(shown, handlers, true) : []}
+                    menu={shown ? signInActions(shown, handlers, true, t) : []}
                     canManage={canManage}
                 />
             )}

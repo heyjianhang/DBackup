@@ -1,8 +1,9 @@
+import { english, localized } from "@/i18n/translate";
 import type { TemplateJob } from "@/services/templates/templates-types";
 
 /** "1 job", "3 jobs". */
-export function count(value: number, noun: string, plural = `${noun}s`): string {
-    return `${value.toLocaleString()} ${value === 1 ? noun : plural}`;
+export function count(value: number, noun: string, plural = `${noun}s`, t = english): string {
+    return t.count(value, noun, plural);
 }
 
 /** The first names and how many more, like "Shop nightly, CRM daily" and 3. */
@@ -16,20 +17,21 @@ export function lowerFirst(text: string): string {
 }
 
 /** "Shop nightly and 2 more". */
-export function listed(names: string[]): string {
+export function listed(names: string[], t = english): string {
     const { text, more } = namesOf(names, 1);
-    return more > 0 ? `${text} and ${more} more` : text;
+    return more > 0 ? t("common.andMore", { shown: text, value: more }) : text;
 }
 
 export type TemplateQuick = "all" | "used" | "unused";
 
-export const QUICK_LABELS: Record<TemplateQuick, string> = { all: "All", used: "In use", unused: "Unused" };
+export const localizedQuickLabels = localized<Record<TemplateQuick, string>>((t) => ({ all: t("history.all"), used: t("common.inUse"), unused: t("common.unused") }));
+export const QUICK_LABELS = localizedQuickLabels(english);
 
 /** The quick filters of a tab, each with how many rows it leaves. */
-export function quickOptions<T>(rows: T[], inUse: (row: T) => boolean) {
+export function quickOptions<T>(rows: T[], inUse: (row: T) => boolean, t = english) {
     return (["all", "used", "unused"] as const).map((value) => ({
         value,
-        label: QUICK_LABELS[value],
+        label: localizedQuickLabels(t)[value],
         count: rows.filter((row) => matchesQuick(row, value, inUse)).length,
     }));
 }

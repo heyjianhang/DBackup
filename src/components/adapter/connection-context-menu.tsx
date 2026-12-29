@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import {
@@ -22,7 +23,8 @@ interface ConnectionContextMenuProps extends ConnectionActionHandlers {
 
 /** What a right click on a connection offers: its own actions, or the ones for the whole selection. */
 export function ConnectionContextMenu({ config, bulk, ...handlers }: ConnectionContextMenuProps) {
-    const groups = connectionActions(handlers);
+    const t = useTranslations();
+    const groups = connectionActions(handlers, t);
     if (bulk) return <SelectionMenu bulk={bulk} />;
     if (groups.length === 0) return null;
 

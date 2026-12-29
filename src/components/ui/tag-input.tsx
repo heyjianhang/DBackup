@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +27,7 @@ interface TagInputProps {
 export function TagInput({
     value = [],
     onChange,
-    placeholder = "Type and press Enter...",
+    placeholder: placeholderProp,
     validate,
     className,
     disabled = false,
@@ -34,6 +35,8 @@ export function TagInput({
     "aria-describedby": describedBy,
     "aria-invalid": invalid,
 }: TagInputProps) {
+    const t = useTranslations();
+    const placeholder = placeholderProp ?? t("common.typeAndPressEnter");
     const [inputValue, setInputValue] = React.useState("");
     const inputRef = React.useRef<HTMLInputElement>(null);
 
@@ -113,7 +116,7 @@ export function TagInput({
                                 e.stopPropagation();
                                 removeTag(index);
                             }}
-                            aria-label={`Remove ${tag}`}
+                            aria-label={t("common.remove", { name: tag })}
                         >
                             <X className="h-3 w-3" />
                         </button>

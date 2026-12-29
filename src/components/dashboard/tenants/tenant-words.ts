@@ -1,3 +1,4 @@
+import { english, localized } from "@/i18n/translate";
 import type { TenantMembersData } from "@/app/actions/tenant/members";
 import { ALLOWANCE_KINDS, ALLOWANCE_NOUNS, limitsAnything, type AllowanceKind, type TenantAllowances } from "@/lib/tenant/allowances";
 import type { TenantRemoval, TenantRow } from "@/services/tenant/tenant-service";
@@ -22,8 +23,8 @@ export function withSummaries(rows: readonly TenantRow[], summaries: readonly Te
 }
 
 /** "1 connection", "3 jobs". */
-export function countOf(count: number, noun: string, plural = `${noun}s`): string {
-    return `${count} ${count === 1 ? noun : plural}`;
+export function countOf(count: number, noun: string, plural = `${noun}s`, t = english): string {
+    return t.count(count, noun, plural);
 }
 
 /** The tenants whose newest backup of a job failed, and the ones where one missed a copy. */
@@ -35,9 +36,9 @@ export function troubledTenants(rows: readonly Pick<TenantListRow, "name" | "hea
 }
 
 /** "a", "a and b", "a, b and c". */
-export function listText(items: string[]): string {
+export function listText(items: string[], t = english): string {
     if (items.length <= 1) return items[0] ?? "";
-    return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+    return t("common.andConnectionDeleteDialog", { value: items.slice(0, -1).join(", "), value2: items[items.length - 1] });
 }
 
 /**
@@ -50,9 +51,9 @@ export function managesTenant(row: Pick<TenantRow, "id">, canManage: boolean, ma
 }
 
 /** Why a tenant stays, or null when a platform admin may delete it. */
-export function deleteRefusal(row: Pick<TenantRow, "id" | "isHome">, activeTenantId: string | null): string | null {
-    if (row.isHome) return "The home tenant holds what the platform owns and is never deleted.";
-    if (row.id === activeTenantId) return "You work in this tenant. Open another one first.";
+export function deleteRefusal(row: Pick<TenantRow, "id" | "isHome">, activeTenantId: string | null, t = english): string | null {
+    if (row.isHome) return t("tenants.theHomeTenantHoldsWhatThe");
+    if (row.id === activeTenantId) return t("tenants.youWorkInThisTenantOpen");
     return null;
 }
 
@@ -63,25 +64,25 @@ export interface TenantLoss {
 }
 
 /** What deleting a tenant loses, from the numbers of its row before it runs. */
-export function deletionLoss(row: Pick<TenantRow, "connections" | "jobs" | "members">): TenantLoss[] {
+export function deletionLoss(row: Pick<TenantRow, "connections" | "jobs" | "members">, t = english): TenantLoss[] {
     return [
-        { name: countOf(row.connections, "connection"), detail: "with their health history" },
-        { name: countOf(row.jobs, "job"), detail: "with their runs and logs" },
-        { name: "Encryption keys and saved logins", detail: "its backups need these keys" },
-        { name: "Templates, API keys and the audit log", detail: "everything else it holds" },
-        { name: countOf(row.members, "membership"), detail: "the accounts stay" },
+        { name: countOf(row.connections, "connection", undefined, t), detail: t("tenants.withTheirHealthHistory") },
+        { name: countOf(row.jobs, "job", undefined, t), detail: t("tenants.withTheirRunsAndLogs") },
+        { name: t("common.encryptionKeysAndSavedLogins"), detail: t("tenants.itsBackupsNeedTheseKeys") },
+        { name: t("tenants.templatesAPIKeysAndTheAudit"), detail: t("tenants.everythingElseItHolds") },
+        { name: countOf(row.members, "membership", undefined, t), detail: t("tenants.theAccountsStay") },
     ];
 }
 
 /** The toast after a delete, from what the server says it took. */
-export function removalText(removal: TenantRemoval): string {
+export function removalText(removal: TenantRemoval, t = english): string {
     const parts = [
-        countOf(removal.connections, "connection"),
-        countOf(removal.jobs, "job"),
-        countOf(removal.runs, "run"),
-        countOf(removal.keys, "encryption key"),
+        countOf(removal.connections, "connection", undefined, t),
+        countOf(removal.jobs, "job", undefined, t),
+        countOf(removal.runs, "run", undefined, t),
+        countOf(removal.keys, "encryption key", undefined, t),
     ];
-    return `${removal.name} is deleted with ${listText(parts)}.`;
+    return t("tenants.isDeletedWith", { name: removal.name, listText: listText(parts, t) });
 }
 
 /** The accounts Add member offers: every account that is no member of the tenant yet, by name. */
@@ -94,40 +95,40 @@ export function addableAccounts(data: Pick<TenantMembersData, "accounts" | "memb
 type SharedCounts = TenantRow["provided"];
 
 /** "2 destinations" and "1 channel", leaving out a kind with none. */
-export function sharedParts(counts: SharedCounts): string[] {
+export function sharedParts(counts: SharedCounts, t = english): string[] {
     return [
-        counts.destinations > 0 ? countOf(counts.destinations, "destination") : null,
-        counts.channels > 0 ? countOf(counts.channels, "channel") : null,
+        counts.destinations > 0 ? countOf(counts.destinations, "destination", undefined, t) : null,
+        counts.channels > 0 ? countOf(counts.channels, "channel", undefined, t) : null,
     ].filter((part): part is string => part !== null);
 }
 
 /** What other tenants share with a tenant in a sentence, for the dialog of what it may add. */
-export function providedSentence(provided: SharedCounts): string {
-    const parts = sharedParts(provided);
-    return parts.length > 0 ? `${listText(parts)} of other tenants` : "Nothing yet";
+export function providedSentence(provided: SharedCounts, t = english): string {
+    const parts = sharedParts(provided, t);
+    return parts.length > 0 ? t("tenants.ofOtherTenants", { listText: listText(parts, t) }) : t("common.nothingYet");
 }
 
 /** The short word of each kind in a tag, like "No own destinations, channels". */
-const SHORT_NOUNS: Record<AllowanceKind, string> = {
+const localizedShortNouns = localized<Record<AllowanceKind, string>>((t) => ({
     databases: "databases",
-    directorySources: "directory sources",
+    directorySources: t("tenants.directorySources"),
     destinations: "destinations",
     channels: "channels",
-    apiKeys: "API keys",
-};
+    apiKeys: t("common.apiKeys"),
+}));
 
 /**
  * What a tenant may not add itself, as the tag of its row and the sentence on hover, or null when
  * it adds everything. The home tenant always does.
  */
-export function heldBack(row: Pick<TenantRow, "isHome" | "allowances">): { tag: string; sentence: string } | null {
+export function heldBack(row: Pick<TenantRow, "isHome" | "allowances">, t = english): { tag: string; sentence: string } | null {
     if (row.isHome || !limitsAnything(row.allowances)) return null;
     const off = ALLOWANCE_KINDS.filter((kind) => !row.allowances[kind]);
     const nouns = off.map((kind) => ALLOWANCE_NOUNS[kind]);
     const last = nouns.pop();
     return {
-        tag: off.length === ALLOWANCE_KINDS.length ? "Adds nothing itself" : `No own ${off.map((kind) => SHORT_NOUNS[kind]).join(", ")}`,
-        sentence: `Adds no ${nouns.length > 0 ? `${nouns.join(", ")} or ${last}` : last} of its own.`,
+        tag: off.length === ALLOWANCE_KINDS.length ? t("tenants.addsNothing") : t("tenants.noOwnResources", { kinds: off.map((kind) => localizedShortNouns(t)[kind]).join(t.locale === "zh-CN" ? "、" : ", ") }),
+        sentence: t("tenants.addsNoOfItsOwn", { detail: nouns.length > 0 ? t("tenants.or", { value: nouns.join(", "), last }) : last }),
     };
 }
 
@@ -146,15 +147,15 @@ export function sameNetwork(a: TenantRow["network"], b: TenantRow["network"]): b
  * worth a look, and the words of a block with the ranges it reaches anyway. The home tenant is the
  * platform and reaches what the server reaches.
  */
-export function networkNote(row: Pick<TenantRow, "isHome" | "network">): { text: string; detail: string | null; reaches: boolean } {
-    if (row.isHome) return { text: "Platform", detail: null, reaches: false };
-    if (!row.network.blocks) return { text: "Reaches it", detail: null, reaches: true };
+export function networkNote(row: Pick<TenantRow, "isHome" | "network">, t = english): { text: string; detail: string | null; reaches: boolean } {
+    if (row.isHome) return { text: t("common.platform"), detail: null, reaches: false };
+    if (!row.network.blocks) return { text: t("tenants.reachesIt"), detail: null, reaches: true };
     const count = row.network.allowed.length;
-    return { text: "Blocked", detail: count > 0 ? `${countOf(count, "range")} allowed` : null, reaches: false };
+    return { text: t("tenants.blocked"), detail: count > 0 ? t("tenants.allowed", { countOf: countOf(count, "range", undefined, t) }) : null, reaches: false };
 }
 
 /** "3 a day" or "Off", what a customer may start of every database given to it. */
-export function onDemandWords(perDay: number | null): string {
-    return perDay === null ? "Off" : `${perDay} a day`;
+export function onDemandWords(perDay: number | null, t = english): string {
+    return perDay === null ? t("common.off") : t("common.aDay", { perDay });
 }
 

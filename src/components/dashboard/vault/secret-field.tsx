@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,8 +10,8 @@ import { COPY_FAILED, copyToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 
 /** Puts a value on the clipboard and says in a toast whether it arrived. */
-export function copyText(text: string, what: string) {
-    void copyToClipboard(text).then((copied) => (copied ? toast.success(`${what} copied`) : toast.error(COPY_FAILED)));
+export function copyText(text: string, what: string, t = english) {
+    void copyToClipboard(text).then((copied) => (copied ? toast.success(t("common.copiedApiTriggerParts", { label: what })) : toast.error(COPY_FAILED)));
 }
 
 interface SecretFieldProps {
@@ -26,6 +28,7 @@ interface SecretFieldProps {
  * instead of stretching the dialog.
  */
 export function SecretField({ label, value, mono = true, copy = true }: SecretFieldProps) {
+    const t = useTranslations();
     const long = value.length > 160 || value.includes("\n");
     return (
         <div className="space-y-1.5">
@@ -37,7 +40,7 @@ export function SecretField({ label, value, mono = true, copy = true }: SecretFi
                     </ScrollArea>
                 </div>
                 {copy && (
-                    <Button type="button" variant="outline" size="icon" className="size-9 shrink-0" onClick={() => copyText(value, label)} aria-label={`Copy ${label.toLowerCase()}`}>
+                    <Button type="button" variant="outline" size="icon" className="size-9 shrink-0" onClick={() => copyText(value, label, t)} aria-label={t("check.copy", { label: label.toLowerCase() })}>
                         <Copy />
                     </Button>
                 )}

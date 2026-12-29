@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -29,13 +31,13 @@ const log = logger.child({ component: "invite-dialog" });
 /** Leaves room for the head and the foot on a short screen. */
 const BODY_SCROLL = "min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-9.5rem)]";
 
-const schema = z.object({
-    groupId: z.string().min(1, "Pick the group they join with."),
-    note: z.string().trim().max(INVITE_NOTE_MAX, `The note can have at most ${INVITE_NOTE_MAX} characters.`),
+const localizedSchema = localized((t) => z.object({
+    groupId: z.string().min(1, t("users.pickTheGroupTheyJoinWith")),
+    note: z.string().trim().max(INVITE_NOTE_MAX, t("users.theNoteCanHaveAtMost", { MAX: INVITE_NOTE_MAX })),
     days: z.number().int().min(INVITE_MIN_DAYS).max(INVITE_MAX_DAYS),
-});
+}));
 
-type Values = z.infer<typeof schema>;
+type Values = z.infer<ReturnType<typeof localizedSchema>>;
 
 const DEFAULTS: Values = { groupId: "", note: "", days: INVITE_DAYS };
 
@@ -63,8 +65,9 @@ interface InviteDialogProps {
  * since DBackup keeps only a hash of it.
  */
 export function InviteDialog({ open, groups, viewerPlatformAdmin, onOpenChange, onCreated }: InviteDialogProps) {
+    const t = useTranslations();
     const [created, setCreated] = useState<Created | null>(null);
-    const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: DEFAULTS });
+    const form = useForm<Values>({ resolver: zodResolver(localizedSchema(t)), defaultValues: DEFAULTS });
     const saving = form.formState.isSubmitting;
 
     useEffect(() => {
@@ -77,20 +80,20 @@ export function InviteDialog({ open, groups, viewerPlatformAdmin, onOpenChange, 
         try {
             const result = await createInvitation({ groupId: values.groupId, note: values.note || undefined, days: values.days });
             if (!result.success) {
-                toast.error(result.error || "The invitation could not be created.");
+                toast.error(result.error || t("users.theInvitationCouldNotBeCreated"));
                 return;
             }
             setCreated({
                 url: inviteUrl(window.location.origin, result.data.path),
                 expiresAt: result.data.expiresAt,
-                group: groups.find((group) => group.id === values.groupId)?.name ?? "the group",
+                group: groups.find((group) => group.id === values.groupId)?.name ?? t("common.theGroup"),
                 note: values.note,
             });
             onCreated();
         } catch (error) {
             // Without the right to change users the action throws instead of answering.
             log.warn("Creating an invitation failed", {}, wrapError(error));
-            toast.error("The invitation could not be created.");
+            toast.error(t("users.theInvitationCouldNotBeCreated"));
         }
     };
 
@@ -103,8 +106,8 @@ export function InviteDialog({ open, groups, viewerPlatformAdmin, onOpenChange, 
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(submit)} noValidate className="flex min-h-0 flex-1 flex-col">
                             <DialogHead tone="create" icon={Link2}>
-                                <DialogTitle className="text-base">Invite</DialogTitle>
-                                <DialogDescription className={dialogNoteClass("create")}>A link that lets one person join with the group you pick</DialogDescription>
+                                <DialogTitle className="text-base">{t("users.invite")}</DialogTitle>
+                                <DialogDescription className={dialogNoteClass("create")}>{t("users.aLinkThatLetsOnePerson")}</DialogDescription>
                             </DialogHead>
 
                             <ScrollArea className={BODY_SCROLL}>
@@ -114,7 +117,7 @@ export function InviteDialog({ open, groups, viewerPlatformAdmin, onOpenChange, 
                                         name="groupId"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Group</FormLabel>
+                                                <FormLabel>{t("common.group")}</FormLabel>
                                                 <FormControl>
                                                     <GroupPicker
                                                         groups={groups}
@@ -126,7 +129,7 @@ export function InviteDialog({ open, groups, viewerPlatformAdmin, onOpenChange, 
                                                         ref={field.ref}
                                                     />
                                                 </FormControl>
-                                                <FormDescription>What they may do once they joined.</FormDescription>
+                                                <FormDescription>{t("users.whatTheyMayDoOnceThey")}</FormDescription>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
@@ -138,13 +141,13 @@ export function InviteDialog({ open, groups, viewerPlatformAdmin, onOpenChange, 
                                         render={({ field }) => (
                                             <FormItem>
                                                 <div className="flex items-baseline justify-between gap-2">
-                                                    <FormLabel>Note</FormLabel>
-                                                    <span className="text-xs text-muted-foreground">Optional</span>
+                                                    <FormLabel>{t("users.note")}</FormLabel>
+                                                    <span className="text-xs text-muted-foreground">{t("common.optional")}</span>
                                                 </div>
                                                 <FormControl>
-                                                    <Input placeholder="Like Jane from accounting" autoComplete="off" maxLength={INVITE_NOTE_MAX} {...field} />
+                                                    <Input placeholder={t("users.likeJaneFromAccounting")} autoComplete="off" maxLength={INVITE_NOTE_MAX} {...field} />
                                                 </FormControl>
-                                                <FormDescription>Who it is for. Only the list of open invitations shows it.</FormDescription>
+                                                <FormDescription>{t("users.whoItIsForOnlyThe")}</FormDescription>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
@@ -155,7 +158,7 @@ export function InviteDialog({ open, groups, viewerPlatformAdmin, onOpenChange, 
                                         name="days"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Works for</FormLabel>
+                                                <FormLabel>{t("users.worksFor")}</FormLabel>
                                                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                                                     <FormControl>
                                                         <NumberStepper
@@ -164,15 +167,15 @@ export function InviteDialog({ open, groups, viewerPlatformAdmin, onOpenChange, 
                                                             onBlur={field.onBlur}
                                                             min={INVITE_MIN_DAYS}
                                                             max={INVITE_MAX_DAYS}
-                                                            decrementLabel="Fewer days"
-                                                            incrementLabel="More days"
+                                                            decrementLabel={t("common.fewerDays")}
+                                                            incrementLabel={t("common.moreDays")}
                                                         />
                                                     </FormControl>
                                                     <span className="text-sm text-muted-foreground">
-                                                        {field.value === 1 ? "day" : "days"}, {INVITE_MIN_DAYS} to {INVITE_MAX_DAYS}
+                                                        {t.unit(field.value, "day", "days")}, {INVITE_MIN_DAYS} {t("common.toAssignmentOnDemandDialog")} {INVITE_MAX_DAYS}
                                                     </span>
                                                 </div>
-                                                <FormDescription>The link works once. Whoever opens it first joins, then it is used up.</FormDescription>
+                                                <FormDescription>{t("users.theLinkWorksOnceWhoeverOpens")}</FormDescription>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
@@ -182,11 +185,11 @@ export function InviteDialog({ open, groups, viewerPlatformAdmin, onOpenChange, 
 
                             <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                                 <DialogClose asChild>
-                                    <Button type="button" variant="ghost" disabled={saving}>Cancel</Button>
+                                    <Button type="button" variant="ghost" disabled={saving}>{t("common.cancel")}</Button>
                                 </DialogClose>
                                 <Button type="submit" disabled={saving}>
                                     {saving && <Loader2 className="animate-spin" />}
-                                    Create link
+                                    {t("users.createLink")}
                                 </Button>
                             </div>
                         </form>
@@ -199,6 +202,7 @@ export function InviteDialog({ open, groups, viewerPlatformAdmin, onOpenChange, 
 
 /** The address of a new link with Copy, when it runs out and that it works once. */
 function CreatedLink({ created, onDone }: { created: Created; onDone: () => void }) {
+    const t = useTranslations();
     const [copied, setCopied] = useState(false);
 
     const copy = async () => {
@@ -213,33 +217,33 @@ function CreatedLink({ created, onDone }: { created: Created; onDone: () => void
     return (
         <>
             <DialogHead tone="create" icon={Link2}>
-                <DialogTitle className="truncate text-base">{created.note ? `Invitation for ${created.note}` : "Invitation ready"}</DialogTitle>
-                <DialogDescription className={dialogNoteClass("create")}>Copy it now, DBackup shows it only this once</DialogDescription>
+                <DialogTitle className="truncate text-base">{created.note ? t("users.invitationFor", { note: created.note }) : t("users.invitationReady")}</DialogTitle>
+                <DialogDescription className={dialogNoteClass("create")}>{t("common.copyItNowDBackupShowsIt")}</DialogDescription>
             </DialogHead>
 
             <ScrollArea className={BODY_SCROLL}>
                 <div className="min-w-0 space-y-4 p-5">
                     <p className="text-sm">
-                        Send it to the person it is for. Whoever opens it joins with the group <span className="font-medium">{created.group}</span>, with the account they have or a new one.
+                        {t("users.sendItToThePersonIt")} <span className="font-medium">{created.group}</span>{t("users.withTheAccountTheyHaveOr")}
                     </p>
                     <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-muted/40 p-2 pl-3">
                         <code className="min-w-0 flex-1 truncate font-mono text-sm" title={created.url}>{created.url}</code>
                         <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
                             {copied ? <Check /> : <Copy />}
-                            {copied ? "Copied" : "Copy"}
+                            {copied ? t("common.copied") : t("common.copy")}
                         </Button>
                     </div>
                     <ul className="space-y-1.5 text-sm text-muted-foreground">
                         <li>
-                            Works once, until <DateDisplay date={created.expiresAt} format="Pp" /> (<RelativeTime date={created.expiresAt} />).
+                            {t("users.worksOnceUntil")} <DateDisplay date={created.expiresAt} format="Pp" /> (<RelativeTime date={created.expiresAt} />).
                         </li>
-                        <li>DBackup keeps only a hash of it. While nobody used it, Revoke in the list of open invitations takes it back.</li>
+                        <li>{t("users.dBackupKeepsOnlyAHashOf")}</li>
                     </ul>
                 </div>
             </ScrollArea>
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-end")}>
-                <Button type="button" onClick={onDone}>Done</Button>
+                <Button type="button" onClick={onDone}>{t("common.doneRunLogLines")}</Button>
             </div>
         </>
     );

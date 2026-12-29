@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type { SharedBackup, SharedBackupRef, SharedDatabase, SharedOverview, SharedPlace } from "@/services/tenant/shared-databases";
 import type { SharedOnDemand } from "@/services/tenant/shared-on-demand";
 
@@ -24,8 +25,8 @@ export function isFormer(database: Pick<SharedDatabase, "until" | "serverGone">)
 }
 
 /** The tag beside a database that only downloads. */
-export function formerLabel(database: Pick<SharedDatabase, "until" | "serverGone">): string {
-    return database.serverGone ? "Server deleted" : "Former";
+export function formerLabel(database: Pick<SharedDatabase, "until" | "serverGone">, t = english): string {
+    return database.serverGone ? t("shared.serverDeleted") : t("shared.former");
 }
 
 /** The server and name a backup was made at, when the database lived there before it moved. */
@@ -35,8 +36,8 @@ export function madeAt(row: Pick<SharedRow, "sourceId" | "databaseName" | "datab
 }
 
 /** "made as shop on Old MySQL", for a backup of a database that moved since. */
-export function madeAtText(place: Pick<SharedPlace, "serverName" | "databaseName">, databaseName: string): string {
-    return place.databaseName === databaseName ? `made on ${place.serverName}` : `made as ${place.databaseName} on ${place.serverName}`;
+export function madeAtText(place: Pick<SharedPlace, "serverName" | "databaseName">, databaseName: string, t = english): string {
+    return place.databaseName === databaseName ? t("shared.madeOn", { serverName: place.serverName }) : t("shared.madeAsOn", { databaseName: place.databaseName, serverName: place.serverName });
 }
 
 /** The backups with their databases, newest first. A backup of a database not listed is left out. */
@@ -61,14 +62,14 @@ export function othersOnServer(databases: readonly SharedDatabase[], row: Pick<S
 }
 
 /** Who started a backup: the provider by its schedule, or someone of the tenant with Back up now. */
-export function starterOf(row: Pick<SharedRow, "requestedBy" | "database">): { kind: "schedule" | "request"; label: string; who: string } {
-    if (!row.requestedBy) return { kind: "schedule", label: "Schedule", who: row.database.providerName };
-    return { kind: "request", label: "Back up now", who: row.requestedBy.name ?? "a removed account" };
+export function starterOf(row: Pick<SharedRow, "requestedBy" | "database">, t = english): { kind: "schedule" | "request"; label: string; who: string } {
+    if (!row.requestedBy) return { kind: "schedule", label: t("job.schedule"), who: row.database.providerName };
+    return { kind: "request", label: t("common.backUpNow"), who: row.requestedBy.name ?? t("shared.aRemovedAccount") };
 }
 
 /** The toast once a restore runs. */
-export function restoreStarted(row: Pick<SharedRow, "database">): string {
-    return `The restore of ${row.database.databaseName} started`;
+export function restoreStarted(row: Pick<SharedRow, "database">, t = english): string {
+    return t("shared.theRestoreOfStarted", { databaseName: row.database.databaseName });
 }
 
 /** Whether the tenant may start a backup of a database now: its provider allows it, the day has room and none runs. */
@@ -77,8 +78,8 @@ export function canBackUpNow(onDemand: SharedOnDemand | null): boolean {
 }
 
 /** How many backups on demand are left today, like "2 of 3 left today". */
-export function onDemandLine(onDemand: SharedOnDemand): string {
-    if (onDemand.active) return onDemand.active.state === "running" ? "A backup runs now" : "A backup waits for its turn";
+export function onDemandLine(onDemand: SharedOnDemand, t = english): string {
+    if (onDemand.active) return onDemand.active.state === "running" ? t("shared.aBackupRunsNow") : t("shared.aBackupWaitsForItsTurn");
     const left = Math.max(0, onDemand.perDay - onDemand.usedToday);
-    return left === 0 ? `All ${onDemand.perDay} of today used, the next one tomorrow` : `${left} of ${onDemand.perDay} left today`;
+    return left === 0 ? t("shared.allOfTodayUsedTheNext", { perDay: onDemand.perDay }) : t("common.ofLeftToday", { value: left, perDay: onDemand.perDay });
 }

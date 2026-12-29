@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Building2, CircleCheck, CircleX, XCircle } from "lucide-react";
@@ -69,6 +70,7 @@ interface NotificationPanelProps {
 
 /** One notification in the side panel: what went out, whether the channel took it and the run it was for. */
 export function NotificationPanel({ entry, onClose, tenantName = null, channelInTenant = null }: NotificationPanelProps) {
+    const t = useTranslations();
     const { run, siblings } = useRunOf(entry);
     return (
         <Sheet open={entry !== null} onOpenChange={(open) => !open && onClose()}>
@@ -91,33 +93,33 @@ export function NotificationPanel({ entry, onClose, tenantName = null, channelIn
                         <div className="flex flex-wrap gap-2 px-5 pb-4">
                             {entry.executionId && (
                                 <Button variant="outline" size="sm" asChild>
-                                    <Link href={runHref(entry.executionId)}><ArrowUpRight />Open run</Link>
+                                    <Link href={runHref(entry.executionId)}><ArrowUpRight />{t("history.details")}</Link>
                                 </Button>
                             )}
                             {channelInTenant ? (
                                 <Button variant="outline" size="sm" onClick={channelInTenant.onSelect}><Building2 />{channelInTenant.label}</Button>
                             ) : (
                                 <Button variant="outline" size="sm" asChild>
-                                    <Link href={CHANNELS_HREF}><ArrowUpRight />Open channel</Link>
+                                    <Link href={CHANNELS_HREF}><ArrowUpRight />{t("history.openChannel")}</Link>
                                 </Button>
                             )}
                         </div>
                         {entry.status === "Failed" && (
                             <div className="px-5 pb-4">
-                                <Banner tone="destructive" icon={XCircle} title={`${entry.channelName} did not take it`}>
-                                    <span className="font-mono text-xs break-words">{entry.error ?? "The channel answered with an error."}</span>
+                                <Banner tone="destructive" icon={XCircle} title={t("history.didNotTakeIt", { channelName: entry.channelName })}>
+                                    <span className="font-mono text-xs break-words">{entry.error ?? t("history.theChannelAnsweredWithAnError")}</span>
                                 </Banner>
                             </div>
                         )}
-                        <Section title="What was sent" aside="as the channel shows it">
+                        <Section title={t("history.whatWasSent")} aside={t("history.asTheChannelShowsIt")}>
                             <NotificationPreview entry={entry} />
                         </Section>
                         {entry.executionId && (
-                            <Section title="Sent for">
+                            <Section title={t("history.sentFor")}>
                                 <div className="flex items-center gap-3">
                                     {run ? <RunTile row={run} /> : <span className="size-8 rounded-lg border bg-muted/50" aria-hidden="true" />}
                                     <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-medium">{run?.name ?? "A run"}</p>
+                                        <p className="truncate text-sm font-medium">{run?.name ?? t("history.aRun")}</p>
                                         <p className="truncate text-xs text-muted-foreground">{run ? <><DateDisplay date={run.startedAt} format="Pp" /> · {run.sub}</> : " "}</p>
                                     </div>
                                     {run && <ExecutionStatusBadge status={run.status} />}
@@ -125,13 +127,13 @@ export function NotificationPanel({ entry, onClose, tenantName = null, channelIn
                             </Section>
                         )}
                         {siblings.length > 1 && (
-                            <Section title="The same message" aside={`to ${siblings.length} channels`}>
+                            <Section title={t("history.theSameMessage")} aside={t("history.toChannels", { count: siblings.length })}>
                                 <div className="flex flex-wrap gap-2">
                                     {siblings.map((sibling) => (
                                         <span key={sibling.id} className="inline-flex h-8 items-center gap-2 rounded-md border px-2.5 text-sm">
                                             {sibling.status === "Success"
-                                                ? <CircleCheck className="size-3.5 text-success" aria-label="Sent" />
-                                                : <CircleX className="size-3.5 text-destructive" aria-label="Failed" />}
+                                                ? <CircleCheck className="size-3.5 text-success" aria-label={t("history.sent")} />
+                                                : <CircleX className="size-3.5 text-destructive" aria-label={t("run.failed")} />}
                                             <AdapterIcon adapterId={sibling.adapterId} className="size-3.5" />
                                             {sibling.channelName}
                                         </span>

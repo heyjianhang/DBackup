@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { cn, formatBytes } from "@/lib/utils";
@@ -20,6 +21,7 @@ interface StorageDestinationsProps {
 
 /** Size per destination with its share of the total. A click opens the usage history. */
 export function StorageDestinations({ entries, updatedAt, className }: StorageDestinationsProps) {
+    const t = useTranslations();
     const [selected, setSelected] = useState<{ configId: string; name: string; adapterId: string } | null>(null);
     // In All tenants two destinations of different tenants can share a name, so each names its tenant.
     const { allTenants } = useTenantView();
@@ -38,20 +40,20 @@ export function StorageDestinations({ entries, updatedAt, className }: StorageDe
         <div className={cn("min-w-0 rounded-xl border bg-card p-4 text-card-foreground shadow-sm md:p-5", className)}>
             <div className="flex items-start justify-between gap-3">
                 <div>
-                    <h2 className="font-semibold">Storage by destination</h2>
+                    <h2 className="font-semibold">{t("widgets.storageByDestination")}</h2>
                     <p className="text-sm text-muted-foreground">
-                        {formatBytes(total, 1)} in {entries.length} destination{entries.length === 1 ? "" : "s"}
+                        {t("widgets.totalStored", { total: formatBytes(total, 1), destinations: t.count(entries.length, "destination") })}
                     </p>
                 </div>
                 {updatedAt && (
-                    <span className="shrink-0 pt-0.5 text-xs text-muted-foreground" title="Refreshed hourly by a system task and after every backup">
+                    <span className="shrink-0 pt-0.5 text-xs text-muted-foreground" title={t("widgets.refreshedHourlyByASystemTask")}>
                         <RelativeTime date={updatedAt} />
                     </span>
                 )}
             </div>
 
             {sorted.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">No destinations configured.</p>
+                <p className="py-8 text-center text-sm text-muted-foreground">{t("widgets.noDestinationsConfigured")}</p>
             ) : (
                 <>
                     <ul className="mt-4 space-y-1">
@@ -86,15 +88,15 @@ export function StorageDestinations({ entries, updatedAt, className }: StorageDe
                                         </div>
                                         <div
                                             className="mt-1 truncate text-xs text-muted-foreground"
-                                            title={stale ? "Not reachable at the last refresh. The values are from its last successful scan." : undefined}
+                                            title={stale ? t("widgets.notReachableAtTheLastRefresh") : undefined}
                                         >
                                             {tenant && <>{tenant} · </>}
                                             {neverScanned ? (
-                                                "Not scanned yet"
+                                                t("widgets.notScannedYet")
                                             ) : (
                                                 <>
-                                                    {entry.count.toLocaleString("en-US")} backup{entry.count === 1 ? "" : "s"}
-                                                    {stale && <> · last scanned <RelativeTime date={entry.lastScanAt!} /></>}
+                                                    {t.count(entry.count, "backup")}
+                                                    {stale && <> {t("widgets.lastScanned")} <RelativeTime date={entry.lastScanAt!} /></>}
                                                 </>
                                             )}
                                         </div>
@@ -114,7 +116,7 @@ export function StorageDestinations({ entries, updatedAt, className }: StorageDe
                             pageSize={PAGE_SIZE}
                             total={sorted.length}
                             onPageChange={setPage}
-                            label="Destination pages"
+                            label={t("widgets.destinationPages")}
                         />
                     )}
                 </>

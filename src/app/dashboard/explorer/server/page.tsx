@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ServerPage } from "@/components/dashboard/explorer/server-page";
@@ -9,11 +10,15 @@ import { SEE_SHARING_PERMISSION, SHARE_PERMISSION } from "@/lib/tenant/sharing";
 import { serverSharingOf } from "@/services/tenant/server-sharing";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Server" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("common.server") };
+}
 
 export const dynamic = "force-dynamic";
 
 export default async function ExplorerServerPage() {
+    const t = await getTranslations();
     await redirectWithoutTenant();
     const viewer = await redirectWithoutRight(PERMISSIONS.SOURCES.VIEW);
     const can = (permission: Permission) => hasPermissionWithContext(viewer, permission);
@@ -25,7 +30,7 @@ export default async function ExplorerServerPage() {
     return (
         <>
             {/* The head of the page names the server, the header bar the page. */}
-            <h1 className="sr-only">Server</h1>
+            <h1 className="sr-only">{t("common.server")}</h1>
             <Suspense>
                 <ServerPage canOpenBackups={can(PERMISSIONS.STORAGE.READ)} sharing={sharing} />
             </Suspense>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Loader2, Lock, LockOpen, RefreshCw, Upload } from "lucide-react";
@@ -31,13 +33,14 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /** "Runs out in 12 days", "Runs out today" or "Expired". */
-function leftText(certificate: CertificateInfo): string {
-    if (certificate.expired) return "Expired";
-    if (certificate.daysRemaining < 1) return "Runs out today";
-    return certificate.daysRemaining === 1 ? "Runs out tomorrow" : `Runs out in ${certificate.daysRemaining} days`;
+function leftText(certificate: CertificateInfo, t = english): string {
+    if (certificate.expired) return t("common.expired");
+    if (certificate.daysRemaining < 1) return t("settings.runsOutToday");
+    return certificate.daysRemaining === 1 ? t("settings.runsOutTomorrow") : t("settings.runsOutInDays", { daysRemaining: certificate.daysRemaining });
 }
 
 function Status({ certificate }: { certificate: CertificateInfo | null }) {
+    const t = useTranslations();
     const unreadable = !certificate || certificate.error;
     const off = certificate && !certificate.isHttpsEnabled;
     const soon = certificate && !certificate.expired && certificate.daysRemaining <= CERTIFICATE_WARN_DAYS;
@@ -59,13 +62,13 @@ function Status({ certificate }: { certificate: CertificateInfo | null }) {
             </span>
             <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold">{unreadable ? "The certificate could not be read" : off ? "HTTPS is off" : "HTTPS is on"}</p>
+                    <p className="font-semibold">{unreadable ? t("settings.theCertificateCouldNotBeRead") : off ? t("settings.hTTPSIsOff") : t("settings.hTTPSIsOn")}</p>
                     {certificate?.exists && !unreadable && (
                         <>
-                            <Badge variant="outline">{certificate.isSelfSigned ? "Self-signed" : "Your own"}</Badge>
+                            <Badge variant="outline">{certificate.isSelfSigned ? t("settings.selfSigned") : t("common.yourOwn")}</Badge>
                             {(certificate.expired || soon) && (
                                 <Badge variant="outline" className={certificate.expired ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-warning/30 bg-warning/10 text-warning"}>
-                                    {leftText(certificate)}
+                                    {leftText(certificate, t)}
                                 </Badge>
                             )}
                         </>
@@ -73,14 +76,14 @@ function Status({ certificate }: { certificate: CertificateInfo | null }) {
                 </div>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                     {unreadable
-                        ? certificate?.error ?? "openssl could not read the files in /data/certs. HTTPS may still work, a restart shows whether it does."
+                        ? certificate?.error ?? t("settings.opensslCouldNotReadTheFiles")
                         : off
-                            ? "DISABLE_HTTPS on the container turns it off. A proxy in front of DBackup may still encrypt the way there."
+                            ? t("settings.dISABLEHTTPSOnTheContainerTurns")
                             : !certificate.exists
-                                ? "No certificate yet. DBackup makes a self-signed one when it starts, or upload your own."
+                                ? t("settings.noCertificateYetDBackupMakesA")
                                 : certificate.isSelfSigned
-                                    ? "Every connection to DBackup is encrypted. Browsers warn once, since nobody they know signed it."
-                                    : "Every connection to DBackup is encrypted with your own certificate."}
+                                    ? t("settings.everyConnectionToDBackupIsEncrypted")
+                                    : t("settings.everyConnectionToDBackupIsEncryptedHttpsPart")}
                 </p>
             </div>
         </div>
@@ -89,6 +92,7 @@ function Status({ certificate }: { certificate: CertificateInfo | null }) {
 
 /** The certificate DBackup answers with: its state, what it says about itself, and a new one. */
 export function HttpsPart({ certificate }: { certificate: CertificateInfo | null }) {
+    const t = useTranslations();
     const router = useRouter();
     const { readOnly } = useSettingsFrame();
     const [uploading, setUploading] = useState(false);
@@ -103,7 +107,7 @@ export function HttpsPart({ certificate }: { certificate: CertificateInfo | null
         event.preventDefault();
         const cert = certFile.current?.files?.[0];
         const key = keyFile.current?.files?.[0];
-        if (!cert || !key) return toast.error("Pick the certificate and its private key.");
+        if (!cert || !key) return toast.error(t("settings.pickTheCertificateAndItsPrivate"));
         const formData = new FormData();
         formData.append("certificate", cert);
         formData.append("privateKey", key);
@@ -112,13 +116,13 @@ export function HttpsPart({ certificate }: { certificate: CertificateInfo | null
         // and the dialog, which stays open while pending, must not wait for it forever.
         try {
             const result = await uploadCertificate(formData);
-            if (!result.success) return toast.error(result.error || "The certificate could not be uploaded.");
-            toast.success("The certificate is uploaded. It applies after a restart of DBackup.");
+            if (!result.success) return toast.error(result.error || t("settings.theCertificateCouldNotBeUploaded"));
+            toast.success(t("settings.theCertificateIsUploadedItApplies"));
             setUploading(false);
             router.refresh();
         } catch (error: unknown) {
             log.warn("Uploading a certificate failed", {}, wrapError(error));
-            toast.error("The certificate could not be uploaded.");
+            toast.error(t("settings.theCertificateCouldNotBeUploaded"));
         } finally {
             setPending(false);
         }
@@ -128,13 +132,13 @@ export function HttpsPart({ certificate }: { certificate: CertificateInfo | null
         setPending(true);
         try {
             const result = await regenerateCertificate();
-            if (!result.success) return toast.error(result.error || "No new certificate could be made.");
-            toast.success("A new self-signed certificate is ready. It applies after a restart of DBackup.");
+            if (!result.success) return toast.error(result.error || t("settings.noNewCertificateCouldBeMade"));
+            toast.success(t("settings.aNewSelfSignedCertificateIs"));
             setRegenerating(false);
             router.refresh();
         } catch (error: unknown) {
             log.warn("Making a self-signed certificate failed", {}, wrapError(error));
-            toast.error("No new certificate could be made.");
+            toast.error(t("settings.noNewCertificateCouldBeMade"));
         } finally {
             setPending(false);
         }
@@ -148,9 +152,9 @@ export function HttpsPart({ certificate }: { certificate: CertificateInfo | null
                 <div className={cn("flex items-start gap-3 rounded-lg border px-4 py-3", certificate.expired ? "border-destructive/30 bg-destructive/5" : "border-warning/30 bg-warning/5")}>
                     <AlertTriangle className={cn("mt-0.5 size-4 shrink-0", certificate.expired ? "text-destructive" : "text-warning")} aria-hidden="true" />
                     <div className="min-w-0">
-                        <p className="text-sm font-medium">{leftText(certificate)}</p>
+                        <p className="text-sm font-medium">{leftText(certificate, t)}</p>
                         <p className="text-xs text-muted-foreground">
-                            Upload your own certificate, or make a new self-signed one. DBackup renews an expired self-signed one when it starts.
+                            {t("settings.uploadYourOwnCertificateOrMake")}
                         </p>
                     </div>
                 </div>
@@ -158,17 +162,17 @@ export function HttpsPart({ certificate }: { certificate: CertificateInfo | null
 
             {readable && (
                 <dl data-setting="https.certificate" className="divide-y border-y">
-                    <Fact label="Issued to">{certificate.subject}</Fact>
-                    <Fact label="Issued by">{certificate.issuer}</Fact>
-                    <Fact label="Valid">
+                    <Fact label={t("settings.issuedTo")}>{certificate.subject}</Fact>
+                    <Fact label={t("settings.issuedBy")}>{certificate.issuer}</Fact>
+                    <Fact label={t("settings.valid")}>
                         {certificate.expiresAt ? (
-                            <>until <DateDisplay date={certificate.expiresAt} format="PP" /></>
+                            <>{t("settings.until")} <DateDisplay date={certificate.expiresAt} format="PP" /></>
                         ) : (
-                            certificate.validTo || "Unknown"
+                            certificate.validTo || t("common.unknown")
                         )}
                     </Fact>
-                    <Fact label="SHA-256"><span className="font-mono text-xs break-all">{certificate.fingerprint || "Unknown"}</span></Fact>
-                    {certificate.names.length > 0 && <Fact label="Names">{certificate.names.join(", ")}</Fact>}
+                    <Fact label="SHA-256"><span className="font-mono text-xs break-all">{certificate.fingerprint || t("common.unknown")}</span></Fact>
+                    {certificate.names.length > 0 && <Fact label={t("settings.names")}>{certificate.names.join(", ")}</Fact>}
                 </dl>
             )}
 
@@ -177,14 +181,14 @@ export function HttpsPart({ certificate }: { certificate: CertificateInfo | null
                     <div className="flex flex-wrap gap-2">
                         <Button variant="outline" size="sm" onClick={() => setUploading(true)} data-setting="https.upload">
                             <Upload />
-                            Upload certificate
+                            {t("settings.uploadCertificate")}
                         </Button>
                         <Button variant="outline" size="sm" onClick={() => setRegenerating(true)} data-setting="https.self-signed">
                             <RefreshCw />
-                            Make a new self-signed one
+                            {t("settings.makeANewSelfSignedOne")}
                         </Button>
                     </div>
-                    <p className="text-xs text-muted-foreground">It lies in /data/certs. A new certificate applies after a restart of DBackup.</p>
+                    <p className="text-xs text-muted-foreground">{t("settings.itLiesInDataCertsA")}</p>
                 </div>
             )}
 
@@ -192,28 +196,28 @@ export function HttpsPart({ certificate }: { certificate: CertificateInfo | null
                 <DialogContent tone="warning" showCloseButton={false} className={cn(DIALOG_SURFACE, "sm:max-w-lg")}>
                     <form onSubmit={(event) => void upload(event)}>
                         <DialogHead tone="warning" icon={Upload}>
-                            <DialogTitle className="text-base">Upload certificate</DialogTitle>
-                            <DialogDescription className={dialogNoteClass("warning")}>Replaces the certificate at the next restart</DialogDescription>
+                            <DialogTitle className="text-base">{t("settings.uploadCertificate")}</DialogTitle>
+                            <DialogDescription className={dialogNoteClass("warning")}>{t("settings.replacesTheCertificateAtTheNext")}</DialogDescription>
                         </DialogHead>
                         <div className="space-y-4 p-5">
                             <div className="space-y-2">
-                                <Label htmlFor="tls-certificate">Certificate</Label>
+                                <Label htmlFor="tls-certificate">{t("settings.certificate")}</Label>
                                 <Input id="tls-certificate" ref={certFile} type="file" accept=".crt,.pem,.cer" required />
-                                <p className="text-xs text-muted-foreground">PEM, like tls.crt. With the chain of its issuer after it, if it has one.</p>
+                                <p className="text-xs text-muted-foreground">{t("settings.pEMLikeTlsCrtWithThe")}</p>
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="tls-key">Private key</Label>
+                                <Label htmlFor="tls-key">{t("common.privateKey")}</Label>
                                 <Input id="tls-key" ref={keyFile} type="file" accept=".key,.pem" required />
-                                <p className="text-xs text-muted-foreground">PEM, RSA, EC or Ed25519. It must belong to the certificate, which is checked before anything is replaced.</p>
+                                <p className="text-xs text-muted-foreground">{t("settings.pEMRSAECOrEd25519It")}</p>
                             </div>
                         </div>
                         <div className={cn(DIALOG_FOOTER, "flex justify-end gap-2")}>
                             <Button type="button" variant="outline" onClick={() => setUploading(false)} disabled={pending}>
-                                Cancel
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit" disabled={pending}>
                                 {pending ? <Loader2 className="animate-spin" /> : <Upload />}
-                                Upload
+                                {t("settings.upload")}
                             </Button>
                         </div>
                     </form>
@@ -223,12 +227,12 @@ export function HttpsPart({ certificate }: { certificate: CertificateInfo | null
             <ConfirmDialog
                 open={regenerating}
                 onOpenChange={setRegenerating}
-                title="Make a new self-signed certificate?"
-                note={readable && !certificate.isSelfSigned ? "Your own certificate goes" : "Valid for a year"}
-                description="It replaces the certificate in /data/certs and applies after a restart of DBackup. Browsers warn once more, since nobody they know signed it."
+                title={t("settings.makeANewSelfSignedCertificate")}
+                note={readable && !certificate.isSelfSigned ? t("settings.yourOwnCertificateGoes") : t("settings.validForAYear")}
+                description={t("settings.itReplacesTheCertificateInData")}
                 icon={RefreshCw}
                 tone="warning"
-                confirmLabel="Make a new one"
+                confirmLabel={t("settings.makeANewOne")}
                 isPending={pending}
                 onConfirm={() => void regenerate()}
             />

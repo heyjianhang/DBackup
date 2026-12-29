@@ -1,3 +1,6 @@
+"use client";
+
+import { useTranslations } from "@/i18n/client";
 import Link from "next/link";
 import { Building2, UserRound } from "lucide-react";
 import { PageProblem } from "@/components/layout/page-problem";
@@ -9,20 +12,21 @@ import { Button } from "@/components/ui/button";
  * and keeps the own profile one click away.
  */
 export function NoTenantNote() {
+    const t = useTranslations();
     return (
         <PageProblem
             icon={Building2}
-            title="You work in no tenant yet"
+            title={t("common.youWorkInNoTenantYet")}
             actions={
                 <Button asChild>
                     <Link href="/dashboard/profile">
                         <UserRound />
-                        Open your profile
+                        {t("common.openYourProfile")}
                     </Link>
                 </Button>
             }
         >
-            Connections, jobs and backups belong to a tenant. An admin can add you to one, or send you an invitation link that adds you once you open it.
+            {t("common.connectionsJobsAndBackupsBelongTo")}
         </PageProblem>
     );
 }

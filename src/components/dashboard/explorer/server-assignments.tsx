@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { assignDatabases, getSourceAssignments } from "@/app/actions/tenant/database-assignments";
@@ -18,7 +20,7 @@ import { changesThisYear, holdLines } from "./assignment-timeline-model";
 
 const log = logger.child({ component: "server-assignments" });
 
-const FAILED = "The tenants of the databases could not be loaded.";
+const localizedFailed = localized((t) => t("explorer.theTenantsOfTheDatabasesCould"));
 
 interface Loaded {
     serverId: string;
@@ -39,9 +41,10 @@ interface ServerAssignmentsProps {
 
 /** The cards in the shape of the loaded ones, while they load. */
 function AssignmentsSkeleton() {
+    const t = useTranslations();
     return (
         <div className="grid items-start gap-4 md:gap-6 @5xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]" aria-busy="true">
-            <span className="sr-only">Loading who the databases belong to</span>
+            <span className="sr-only">{t("explorer.loadingWhoTheDatabasesBelongTo")}</span>
             {[6, 3].map((rows, card) => (
                 <div key={card} className="space-y-3 rounded-xl border bg-card p-5 shadow-sm">
                     <Skeleton className="h-5 w-48" />
@@ -61,6 +64,7 @@ function AssignmentsSkeleton() {
  * connection shows the same cards one under the other. Shows only while there is another tenant.
  */
 export function ServerAssignments({ serverId, serverName, tenantName, canAssign }: ServerAssignmentsProps) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     const [version, setVersion] = useState(0);
@@ -76,12 +80,12 @@ export function ServerAssignments({ serverId, serverName, tenantName, canAssign 
             .catch((error: unknown) => {
                 if (ignore) return;
                 log.warn("Loading the assignments failed", { serverId }, wrapError(error));
-                setLoaded({ serverId, data: null, error: FAILED, at: new Date() });
+                setLoaded({ serverId, data: null, error: localizedFailed(t), at: new Date() });
             });
         return () => {
             ignore = true;
         };
-    }, [serverId, version]);
+    }, [serverId, version, t]);
 
     const reload = useCallback(() => setVersion((value) => value + 1), []);
     const current = loaded?.serverId === serverId ? loaded : null;
@@ -102,17 +106,17 @@ export function ServerAssignments({ serverId, serverName, tenantName, canAssign 
             const tenant = first.tenantId ? data.tenants.find((entry) => entry.id === first.tenantId)?.name ?? null : null;
             const before = data.databases.find((row) => row.name === first.databaseName)?.owner?.tenantName ?? null;
             const description = tenant
-                ? (first.validFrom ? `Its backups from ${formatDate(first.validFrom, "Pp")} on show there.` : "Its backups from now on show there.")
-                : (before ? `${before} keeps its backups from before.` : undefined);
-            toast.success(list.length === 1 ? changeText(first.databaseName, tenant) : `${countOf(list.length, "database")} changed`, { description });
+                ? (first.validFrom ? t("explorer.itsBackupsFromOnShowThere", { formatDate: formatDate(first.validFrom, "Pp") }) : t("explorer.itsBackupsFromNowOnShow"))
+                : (before ? t("explorer.keepsItsBackupsFromBefore", { before }) : undefined);
+            toast.success(list.length === 1 ? changeText(first.databaseName, tenant, t) : t("explorer.changed", { countOf: countOf(list.length, "database", undefined, t) }), { description });
             reload();
             return true;
         } catch (error: unknown) {
             log.warn("Assigning databases failed", { serverId }, wrapError(error));
-            toast.error("The database could not be changed.");
+            toast.error(t("explorer.theDatabaseCouldNotBeChanged"));
             return false;
         }
-    }, [data, serverId, formatDate, reload]);
+    }, [data, serverId, formatDate, reload, t]);
 
     const showTimeline = useCallback(() => document.getElementById(timelineId)?.scrollIntoView({ behavior: "smooth", block: "start" }), [timelineId]);
     const showHistory = useCallback((name: string) => {
@@ -126,13 +130,13 @@ export function ServerAssignments({ serverId, serverName, tenantName, canAssign 
     if (data && data.tenants.length === 0) return null;
 
     return (
-        <section aria-label="Shared with tenants" className="@container min-w-0 space-y-4 md:space-y-6">
+        <section aria-label={t("common.sharedWithTenants")} className="@container min-w-0 space-y-4 md:space-y-6">
             {!current ? (
                 <AssignmentsSkeleton />
             ) : !data ? (
                 <p className="rounded-xl border bg-card px-5 py-5 text-sm text-muted-foreground shadow-sm">
-                    {current.error ?? FAILED}{" "}
-                    <Button variant="link" className="h-auto p-0" onClick={reload}>Try again</Button>
+                    {current.error ?? localizedFailed(t)}{" "}
+                    <Button variant="link" className="h-auto p-0" onClick={reload}>{t("common.tryAgain")}</Button>
                 </p>
             ) : (
                 <>

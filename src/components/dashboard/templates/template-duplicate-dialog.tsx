@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CloneDialog, type CloneFact } from "@/components/ui/clone-dialog";
@@ -23,6 +24,7 @@ interface TemplateDuplicateDialogProps {
 
 /** Makes a copy of a template under a new name, like Clone of a job. */
 export function TemplateDuplicateDialog({ from, noun, existingNames, facts, create, onClose, onDone }: TemplateDuplicateDialogProps) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
 
     const confirm = async (name: string) => {
@@ -30,15 +32,15 @@ export function TemplateDuplicateDialog({ from, noun, existingNames, facts, crea
         try {
             const result = await create(name);
             if (result.success) {
-                toast.success(`${name} created`);
+                toast.success(t("common.created", { trimmed: name }));
                 onDone();
                 return;
             }
-            toast.error(result.error || `The ${noun} could not be duplicated.`);
+            toast.error(result.error || t("templates.theCouldNotBeDuplicated", { noun }));
         } catch (error: unknown) {
             // Without the right to write templates the action throws instead of answering.
             log.warn("A template could not be duplicated", { noun }, wrapError(error));
-            toast.error(`The ${noun} could not be duplicated.`);
+            toast.error(t("templates.theCouldNotBeDuplicated", { noun }));
         } finally {
             setPending(false);
         }
@@ -46,12 +48,12 @@ export function TemplateDuplicateDialog({ from, noun, existingNames, facts, crea
 
     return (
         <CloneDialog
-            title={`Duplicate ${noun}`}
+            title={t("templates.duplicate", { noun })}
             from={from}
             noun={noun}
             existingNames={existingNames}
             facts={facts}
-            confirmLabel={`Duplicate ${noun}`}
+            confirmLabel={t("templates.duplicate", { noun })}
             isLoading={pending}
             onConfirm={confirm}
             onClose={onClose}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AdapterOption } from "@/components/dashboard/jobs/job-form-schema";
 import type { FileInfo } from "@/components/dashboard/storage/file-info";
@@ -57,6 +58,7 @@ function canTake(option: AdapterOption, type: string): boolean {
  * restore started from a day of the Database Explorer.
  */
 export function useRestoreDatabases(file: FileInfo | null, analyzed: string[], sizes: Map<string, number>, sourceType: string, picked: string[] = []) {
+    const t = useTranslations();
     const type = sourceType.toLowerCase();
     const engine = getAdapterDefinition(type)?.name ?? sourceType;
     const isServer = SERVER_ADAPTERS.includes(type);
@@ -136,16 +138,16 @@ export function useRestoreDatabases(file: FileInfo | null, analyzed: string[], s
     const compatibility = useMemo<Compatibility | null>(() => {
         if (!file || !answered?.version) return null;
         if (file.engineVersion && compareVersions(file.engineVersion, answered.version) > 0) {
-            return { ok: false, text: `The backup comes from ${engine} ${file.engineVersion}, the server runs ${answered.version}. DBackup does not restore a newer backup onto an older server.` };
+            return { ok: false, text: t("restore.theBackupComesFromTheServer", { engine, engineVersion: file.engineVersion, version: answered.version }) };
         }
         if (type === "mssql" && file.engineEdition && answered.edition && (file.engineEdition === "Azure SQL Edge") !== (answered.edition === "Azure SQL Edge")) {
-            return { ok: false, text: `A backup of ${file.engineEdition} cannot be restored onto ${answered.edition}, they are not compatible.` };
+            return { ok: false, text: t("restore.aBackupOfCannotBeRestored", { engineEdition: file.engineEdition, edition: answered.edition }) };
         }
         if (!file.engineVersion) return null;
         return compareVersions(file.engineVersion, answered.version) === 0
-            ? { ok: true, text: `Same version as the backup, ${engine} ${answered.version}` }
-            : { ok: true, text: `${engine} ${file.engineVersion} into the newer ${answered.version}` };
-    }, [file, answered, engine, type]);
+            ? { ok: true, text: t("restore.sameVersionAsTheBackup", { engine, version: answered.version }) }
+            : { ok: true, text: t("restore.intoTheNewer", { engine, engineVersion: file.engineVersion, version: answered.version }) };
+    }, [file, answered, engine, type, t]);
 
     // The databases customers hold now among the names the restore writes into, which the page marks
     // and the confirmation asks about. Read again a moment after the names stop changing.

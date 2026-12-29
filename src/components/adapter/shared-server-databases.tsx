@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { Database, Loader2, MoreHorizontal, Play, Search } from "lucide-react";
 import { sharedKey } from "@/components/dashboard/shared/shared-model";
@@ -31,11 +33,11 @@ export function filterDatabases(entries: readonly ProvidedDatabase[], query: str
 }
 
 /** "2 of 4 left today", "1 of 4 used today" while one runs, or "none allowed". */
-function todayLine(database: SharedDatabase): string {
+function todayLine(database: SharedDatabase, t = english): string {
     const onDemand = database.onDemand;
-    if (!onDemand) return "none allowed";
-    if (onDemand.active) return `${onDemand.usedToday} of ${onDemand.perDay} used today`;
-    return `${Math.max(0, onDemand.perDay - onDemand.usedToday)} of ${onDemand.perDay} left today`;
+    if (!onDemand) return t("adapter.noneAllowed");
+    if (onDemand.active) return t("adapter.ofUsedToday", { usedToday: onDemand.usedToday, perDay: onDemand.perDay });
+    return t("common.ofLeftToday", { value: Math.max(0, onDemand.perDay - onDemand.usedToday), perDay: onDemand.perDay });
 }
 
 interface DatabaseLineProps {
@@ -48,10 +50,11 @@ interface DatabaseLineProps {
 
 /** One database of the server: since when it is the tenant's, its newest dump, its last backup, Back up now and its menu. */
 function DatabaseLine({ entry, access, starting, onBackUp, handlers }: DatabaseLineProps) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const { database, newest } = entry;
     const active = database.onDemand?.active;
-    const menu = sharedDatabaseMenu(entry, access, handlers);
+    const menu = sharedDatabaseMenu(entry, access, handlers, t);
     return (
         <li className="flex min-w-0 items-center gap-3 px-3 py-2.5">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50" aria-hidden="true">
@@ -60,22 +63,22 @@ function DatabaseLine({ entry, access, starting, onBackUp, handlers }: DatabaseL
             <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium" title={database.databaseName}>{database.databaseName}</span>
                 <span className="block truncate text-xs text-muted-foreground tabular-nums">
-                    yours since {formatDate(database.since, "PP")}{newest?.dump && ` · ${formatBytes(newest.dump.stored, 1)}`}
+                    {t("adapter.yoursSince")} {formatDate(database.since, "PP")}{newest?.dump && ` · ${formatBytes(newest.dump.stored, 1)}`}
                 </span>
             </span>
             <span className="hidden w-32 shrink-0 sm:block">
-                <span className="block truncate text-sm">{entry.lastBackup ? <RelativeTime date={entry.lastBackup.at} /> : "No backup yet"}</span>
-                <span className="block truncate text-xs text-muted-foreground tabular-nums">{todayLine(database)}</span>
+                <span className="block truncate text-sm">{entry.lastBackup ? <RelativeTime date={entry.lastBackup.at} /> : t("adapter.noBackupYet")}</span>
+                <span className="block truncate text-xs text-muted-foreground tabular-nums">{todayLine(database, t)}</span>
             </span>
             {active ? (
                 <RunBadge active={active} />
             ) : access.canBackUp && database.onDemand ? (
                 <Button variant="outline" size="sm" onClick={() => onBackUp(database)} disabled={!backUpReady(database, starting)}>
                     {starting === sharedKey(database) ? <Loader2 className="animate-spin" /> : <Play />}
-                    Back up now
+                    {t("common.backUpNow")}
                 </Button>
             ) : access.canBackUp ? (
-                <span className="shrink-0 text-xs text-muted-foreground">Back up now off</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{t("adapter.backUpNowOff")}</span>
             ) : null}
             {/* A line without a menu keeps its place, so the buttons of every line stand in one column. */}
             {menu.length === 0 && <span className="size-8 shrink-0" aria-hidden="true" />}
@@ -84,7 +87,7 @@ function DatabaseLine({ entry, access, starting, onBackUp, handlers }: DatabaseL
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="size-8 p-0">
                             <MoreHorizontal />
-                            <span className="sr-only">Open menu for {database.databaseName}</span>
+                            <span className="sr-only">{t("common.openMenuFor")} {database.databaseName}</span>
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-64">
@@ -105,6 +108,7 @@ interface SharedServerDatabasesProps extends Omit<DatabaseLineProps, "entry"> {
  * A long list gets a search and the filter of the running ones, and scrolls on its own.
  */
 export function SharedServerDatabases({ terms, ...line }: SharedServerDatabasesProps) {
+    const t = useTranslations();
     const [query, setQuery] = useState("");
     const [filter, setFilter] = useState<DatabaseFilter>("all");
     const many = terms.databases.length >= SEARCH_FROM;
@@ -113,7 +117,7 @@ export function SharedServerDatabases({ terms, ...line }: SharedServerDatabasesP
     const list = (
         <ul className="divide-y">
             {shown.map((entry) => <DatabaseLine key={entry.database.databaseName} entry={entry} {...line} />)}
-            {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">No database matches.</li>}
+            {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">{t("common.noDatabaseMatches")}</li>}
         </ul>
     );
 
@@ -126,18 +130,18 @@ export function SharedServerDatabases({ terms, ...line }: SharedServerDatabasesP
                         <Input
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
-                            placeholder={`Search your ${terms.databases.length.toLocaleString()} databases`}
-                            aria-label="Search your databases"
+                            placeholder={t("adapter.searchYourDatabases", { count: terms.databases.length.toLocaleString() })}
+                            aria-label={t("adapter.searchYourDatabasesSharedServerDatabases")}
                             className="h-8 pl-8"
                         />
                     </div>
                     <QuickFilter
-                        aria-label="Filter the databases"
+                        aria-label={t("adapter.filterTheDatabases")}
                         value={filter}
                         onChange={setFilter}
                         options={[
-                            { value: "all", label: "All", count: terms.databases.length },
-                            { value: "running", label: "Running", count: running, dot: RUNNING_DOT },
+                            { value: "all", label: t("history.all"), count: terms.databases.length },
+                            { value: "running", label: t("run.running"), count: running, dot: RUNNING_DOT },
                         ]}
                     />
                 </div>

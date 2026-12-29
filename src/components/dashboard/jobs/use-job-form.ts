@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,7 +8,7 @@ import { toast } from "sonner";
 import { getExcludePatternPresets, getNotificationTemplates } from "@/app/actions/templates";
 import { wrapError } from "@/lib/logging/errors";
 import { logger } from "@/lib/logging/logger";
-import { jobDefaults, jobSchema, parsePgMajorVersion, toJobPayload, type AdapterOption, type JobFormJob, type JobFormValues } from "./job-form-schema";
+import { localizedJobSchema, jobDefaults, parsePgMajorVersion, toJobPayload, type AdapterOption, type JobFormJob, type JobFormValues } from "./job-form-schema";
 
 const log = logger.child({ hook: "use-job-form" });
 
@@ -24,8 +25,9 @@ interface Options {
  * that only backs up such a database, and the native algorithms its version lacks are refused.
  */
 export function useJobForm({ sources, initialData, onSaved }: Options) {
+    const t = useTranslations();
     const form = useForm<JobFormValues>({
-        resolver: zodResolver(jobSchema),
+        resolver: zodResolver(localizedJobSchema(t)),
         defaultValues: jobDefaults(initialData),
         // The form moves to the part with the error itself. Focusing a field in a hidden part fails.
         shouldFocusError: false,
@@ -84,15 +86,15 @@ export function useJobForm({ sources, initialData, onSaved }: Options) {
                 body: JSON.stringify(toJobPayload(values, source?.adapterId)),
             });
             if (res.ok) {
-                toast.success(initialData ? "Changes saved" : "Job created");
+                toast.success(initialData ? t("common.changesSaved") : t("jobs.created"));
                 onSaved();
                 return;
             }
             const body = await res.json().catch(() => null);
-            toast.error(body?.error || "The job could not be saved.");
+            toast.error(body?.error || t("jobs.saveFailed"));
         } catch (error) {
             log.error("Saving a job failed", { jobId: initialData?.id }, wrapError(error));
-            toast.error("The job could not be saved.");
+            toast.error(t("jobs.saveFailed"));
         }
     };
 

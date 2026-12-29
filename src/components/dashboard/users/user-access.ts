@@ -1,3 +1,4 @@
+import { english, localized } from "@/i18n/translate";
 import { AVAILABLE_PERMISSIONS } from "@/lib/auth/permissions";
 import { HOME_TENANT_ID } from "@/lib/tenant/home";
 import type { UserRow, UsersGroup } from "@/services/user/users-types";
@@ -8,11 +9,16 @@ import type { UserRow, UsersGroup } from "@/services/user/users-types";
  * and `roleRefusal` in `lib/auth/account-access.ts`, whose words these are.
  */
 
-export const PLATFORM_ADMIN_ACCOUNT = "Only a platform admin can change the account of a platform admin.";
-export const SHARED_ACCOUNT = "This account also works in other tenants. Only someone who manages the accounts of the platform can change it.";
-export const BEYOND_REACH_ACCOUNT = "This account works in a tenant your platform group does not reach. Only someone who reaches all of its tenants can change it.";
-export const HELD_GROUP_BEYOND_YOU = "This user's group may do more than you may, so only someone who may do all of it changes it.";
-export const ACCOUNT_GROUP_BEYOND_YOU = "This user's group may do more than you may, so only someone who may do all of it can change their account.";
+export const localizedPlatformAdminAccount = localized((t) => t("users.onlyAPlatformAdminCanChange"));
+export const PLATFORM_ADMIN_ACCOUNT = localizedPlatformAdminAccount(english);
+export const localizedSharedAccount = localized((t) => t("users.thisAccountAlsoWorksInOther"));
+export const SHARED_ACCOUNT = localizedSharedAccount(english);
+export const localizedBeyondReachAccount = localized((t) => t("users.thisAccountWorksInATenant"));
+export const BEYOND_REACH_ACCOUNT = localizedBeyondReachAccount(english);
+export const localizedHeldGroupBeyondYou = localized((t) => t("users.thisUserSGroupMayDo"));
+export const HELD_GROUP_BEYOND_YOU = localizedHeldGroupBeyondYou(english);
+export const localizedAccountGroupBeyondYou = localized((t) => t("users.thisUserSGroupMayDoUserAccess"));
+export const ACCOUNT_GROUP_BEYOND_YOU = localizedAccountGroupBeyondYou(english);
 
 /**
  * The groups a tenant offers on the list of every account: its own, since a group belongs to one
@@ -78,11 +84,11 @@ const ALL = AVAILABLE_PERMISSIONS.map((permission) => permission.id);
  * account like the admin of a tenant, one that works in that tenant alone. Either way nobody
  * changes an account whose group may do more than they may, which the server marks `groupBeyond`.
  */
-export function accountLock(user: Pick<UserRow, "superAdmin" | "elsewhere" | "isYou" | "beyondReach" | "groupBeyond">, viewerPlatformAdmin: boolean, managesAccounts = false): string | null {
+export function accountLock(user: Pick<UserRow, "superAdmin" | "elsewhere" | "isYou" | "beyondReach" | "groupBeyond">, viewerPlatformAdmin: boolean, managesAccounts = false, t = english): string | null {
     if (viewerPlatformAdmin || user.isYou) return null;
-    if (user.superAdmin) return PLATFORM_ADMIN_ACCOUNT;
-    const placed = managesAccounts && !user.beyondReach ? null : !user.elsewhere ? null : managesAccounts ? BEYOND_REACH_ACCOUNT : SHARED_ACCOUNT;
-    return placed ?? (user.groupBeyond ? ACCOUNT_GROUP_BEYOND_YOU : null);
+    if (user.superAdmin) return localizedPlatformAdminAccount(t);
+    const placed = managesAccounts && !user.beyondReach ? null : !user.elsewhere ? null : managesAccounts ? localizedBeyondReachAccount(t) : localizedSharedAccount(t);
+    return placed ?? (user.groupBeyond ? localizedAccountGroupBeyondYou(t) : null);
 }
 
 /** What a group lets its members do: every permission for the group with every permission, else the ones DBackup knows. */
@@ -113,9 +119,9 @@ export function groupBeyond(group: GrantedGroup, viewer: GroupViewer): boolean {
 export function groupLock(
     user: Pick<UserRow, "group" | "isYou">,
     groups: readonly (GrantedGroup & { id: string })[],
-    viewer: GroupViewer
+    viewer: GroupViewer, t = english
 ): string | null {
-    if (user.isYou) return "Another admin changes your own group.";
+    if (user.isYou) return t("users.anotherAdminChangesYourOwnGroup");
     const current = user.group ? groups.find((group) => group.id === user.group?.id) : undefined;
-    return current && groupBeyond(current, viewer) ? HELD_GROUP_BEYOND_YOU : null;
+    return current && groupBeyond(current, viewer) ? localizedHeldGroupBeyondYou(t) : null;
 }

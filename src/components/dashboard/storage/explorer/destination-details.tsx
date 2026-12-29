@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Archive, ArrowRight, ArrowUpRight, Building2, Clock, Layers, List, Pencil, RefreshCw, TrendingUp, X } from "lucide-react";
@@ -43,6 +44,7 @@ interface DestinationDetailsProps {
  * backups there.
  */
 export function DestinationDetails({ destination, runs, jobs, destinations, canDelete, canEditAlerts, onClose, onCheckNow, onDelete, onChanged }: DestinationDetailsProps) {
+    const t = useTranslations();
     const [editing, setEditing] = useState(false);
     const entries = useMemo(() => jobsAt(destination.id, runs, jobs), [destination.id, runs, jobs]);
     const newest = entries.reduce<DestinationJob | null>((best, entry) => (entry.newest && (!best?.newest || entry.newest > best.newest) ? entry : best), null);
@@ -58,11 +60,11 @@ export function DestinationDetails({ destination, runs, jobs, destinations, canD
 
     const deleteJob = (entry: DestinationJob) => {
         const targets = runs.filter((run) => run.jobKey === entry.job.key).flatMap((run) => targetsOf(run, [destination.id]));
-        onDelete(targets, `Delete the ${count(targets.length, "backup")} of ${entry.job.name} at ${destination.name}?`);
+        onDelete(targets, t("backups.deleteTheOfAt", { count: count(targets.length, "backup", undefined, t), name: entry.job.name, name3: destination.name }));
     };
 
     return (
-        <section aria-label={`Details of ${destination.name}`} className="scroll-mt-4 space-y-4 md:space-y-6">
+        <section aria-label={t("backups.detailsOf", { name: destination.name })} className="scroll-mt-4 space-y-4 md:space-y-6">
             <div className="flex flex-wrap items-center gap-3">
                 <DestinationTile destination={destination} size="lg" />
                 <div className="min-w-0">
@@ -72,8 +74,8 @@ export function DestinationDetails({ destination, runs, jobs, destinations, canD
                     </div>
                     <p className="truncate text-sm text-muted-foreground">
                         {kindNames.get(destination.adapterId) ?? destination.adapterId}
-                        {destination.airGapped && " · air-gapped"}
-                        {destination.provider && ` · provided by ${destination.provider}`} · {count(entries.length, "job")} with backups here
+                        {destination.airGapped && t("backups.airGapped")}
+                        {destination.provider && t("common.providedBy", { providerName: destination.provider })} · {count(entries.length, "job", undefined, t)} {t("backups.withBackupsHere")}
                     </p>
                     <TenantLine name={inTenant?.name ?? null} className="mt-0.5" />
                 </div>
@@ -81,32 +83,32 @@ export function DestinationDetails({ destination, runs, jobs, destinations, canD
                     {inTenant && (
                         <Button variant="outline" size="sm" className="min-w-0" onClick={() => openRecord(inTenant.tenantId, destinationHref(destination.id), () => undefined)}>
                             <Building2 />
-                            <span className="truncate">Open in {inTenant.name}</span>
+                            <span className="truncate">{t("common.openInDestinationDetails")} {inTenant.name}</span>
                         </Button>
                     )}
                     <Button variant="outline" size="sm" asChild>
                         <Link href={`/dashboard/backups?at=${encodeURIComponent(destination.id)}`}>
                             <ArrowRight />
-                            Open backups
+                            {t("history.backups")}
                         </Link>
                     </Button>
                     <Button variant="outline" size="sm" onClick={onCheckNow}>
                         <RefreshCw />
-                        Check now
+                        {t("backups.checkNow")}
                     </Button>
                     {canEditAlerts && (
                         <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                             <Pencil />
-                            Edit alerts
+                            {t("backups.editAlerts")}
                         </Button>
                     )}
                     <Button variant="outline" size="sm" asChild>
                         <Link href="/dashboard/connections?tab=destinations">
                             <ArrowUpRight />
-                            Open connection
+                            {t("common.openConnection")}
                         </Link>
                     </Button>
-                    <Button variant="ghost" size="icon" className="size-8" aria-label="Hide the details" onClick={onClose}>
+                    <Button variant="ghost" size="icon" className="size-8" aria-label={t("backups.hideTheDetails")} onClick={onClose}>
                         <X />
                     </Button>
                 </div>
@@ -120,32 +122,32 @@ export function DestinationDetails({ destination, runs, jobs, destinations, canD
             <ExplorerStrip
                 cells={[
                     {
-                        label: "Stored",
+                        label: t("common.stored"),
                         icon: Layers,
                         value: size,
                         unit,
-                        extra: share !== null ? `${Math.round(share * 100)} % of ${formatBytes(destination.alerts.storageLimit.bytes)}` : "no limit set",
+                        extra: share !== null ? t("backups.of", { value: Math.round(share * 100), size: formatBytes(destination.alerts.storageLimit.bytes) }) : t("backups.noLimitSetDestinationDetails"),
                         tone: share !== null && share >= 1 ? "warning" : undefined,
                     },
                     {
-                        label: "Last 7 days",
+                        label: t("common.last7Days"),
                         icon: TrendingUp,
-                        value: destination.growth === null ? "-" : destination.growth === 0 ? "No change" : signedBytes(destination.growth),
-                        extra: destination.growth === null ? "not measured a week ago" : "grown by",
+                        value: destination.growth === null ? "-" : destination.growth === 0 ? t("common.noChange") : signedBytes(destination.growth),
+                        extra: destination.growth === null ? t("backups.notMeasuredAWeekAgo") : t("backups.grownBy"),
                     },
-                    { label: "Backups", icon: Archive, value: destination.count.toLocaleString(), extra: `of ${count(entries.length, "job")}` },
+                    { label: t("nav.backups"), icon: Archive, value: destination.count.toLocaleString(), extra: t("common.ofConnectionStrip", { count: count(entries.length, "job", undefined, t) }) },
                     {
-                        label: "Newest",
+                        label: t("backups.newest"),
                         icon: Clock,
                         value: newest?.newest ? <RelativeTime date={newest.newest} /> : "-",
                         extra: newest ? newest.job.name : undefined,
                     },
                     {
-                        label: "List",
+                        label: t("backups.list"),
                         icon: List,
                         value: behind ? "Old" : destination.listedAt ? <RelativeTime date={destination.listedAt} /> : "-",
                         tone: behind ? "warning" : undefined,
-                        extra: destination.listError ? "the last listing failed" : "compared with the storage",
+                        extra: destination.listError ? t("backups.theLastListingFailed") : t("backups.comparedWithTheStorage"),
                     },
                 ]}
             />

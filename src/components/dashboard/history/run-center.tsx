@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ interface RunCenterProps {
  * verification every copy they checked, and the whole log as the second tab.
  */
 export function RunCenter({ run, now, speed, picked, onPick, focused, onFocus, className }: RunCenterProps) {
+    const t = useTranslations();
     const [tab, setTab] = useState<"first" | "log">("first");
     const lines = run.steps.reduce((sum, step) => sum + step.lines.length, 0);
 
@@ -40,10 +42,10 @@ export function RunCenter({ run, now, speed, picked, onPick, focused, onFocus, c
         <Tabs value={tab} onValueChange={(value) => setTab(value as "first" | "log")}>
             <TabsList className="h-8">
                 <TabsTrigger value="first" className="px-2.5 text-xs">
-                    {run.checks ? <>Copies <span className="ml-1 font-normal text-muted-foreground">{run.checks.copies.length.toLocaleString()}</span></> : "Summary"}
+                    {run.checks ? <>{t("common.copies")} <span className="ml-1 font-normal text-muted-foreground">{run.checks.copies.length.toLocaleString()}</span></> : t("history.summary")}
                 </TabsTrigger>
                 <TabsTrigger value="log" className="px-2.5 text-xs">
-                    Log <span className="ml-1 font-normal text-muted-foreground">{lines.toLocaleString()} {lines === 1 ? "line" : "lines"}</span>
+                    {t("run.log")} <span className="ml-1 font-normal text-muted-foreground">{lines.toLocaleString()} {t.unit(lines, "line", "lines")}</span>
                 </TabsTrigger>
             </TabsList>
         </Tabs>

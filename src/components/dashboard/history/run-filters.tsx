@@ -1,12 +1,14 @@
 "use client";
 
+import { english, localized } from "@/i18n/translate";
+import { starterLabel } from "./starter-label";
 import { Archive, Clock, KeyRound, RotateCcw, ShieldCheck, UserRound } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import type { DataTableFilterableColumn } from "@/components/ui/data-table";
 import type { RunJobOption, RunPage, RunRow, RunStarterOption } from "@/services/history/run-types";
-import { TYPE_GROUPS, TYPE_LABELS } from "./run-format";
+import { localizedTypeGroups, localizedTypeLabels } from "./run-format";
 
-const UNAVAILABLE = "No runs with the other filters";
+const localizedUnavailable = localized((t) => t("history.noRunsWithTheOtherFilters"));
 const TYPE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
     Backup: Archive,
     Restore: RotateCcw,
@@ -40,21 +42,21 @@ function jobOptions(jobs: RunJobOption[], tenant: RunTenantFilter | null) {
  * and who started it, and in All tenants the tenant. The numbers come from the server, which
  * counts under the other filters, the tenants included, since the list is paged there.
  */
-export function runFilters(page: RunPage | null, tenant: RunTenantFilter | null = null): DataTableFilterableColumn<RunRow>[] {
+export function runFilters(page: RunPage | null, tenant: RunTenantFilter | null = null, t = english): DataTableFilterableColumn<RunRow>[] {
     const facets = page?.facets;
-    const shared = { note: "The numbers count the runs", unavailableLabel: UNAVAILABLE };
-    const types = [...new Set([...Object.keys(TYPE_LABELS), ...Object.keys(facets?.type ?? {})])];
+    const shared = { note: t("history.theNumbersCountTheRuns"), unavailableLabel: localizedUnavailable(t) };
+    const types = [...new Set([...Object.keys(localizedTypeLabels(t)), ...Object.keys(facets?.type ?? {})])];
     return [
         {
             id: "type",
-            title: "Type",
+            title: t("common.type"),
             ...shared,
             options: types.map((type) => {
                 const Icon = TYPE_ICONS[type] ?? Archive;
                 return {
                     value: type,
-                    label: TYPE_LABELS[type] ?? type,
-                    group: TYPE_GROUPS[type] ?? "System tasks",
+                    label: localizedTypeLabels(t)[type] ?? type,
+                    group: localizedTypeGroups(t)[type] ?? t("common.systemTasks"),
                     lead: <Icon className="size-4 shrink-0 text-muted-foreground" />,
                     count: facets?.type[type] ?? 0,
                 };
@@ -62,7 +64,7 @@ export function runFilters(page: RunPage | null, tenant: RunTenantFilter | null 
         },
         {
             id: "job",
-            title: "Job",
+            title: t("common.job"),
             ...shared,
             options: jobOptions(page?.jobs ?? [], tenant).map(({ job, group }) => ({
                 value: job.id,
@@ -74,15 +76,15 @@ export function runFilters(page: RunPage | null, tenant: RunTenantFilter | null 
         },
         {
             id: "by",
-            title: "Started by",
-            heading: "Filter by who started it",
+            title: t("history.starter"),
+            heading: t("common.filterByWhoStartedIt"),
             ...shared,
             options: (page?.starters ?? []).map((starter) => {
                 const Icon = STARTER_ICONS[starter.group];
                 return {
                     value: starter.value,
-                    label: starter.label,
-                    group: starter.group,
+                    label: starterLabel(starter.value, starter.label, t),
+                    group: t.schema(starter.group),
                     lead: Icon ? <Icon className="size-4 shrink-0 text-muted-foreground" /> : undefined,
                     count: facets?.starter[starter.value] ?? 0,
                 };

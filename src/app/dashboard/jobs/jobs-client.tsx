@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarClock, Plus } from "lucide-react";
@@ -71,9 +72,10 @@ const jobHref = (job: JobListItem) => `/dashboard/jobs?job=${encodeURIComponent(
 const VIEWS: ViewMode[] = ["table", "cards", "timeline", "upcoming"];
 
 function LoadingList() {
+    const t = useTranslations();
     return (
         <div className={cn("space-y-3 rounded-xl border bg-card p-4 shadow-sm", JOIN_END)} aria-busy="true">
-            <span className="sr-only">Loading jobs</span>
+            <span className="sr-only">{t("jobs.loadingJobs")}</span>
             <div className="flex gap-2">
                 <Skeleton className="h-8 w-60" />
                 <Skeleton className="h-8 w-24" />
@@ -88,6 +90,7 @@ function LoadingList() {
 export function JobsClient({
     canManage, canExecute, canViewHistory, canViewStorage, sources, destinations, notificationChannels, encryptionProfiles, initialLayout, initialView,
 }: JobsClientProps) {
+    const t = useTranslations();
     const router = useRouter();
     const { runJob, startingJobId } = useRunJob("jobs");
     const layout = useTableLayout(JOBS_TABLE_ID, initialLayout);
@@ -122,9 +125,9 @@ export function JobsClient({
             .then((result) => result.success)
             .catch(() => false)
             .then((saved) => {
-                if (!saved) toast.error("Your view could not be saved.");
+                if (!saved) toast.error(t("common.yourViewCouldNotBeSaved"));
             });
-    }, []);
+    }, [t]);
 
     const run = useCallback(async (job: JobListItem) => {
         await runJob(job.id, job.name);
@@ -136,13 +139,13 @@ export function JobsClient({
             const result = await requestBulk("/api/jobs/bulk", { action: job.enabled ? "disable" : "enable", ids: [job.id] });
             // The bulk endpoint reports a job it could not change instead of failing the request.
             const failure = result.failed[0];
-            if (failure) toast.error(failure.error || "The job could not be changed.");
-            else toast.success(job.enabled ? `${job.name} paused` : `${job.name} runs on its schedule again`);
+            if (failure) toast.error(failure.error || t("jobs.theJobCouldNotBeChanged"));
+            else toast.success(job.enabled ? t("jobs.paused", { name: job.name }) : t("jobs.runsOnItsScheduleAgain", { name: job.name }));
             void reload();
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "The job could not be changed.");
+            toast.error(error instanceof Error ? error.message : t("jobs.theJobCouldNotBeChanged"));
         }
-    }, [reload]);
+    }, [reload, t]);
 
     const shownNames = useMemo(() => jobs.map((job) => job.name), [jobs]);
     const { start: startClone, cloningId, dialog: cloneDialog } = useJobClone(shownNames, () => void reload());
@@ -163,8 +166,8 @@ export function JobsClient({
     const openNewForm = useCallback(() => openForm(null), [openForm]);
     const newJob = useNewInTenant({
         canCreate: canManage,
-        title: "New job",
-        description: "A job belongs to one tenant, pick the one it runs in.",
+        title: t("common.newJob"),
+        description: t("jobs.aJobBelongsToOneTenant"),
         href: "/dashboard/jobs?new=1",
         onCreate: openNewForm,
     });
@@ -175,29 +178,29 @@ export function JobsClient({
         onRun: canExecute && !inPanel ? () => void run(job) : undefined,
         onOpenLastRun: canViewHistory && job.overview.lastRun ? () => router.push(runHref(job.overview.lastRun!.id, "jobs")) : undefined,
         backups: canViewStorage
-            ? [{ label: "Open backups", onSelect: () => router.push(`/dashboard/backups?job=${encodeURIComponent(job.id)}`) }]
+            ? [{ label: t("history.backups"), onSelect: () => router.push(`/dashboard/backups?job=${encodeURIComponent(job.id)}`) }]
             : [],
         onApiTrigger: canExecute ? () => setApiTrigger({ id: job.id, name: job.name }) : undefined,
         openInTenant: inAllTenants && tenantNameOf(job.tenantId)
-            ? { label: `Open in ${tenantNameOf(job.tenantId)}`, onSelect: () => openDetails(job) }
+            ? { label: t("common.openIn", { tenantNameOf: tenantNameOf(job.tenantId) }), onSelect: () => openDetails(job) }
             : undefined,
         onEdit: canManage && !inPanel ? () => openForm(job) : undefined,
         onClone: canManage ? () => startClone(job) : undefined,
         toggle: canManage ? { paused: !job.enabled, onSelect: () => void toggle(job) } : undefined,
         onDelete: canManage ? () => setDeletingId(job.id) : undefined,
         busy: startingJobId === job.id || cloningId === job.id,
-    }), [canExecute, canViewHistory, canViewStorage, canManage, run, toggle, openForm, startClone, router, startingJobId, cloningId, inAllTenants, tenantNameOf, openDetails]);
+    }), [canExecute, canViewHistory, canViewStorage, canManage, run, toggle, openForm, startClone, router, startingJobId, cloningId, inAllTenants, tenantNameOf, openDetails, t]);
 
     const renderActions = useCallback(
         (job: JobListItem) => <JobRowActions name={job.name} starting={startingJobId === job.id} {...handlers(job)} />,
         [handlers, startingJobId]
     );
-    const columns = useMemo(() => withTenantColumn(jobColumns({ renderActions, onOpen: openDetails }), tenant.column), [renderActions, openDetails, tenant.column]);
+    const columns = useMemo(() => withTenantColumn(jobColumns({ renderActions, onOpen: openDetails }, t), tenant.column), [renderActions, openDetails, tenant.column, t]);
     // The numbers of the Tenant filter come from the server, which counts under the search and the quick filter.
     const tenantCounts = page?.tenants;
     const filterableColumns = useMemo(() => (tenant.filter ? [withTenantCounts(tenant.filter, tenantCounts)] : []), [tenant.filter, tenantCounts]);
     const trash = useTrash("job", reload);
-    const bulkActions = useMemo(() => jobBulkActions(canManage, trash), [canManage, trash]);
+    const bulkActions = useMemo(() => jobBulkActions(canManage, trash, t), [canManage, trash, t]);
 
     // A deleted job has no row left to show, so its panel closes with it.
     const detailsJob = details ? jobOf(details.id) : null;
@@ -210,7 +213,7 @@ export function JobsClient({
                 between kinds of connections. The filters of the list sit beside its search. */}
             <PageHead>
                 <Tabs value="jobs" className="min-w-0 flex-1">
-                    <PageTabs tabs={[{ value: "jobs", label: "Jobs", icon: CalendarClock, attention: page ? jobsAttention(page.stats) : undefined }]} value="jobs" onValueChange={() => undefined} label="Job list" />
+                    <PageTabs tabs={[{ value: "jobs", label: t("nav.jobs"), icon: CalendarClock, attention: page ? jobsAttention(page.stats, t) : undefined }]} value="jobs" onValueChange={() => undefined} label={t("jobs.jobList")} />
                 </Tabs>
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                     {/* Hidden by CSS rather than by the measured screen, so it never pops in after loading. */}
@@ -218,9 +221,9 @@ export function JobsClient({
                         <ViewSwitch value={view} onChange={changeView} views={VIEWS} />
                     </div>
                     {newJob.available && (
-                        <Button tone="create" onClick={newJob.start} aria-label="New job">
+                        <Button tone="create" onClick={newJob.start} aria-label={t("common.newJob")}>
                             <Plus />
-                            <span className="hidden sm:inline">New job</span>
+                            <span className="hidden sm:inline">{t("common.newJob")}</span>
                         </Button>
                     )}
                 </div>
@@ -231,9 +234,9 @@ export function JobsClient({
             ) : page.stats.total === 0 ? (
                 <ListEmpty
                     icon={CalendarClock}
-                    title="No backup jobs yet"
-                    description="A job backs up a database or folders on a schedule and keeps the backups where you say."
-                    action={newJob.available ? { label: "New job", onClick: newJob.start } : undefined}
+                    title={t("common.noBackupJobsYet")}
+                    description={t("jobs.aJobBacksUpADatabase")}
+                    action={newJob.available ? { label: t("common.newJob"), onClick: newJob.start } : undefined}
                 />
             ) : (
                 <>
@@ -243,7 +246,7 @@ export function JobsClient({
                         columns={columns}
                         data={jobs}
                         searchKey="name"
-                        searchPlaceholder="Search jobs"
+                        searchPlaceholder={t("common.searchJobs")}
                         filterableColumns={filterableColumns}
                         manualPagination
                         manualFiltering

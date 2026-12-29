@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useEffect, useId, useState } from "react";
 import { KeyRound } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -26,12 +28,12 @@ export interface ExistingEntry {
     encryptedOnly?: boolean;
 }
 
-export function toEntry(config: AdapterConfig): ExistingEntry {
+export function toEntry(config: AdapterConfig, t = english): ExistingEntry {
     const type = getAdapterDefinition(config.adapterId)?.name ?? config.adapterId;
     // Where a connection another tenant shares points stays with that tenant.
     if (config.provided) {
         const encryptedOnly = config.provided.encryptedOnly && config.type === "storage";
-        const detail = `${type} · provided by ${config.provided.providerName}${encryptedOnly ? " · only encrypted backups" : ""}`;
+        const detail = t("setup.providedBy", { type, providerName: config.provided.providerName, detail: encryptedOnly ? t("setup.onlyEncryptedBackups") : "" });
         return { id: config.id, name: config.name, adapterId: config.adapterId, detail, ...(encryptedOnly ? { encryptedOnly } : {}) };
     }
     const address = connectionAddress(config.adapterId, config.config);
@@ -43,6 +45,7 @@ export function toEntry(config: AdapterConfig): ExistingEntry {
  * the user may not read, counts as empty, so the step simply offers nothing to pick.
  */
 export function useExistingConnections(url: string): ExistingEntry[] | null {
+    const t = useTranslations();
     const [entries, setEntries] = useState<ExistingEntry[] | null>(null);
 
     useEffect(() => {
@@ -50,7 +53,7 @@ export function useExistingConnections(url: string): ExistingEntry[] | null {
         fetch(url)
             .then((res) => (res.ok ? res.json() : []))
             .then((items: unknown) => {
-                if (active) setEntries(Array.isArray(items) ? (items as AdapterConfig[]).map(toEntry) : []);
+                if (active) setEntries(Array.isArray(items) ? (items as AdapterConfig[]).map((item) => toEntry(item, t)) : []);
             })
             .catch((error: unknown) => {
                 log.warn("Existing connections could not be loaded", { url }, wrapError(error));
@@ -59,7 +62,7 @@ export function useExistingConnections(url: string): ExistingEntry[] | null {
         return () => {
             active = false;
         };
-    }, [url]);
+    }, [url, t]);
 
     return entries;
 }

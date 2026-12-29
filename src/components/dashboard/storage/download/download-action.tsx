@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Download, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CodeBlock } from "@/components/ui/code-block";
@@ -39,6 +40,7 @@ interface DownloadActionProps {
  * browser or as a command for another host with a link that works for one download.
  */
 export function DownloadAction(props: DownloadActionProps) {
+    const t = useTranslations();
     const { title, note, where, onWhere, tool, onTool, blocked, hereLabel, onHere, link, onLink, canDownload, fileName } = props;
     const usable = !!link.url && !link.expired && !link.fetched;
     const command = commandFor(tool, link.url, link.fileName ?? fileName);
@@ -51,9 +53,9 @@ export function DownloadAction(props: DownloadActionProps) {
                         <p className="truncate text-sm font-semibold">{title}</p>
                         <p className="text-xs text-muted-foreground">{note}</p>
                     </div>
-                    <TabsList className="h-8" aria-label="Where the download goes">
-                        <TabsTrigger value="here" className="px-2.5 text-xs">This computer</TabsTrigger>
-                        <TabsTrigger value="server" className="px-2.5 text-xs">A server</TabsTrigger>
+                    <TabsList className="h-8" aria-label={t("download.whereTheDownloadGoes")}>
+                        <TabsTrigger value="here" className="px-2.5 text-xs">{t("download.thisComputer")}</TabsTrigger>
+                        <TabsTrigger value="server" className="px-2.5 text-xs">{t("download.aServer")}</TabsTrigger>
                     </TabsList>
                 </div>
             </Tabs>
@@ -64,12 +66,12 @@ export function DownloadAction(props: DownloadActionProps) {
                         <Download />
                         {hereLabel}
                     </Button>
-                    <p className="min-w-0 flex-1 text-xs text-muted-foreground">{blocked ?? "Your browser saves it like any other download."}</p>
+                    <p className="min-w-0 flex-1 text-xs text-muted-foreground">{blocked ?? t("download.yourBrowserSavesItLikeAny")}</p>
                 </div>
             ) : (
                 <div className="space-y-3">
                     <Tabs value={tool} onValueChange={(value) => onTool(value as Tool)} className="gap-0">
-                        <TabsList className="h-8" aria-label="The tool of the command">
+                        <TabsList className="h-8" aria-label={t("download.theToolOfTheCommand")}>
                             {TOOLS.map((entry) => (
                                 <TabsTrigger key={entry.value} value={entry.value} className="px-2.5 text-xs">
                                     {entry.label}
@@ -77,8 +79,8 @@ export function DownloadAction(props: DownloadActionProps) {
                             ))}
                         </TabsList>
                     </Tabs>
-                    <LinkLine link={link} canDownload={canDownload} holder="the command" onCreate={onLink} blocked={blocked} />
-                    <CodeBlock name="on the server" code={command} language={tool === "powershell" ? "powershell" : "bash"} icon={<Terminal />} mark={commandMark(link.url, usable)} />
+                    <LinkLine link={link} canDownload={canDownload} holder={t("download.theCommand")} onCreate={onLink} blocked={blocked} />
+                    <CodeBlock name={t("download.serverCommand")} code={command} language={tool === "powershell" ? "powershell" : "bash"} icon={<Terminal />} mark={commandMark(link.url, usable)} />
                 </div>
             )}
         </div>

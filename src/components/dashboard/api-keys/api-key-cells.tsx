@@ -1,11 +1,14 @@
 "use client";
 
+import { permissionLine } from "@/i18n/access";
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { KeyRound } from "lucide-react";
 import { UserAvatar, YouTag } from "@/components/dashboard/users/user-cells";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
 import { Badge } from "@/components/ui/badge";
 import { DateDisplay } from "@/components/utils/date-display";
-import { accessLine, summarizeAccess } from "@/lib/auth/access-summary";
+import { summarizeAccess } from "@/lib/auth/access-summary";
 import { cn } from "@/lib/utils";
 import { runsOutSoon, type ApiKeyRow } from "@/services/auth/api-keys-types";
 
@@ -21,7 +24,7 @@ export function KeyTile({ size = "md" }: { size?: keyof typeof TILE_SIZES }) {
 }
 
 /** What a key may do right now in one line, like "Runs jobs, reads their history". */
-export const keyLine = (key: Pick<ApiKeyRow, "effective">) => (key.effective.length === 0 ? "Nothing right now" : accessLine(summarizeAccess(key.effective)));
+export const keyLine = (key: Pick<ApiKeyRow, "effective">, t = english) => (key.effective.length === 0 ? t("apikeys.nothingRightNow") : permissionLine(summarizeAccess(key.effective), t));
 
 /** "dbackup_4f1a9c0e...", in mono since it is part of a secret. */
 export function PrefixText({ prefix, className }: { prefix: string; className?: string }) {
@@ -30,9 +33,10 @@ export function PrefixText({ prefix, className }: { prefix: string; className?: 
 
 /** A key of the home tenant that manages the tenants or the accounts of the platform, beyond the tenant it was made in. */
 export function PlatformKeyTag() {
+    const t = useTranslations();
     return (
-        <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[11px] font-normal text-muted-foreground" title="Manages the tenants or the accounts of the platform, as far as its owner reaches">
-            Platform
+        <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[11px] font-normal text-muted-foreground" title={t("apikeys.managesTheTenantsOrTheAccounts")}>
+            {t("common.platform")}
         </Badge>
     );
 }
@@ -78,26 +82,28 @@ export function OwnerCell({ apiKey }: { apiKey: ApiKeyRow }) {
 
 /** Enabled in green, running out soon in amber, expired in red, disabled in gray. */
 export function StateBadge({ apiKey, now }: { apiKey: ApiKeyRow; now: number }) {
-    if (apiKey.state === "expired") return <Badge variant="outline" className="border-destructive/30 bg-destructive/10 text-destructive-text">Expired</Badge>;
-    if (apiKey.state === "disabled") return <Badge variant="secondary" className="text-muted-foreground">Disabled</Badge>;
+    const t = useTranslations();
+    if (apiKey.state === "expired") return <Badge variant="outline" className="border-destructive/30 bg-destructive/10 text-destructive-text">{t("common.expired")}</Badge>;
+    if (apiKey.state === "disabled") return <Badge variant="secondary" className="text-muted-foreground">{t("common.disabled")}</Badge>;
     if (apiKey.expiresAt && runsOutSoon(apiKey, now)) {
         return (
             <Badge variant="outline" className="border-warning/30 bg-warning/10 whitespace-nowrap text-warning">
-                Runs out <RelativeTime date={apiKey.expiresAt} />
+                {t("common.runsOut")} <RelativeTime date={apiKey.expiresAt} />
             </Badge>
         );
     }
-    return <Badge variant="outline" className="border-success/30 bg-success/10 text-success">Enabled</Badge>;
+    return <Badge variant="outline" className="border-success/30 bg-success/10 text-success">{t("common.enabled")}</Badge>;
 }
 
 /** When the key was last used, with the job it last started. */
 export function LastUsedCell({ apiKey }: { apiKey: ApiKeyRow }) {
+    const t = useTranslations();
     if (!apiKey.lastUsedAt) {
         return (
             <div className="min-w-0 text-sm">
-                <div className="text-muted-foreground">never</div>
+                <div className="text-muted-foreground">{t("common.neverApiKeyCells")}</div>
                 <div className="truncate text-xs text-muted-foreground">
-                    made <DateDisplay date={apiKey.createdAt} format="P" />
+                    {t("common.madeApiKeyCells")} <DateDisplay date={apiKey.createdAt} format="P" />
                 </div>
             </div>
         );
@@ -105,14 +111,15 @@ export function LastUsedCell({ apiKey }: { apiKey: ApiKeyRow }) {
     return (
         <div className="min-w-0 text-sm">
             <RelativeTime date={apiKey.lastUsedAt} className="whitespace-nowrap" />
-            {apiKey.lastRun?.job && <div className="truncate text-xs text-muted-foreground">started {apiKey.lastRun.job}</div>}
+            {apiKey.lastRun?.job && <div className="truncate text-xs text-muted-foreground">{t("apikeys.started")} {apiKey.lastRun.job}</div>}
         </div>
     );
 }
 
 /** When the key runs out, or ran out. */
 export function ExpiryCell({ apiKey }: { apiKey: ApiKeyRow }) {
-    if (!apiKey.expiresAt) return <span className="text-sm text-muted-foreground">never</span>;
+    const t = useTranslations();
+    if (!apiKey.expiresAt) return <span className="text-sm text-muted-foreground">{t("common.neverApiKeyCells")}</span>;
     return (
         <div className="min-w-0 text-sm">
             <RelativeTime date={apiKey.expiresAt} className="whitespace-nowrap" />

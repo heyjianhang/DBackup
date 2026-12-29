@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Fingerprint, Loader2 } from "lucide-react";
 import { ProviderLogo } from "@/components/oidc/provider-logo";
@@ -19,7 +20,9 @@ export function LoginHeading({ title, sub }: { title: string; sub?: React.ReactN
 }
 
 /** The heading of a step with a way back, like the steps of the first start. */
-export function BackHeading({ title, sub, onBack, backLabel = "Back to the start" }: { title: string; sub: string; onBack: () => void; backLabel?: string }) {
+export function BackHeading({ title, sub, onBack, backLabel: backLabelProp }: { title: string; sub: string; onBack: () => void; backLabel?: string }) {
+    const t = useTranslations();
+    const backLabel = backLabelProp ?? t("auth.backToTheStart");
     return (
         <div className="flex items-start gap-3">
             <Button type="button" variant="ghost" size="icon-sm" className="mt-0.5 shrink-0" onClick={onBack} aria-label={backLabel}>
@@ -56,15 +59,18 @@ export function LoginNote({ title, children }: { title: string; children: React.
 }
 
 export function ProviderButton({ provider, onClick, disabled }: { provider: LoginProvider; onClick: () => void; disabled?: boolean }) {
+    const t = useTranslations();
     return (
         <Button type="button" variant="outline" size="lg" className="w-full" onClick={onClick} disabled={disabled}>
             <ProviderLogo adapterId={provider.adapterId} className="size-4.5" />
-            Continue with {provider.name}
+            {t("auth.continueWith")} {provider.name}
         </Button>
     );
 }
 
-export function PasskeyButton({ label = "Sign in with a passkey", onClick, disabled, busy, primary = false }: { label?: string; onClick: () => void; disabled?: boolean; busy?: boolean; primary?: boolean }) {
+export function PasskeyButton({ label: labelProp, onClick, disabled, busy, primary = false }: { label?: string; onClick: () => void; disabled?: boolean; busy?: boolean; primary?: boolean }) {
+    const t = useTranslations();
+    const label = labelProp ?? t("common.signInWithAPasskey");
     return (
         <Button type="button" variant={primary ? "default" : "outline"} size="lg" className="w-full" onClick={onClick} disabled={disabled || busy}>
             {busy ? <Loader2 className="animate-spin" /> : <Fingerprint />}
@@ -74,15 +80,17 @@ export function PasskeyButton({ label = "Sign in with a passkey", onClick, disab
 }
 
 export function ForgotHint() {
+    const t = useTranslations();
     return (
         <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
-            Forgot your password? An admin of this DBackup resets it under Users &amp; Groups.
+            {t("auth.forgotYourPasswordAnAdminOf")}
         </p>
     );
 }
 
 /** A password field with a button that shows what was typed. */
 export function PasswordInput({ className, ...props }: React.ComponentProps<typeof Input>) {
+    const t = useTranslations();
     const [shown, setShown] = useState(false);
     return (
         <div className="relative">
@@ -90,7 +98,7 @@ export function PasswordInput({ className, ...props }: React.ComponentProps<type
             <button
                 type="button"
                 onClick={() => setShown((current) => !current)}
-                aria-label={shown ? "Hide the password" : "Show the password"}
+                aria-label={shown ? t("common.hideThePassword") : t("common.showThePassword")}
                 aria-pressed={shown}
                 className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
             >

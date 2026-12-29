@@ -1,5 +1,6 @@
 "use client"
 
+import { useTranslations } from "@/i18n/client";
 import { usePathname } from "next/navigation"
 import { ChevronRight, Globe } from "lucide-react"
 import Link from "next/link"
@@ -23,10 +24,11 @@ interface HeaderProps {
 
 /** The bar on top of every page: the sidebar toggle and where you are, the search in the middle, the guides, GitHub and the update on the right. */
 export function Header({ updateAvailable, currentVersion, latestVersion, apple, userId, tenantName }: HeaderProps) {
+    const t = useTranslations();
     const pathname = usePathname()
     // The field in the middle and, below lg, the button in the group on the right open the same search.
     const [searchOpen, setSearchOpen] = React.useState(false)
-    const crumbs = breadcrumbs(pathname, tenantName)
+    const crumbs = breadcrumbs(pathname, tenantName, t)
 
     return (
         // Three columns, the outer ones as wide as each other, so the search sits in the middle of the page.
@@ -34,7 +36,7 @@ export function Header({ updateAvailable, currentVersion, latestVersion, apple, 
             <div className="flex min-w-0 items-center gap-3">
                 <SidebarTrigger className="-ml-1 text-muted-foreground hover:text-foreground" />
                 <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
-                <nav aria-label="Breadcrumb" className="flex min-w-0 items-center text-[13px] text-muted-foreground">
+                <nav aria-label={t("layout.breadcrumb")} className="flex min-w-0 items-center text-[13px] text-muted-foreground">
                     {crumbs.map((crumb, index) => {
                         const isLast = index === crumbs.length - 1
                         const name = crumb.platform ? (

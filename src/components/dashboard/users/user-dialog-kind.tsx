@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import type { UseFormReturn } from "react-hook-form";
 import { createPlatformUser } from "@/app/actions/auth/platform-group";
 import { createUser } from "@/app/actions/auth/user";
@@ -16,10 +18,10 @@ import type { Values } from "./user-dialog-schema";
  * platform group, Platform admin included, and needs no tenant.
  */
 
-const KIND_OPTIONS: ModeOption[] = [
-    { value: "tenant", title: "Works in a tenant", description: "Like the people of a customer, with a group in the tenant they work in" },
-    { value: "platform", title: "Runs the platform", description: "Of the MSP, with a platform group like Platform admin, in no tenant" },
-];
+const localizedKindOptions = localized<ModeOption[]>((t) => [
+    { value: "tenant", title: t("users.worksInATenant"), description: t("users.likeThePeopleOfACustomer") },
+    { value: "platform", title: t("users.runsThePlatform"), description: t("users.ofTheMSPWithAPlatform") },
+]);
 
 interface AccountKindFieldsProps {
     form: UseFormReturn<Values>;
@@ -31,6 +33,7 @@ interface AccountKindFieldsProps {
 
 /** The pick of the kind of a new account, and its platform group for an account of the platform. */
 export function AccountKindFields({ form, kind, model, disabled }: AccountKindFieldsProps) {
+    const t = useTranslations();
     return (
         <>
             <FormField
@@ -38,9 +41,9 @@ export function AccountKindFields({ form, kind, model, disabled }: AccountKindFi
                 name="kind"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Who it is for</FormLabel>
+                        <FormLabel>{t("users.whoItIsFor")}</FormLabel>
                         <FormControl>
-                            <ChoiceCards value={field.value} onValueChange={field.onChange} options={KIND_OPTIONS} disabled={disabled} />
+                            <ChoiceCards value={field.value} onValueChange={field.onChange} options={localizedKindOptions(t)} disabled={disabled} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -52,7 +55,7 @@ export function AccountKindFields({ form, kind, model, disabled }: AccountKindFi
                     name="platform"
                     render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Platform group</FormLabel>
+                            <FormLabel>{t("common.platformGroupUserPlatformGroup")}</FormLabel>
                             <FormControl>
                                 <PlatformGroupPick
                                     user={{ platformGroup: null }}
@@ -67,8 +70,8 @@ export function AccountKindFields({ form, kind, model, disabled }: AccountKindFi
                             </FormControl>
                             <FormDescription>
                                 {field.value
-                                    ? `${platformGroupNote({ superAdmin: field.value === PLATFORM_ADMIN_GROUP_ID }, model?.groups.find((group) => group.id === field.value))} Add a tenant with Edit when they also work in one.`
-                                    : "What they may do on the platform and in which tenants. Add a tenant with Edit when they also work in one."}
+                                    ? t("users.addATenantWithEditWhen", { platformGroupNote: platformGroupNote({ superAdmin: field.value === PLATFORM_ADMIN_GROUP_ID }, model?.groups.find((group) => group.id === field.value), t) })
+                                    : t("users.whatTheyMayDoOnThe")}
                             </FormDescription>
                             <FormMessage />
                         </FormItem>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useMayAdd } from "@/components/tenant/tenant-view";
 import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
@@ -43,15 +45,15 @@ export interface ApiKeysTabHandle {
 
 type Quick = "all" | "active" | "soon" | "disabled" | "expired";
 
-const QUICK: { value: Quick; label: string; keep: (key: ApiKeyRow, now: number) => boolean }[] = [
-    { value: "all", label: "All", keep: () => true },
-    { value: "active", label: "Active", keep: (key) => key.state === "enabled" },
-    { value: "soon", label: "Runs out soon", keep: runsOutSoon },
-    { value: "disabled", label: "Disabled", keep: (key) => key.state === "disabled" },
-    { value: "expired", label: "Expired", keep: (key) => key.state === "expired" },
-];
+const localizedQuick = localized<{ value: Quick; label: string; keep: (key: ApiKeyRow, now: number) => boolean }[]>((t) => [
+    { value: "all", label: t("history.all"), keep: () => true },
+    { value: "active", label: t("common.active"), keep: (key) => key.state === "enabled" },
+    { value: "soon", label: t("apikeys.runsOutSoon"), keep: runsOutSoon },
+    { value: "disabled", label: t("common.disabled"), keep: (key) => key.state === "disabled" },
+    { value: "expired", label: t("common.expired"), keep: (key) => key.state === "expired" },
+]);
 
-const RAN_OUT = "Ran out, edit it to give it a new end";
+const localizedRanOut = localized((t) => t("apikeys.ranOutEditItToGive"));
 
 /** The tenant a key acts in, for the Tenant column of All tenants. */
 const tenantOfKey = (key: ApiKeyRow) => key.tenantId;
@@ -73,6 +75,7 @@ interface ApiKeysTabProps {
  * changes in its tenant.
  */
 export function ApiKeysTab({ ref, view, canManage, canOpenRuns, initialLayout }: ApiKeysTabProps) {
+    const t = useTranslations();
     const router = useRouter();
     const { model, isLoading, refresh } = usePageModel<ApiKeysModel>("/api/api-keys", "The API keys could not be loaded.");
     const layout = useTableLayout(API_KEYS_TABLE_ID, initialLayout);
@@ -104,7 +107,7 @@ export function ApiKeysTab({ ref, view, canManage, canOpenRuns, initialLayout }:
         try {
             const result = await toggleApiKey(key.id, enabled);
             if (!result.success) {
-                toast.error(result.error || "The key could not be changed.");
+                toast.error(result.error || t("apikeys.theKeyCouldNotBeChanged"));
                 return;
             }
             toast.success(`${key.name} ${enabled ? "enabled" : "disabled"}`);
@@ -112,9 +115,9 @@ export function ApiKeysTab({ ref, view, canManage, canOpenRuns, initialLayout }:
         } catch (error) {
             // Without the right to change API keys the actions throw instead of answering.
             log.warn("Toggling an API key failed", { apiKeyId: key.id }, wrapError(error));
-            toast.error("The key could not be changed.");
+            toast.error(t("apikeys.theKeyCouldNotBeChanged"));
         }
-    }, [afterChange]);
+    }, [afterChange, t]);
 
     const handlers = useMemo<ApiKeyActionHandlers>(() => canManage ? {
         onEdit: (key) => setForm({ open: true, mode: { kind: "edit", key } }),
@@ -128,7 +131,7 @@ export function ApiKeysTab({ ref, view, canManage, canOpenRuns, initialLayout }:
     const viewerPermissions = useMemo(() => model?.viewer.permissions ?? [], [model]);
     const platformAdmin = model?.viewer.superAdmin ?? false;
     const handlersFor = useCallback((key: ApiKeyRow): ApiKeyActionHandlers => keyHandlers(key, handlers, platformAdmin), [handlers, platformAdmin]);
-    const lockedKey = useCallback((key: ApiKeyRow) => keyLockReason(key, platformAdmin), [platformAdmin]);
+    const lockedKey = useCallback((key: ApiKeyRow) => keyLockReason(key, platformAdmin, t), [platformAdmin, t]);
 
     // The Tenant column and filter of All tenants, which lists the keys of every tenant.
     const tenantColumns = useTenantColumns(tenantOfKey, model?.keys);
@@ -136,50 +139,50 @@ export function ApiKeysTab({ ref, view, canManage, canOpenRuns, initialLayout }:
     // A link like the search in the header opens one with `?open=`.
     useOpenFromLink(model?.keys, open);
     const columns = useMemo(
-        () => withTenantColumn(apiKeyColumns({ onOpen: open, now, renderActions: (key) => <BackupRowMenu name={key.name} groups={apiKeyActions(key, handlersFor(key))} /> }), tenantColumns.column),
-        [open, now, handlersFor, tenantColumns.column]
+        () => withTenantColumn(apiKeyColumns({ onOpen: open, now, renderActions: (key) => <BackupRowMenu name={key.name} groups={apiKeyActions(key, handlersFor(key), undefined, t)} /> }, t), tenantColumns.column),
+        [open, now, handlersFor, tenantColumns.column, t]
     );
 
     const keys = useMemo(() => model?.keys ?? [], [model]);
     const rows = useMemo(() => {
-        const keep = QUICK.find((option) => option.value === quick)?.keep ?? (() => true);
+        const keep = localizedQuick(t).find((option) => option.value === quick)?.keep ?? (() => true);
         return keys.filter((key) => keep(key, now));
-    }, [keys, quick, now]);
-    const filters = useMemo(() => [...(tenantColumns.filter ? [tenantColumns.filter] : []), ...apiKeyFilters(keys)], [keys, tenantColumns.filter]);
+    }, [keys, quick, now, t]);
+    const filters = useMemo(() => [...(tenantColumns.filter ? [tenantColumns.filter] : []), ...apiKeyFilters(keys, t)], [keys, tenantColumns.filter, t]);
     const bulkActions = useMemo<BulkAction<ApiKeyRow>[]>(() => canManage ? [
         {
             id: "enable",
-            labels: { verb: "enable", verbPast: "enabled", noun: "API key" },
+            labels: { verb: "enable", verbPast: "enabled", noun: t("vault.api") },
             icon: Power,
             isAvailable: (selected) => selected.some((key) => key.state === "disabled"),
             itemName: (key) => key.name,
-            ineligible: (key) => lockedKey(key) ?? (key.state === "expired" ? RAN_OUT : null),
+            ineligible: (key) => lockedKey(key) ?? (key.state === "expired" ? localizedRanOut(t) : null),
             run: (selected) => unwrapBulkAction(bulkToggleApiKeys(selected.map((key) => key.id), true)),
         },
         {
             id: "disable",
-            labels: { verb: "disable", verbPast: "disabled", noun: "API key" },
+            labels: { verb: "disable", verbPast: "disabled", noun: t("vault.api") },
             icon: PowerOff,
             isAvailable: (selected) => selected.some((key) => key.state === "enabled"),
             itemName: (key) => key.name,
-            ineligible: (key) => (key.state === "expired" ? RAN_OUT : null),
+            ineligible: (key) => (key.state === "expired" ? localizedRanOut(t) : null),
             run: (selected) => unwrapBulkAction(bulkToggleApiKeys(selected.map((key) => key.id), false)),
         },
         {
             id: "delete",
-            labels: { verb: "delete", verbPast: "deleted", noun: "API key" },
+            labels: { verb: "delete", verbPast: "deleted", noun: t("vault.api") },
             icon: Trash,
             variant: "destructive",
             itemName: (key) => key.name,
             itemDetail: (key) => key.owner.name,
             confirm: {
-                title: (selected) => `Delete ${selected.length} API key${selected.length === 1 ? "" : "s"}?`,
-                description: () => "Whatever uses them is refused from its next request. The runs they started stay in History.",
-                confirmLabel: "Delete",
+                title: (selected) => t("apikeys.deleteAPIKey", { count: selected.length, suffix: selected.length === 1 ? "" : "s" }),
+                description: () => t("apikeys.whateverUsesThemIsRefusedFrom"),
+                confirmLabel: t("common.delete"),
             },
             run: (selected) => unwrapBulkAction(bulkDeleteApiKeys(selected.map((key) => key.id))),
         },
-    ] : [], [canManage, lockedKey]);
+    ] : [], [canManage, lockedKey, t]);
 
     const shown = details ? keys.find((key) => key.id === details.id) ?? null : null;
     const shownHandlers = shown ? handlersFor(shown) : {};
@@ -190,7 +193,7 @@ export function ApiKeysTab({ ref, view, canManage, canOpenRuns, initialLayout }:
 
             {!model ? (
                 <div className={cn("space-y-3 rounded-xl border bg-card p-4 shadow-sm", JOIN_END)} aria-busy="true">
-                    <span className="sr-only">Loading API keys</span>
+                    <span className="sr-only">{t("apikeys.loadingAPIKeys")}</span>
                     <div className="flex gap-2">
                         <Skeleton className="h-8 w-60" />
                         <Skeleton className="h-8 w-24" />
@@ -203,14 +206,14 @@ export function ApiKeysTab({ ref, view, canManage, canOpenRuns, initialLayout }:
                     columns={columns}
                     data={rows}
                     searchKey="name"
-                    searchPlaceholder="Search by name or prefix"
+                    searchPlaceholder={t("apikeys.searchByNameOrPrefix")}
                     filterableColumns={filters}
                     toolbarExtra={
                         <QuickFilter
-                            aria-label="Filter by state"
+                            aria-label={t("apikeys.filterByState")}
                             value={quick}
                             onChange={setQuick}
-                            options={QUICK.map((option) => {
+                            options={localizedQuick(t).map((option) => {
                                 const count = keys.filter((key) => option.keep(key, now)).length;
                                 // Amber like the badge of such a key, once one runs out soon.
                                 return { value: option.value, label: option.label, count, ...(option.value === "soon" && count > 0 ? { dot: "bg-warning" } : {}) };
@@ -228,10 +231,10 @@ export function ApiKeysTab({ ref, view, canManage, canOpenRuns, initialLayout }:
                     activeRowId={details?.open ? details.id : null}
                     view={view}
                     renderCard={(row) => (
-                        <ApiKeyCard apiKey={row.original} now={now} onOpen={open} actions={<BackupRowMenu name={row.original.name} groups={apiKeyActions(row.original, handlersFor(row.original))} />} />
+                        <ApiKeyCard apiKey={row.original} now={now} onOpen={open} actions={<BackupRowMenu name={row.original.name} groups={apiKeyActions(row.original, handlersFor(row.original), undefined, t)} />} />
                     )}
                     renderRowMenu={(key, bulk) => (
-                        <BackupContextMenu tile={<KeyTile size="sm" />} title={key.name} note={keyLine(key)} groups={apiKeyActions(key, handlersFor(key))} bulk={bulk} />
+                        <BackupContextMenu tile={<KeyTile size="sm" />} title={key.name} note={keyLine(key, t)} groups={apiKeyActions(key, handlersFor(key), undefined, t)} bulk={bulk} />
                     )}
                 />
             )}
@@ -243,7 +246,7 @@ export function ApiKeysTab({ ref, view, canManage, canOpenRuns, initialLayout }:
                 onClose={() => setDetails((current) => current && { ...current, open: false })}
                 onEdit={shownHandlers.onEdit}
                 onRotate={shownHandlers.onRotate}
-                keyMenu={shown ? apiKeyActions(shown, shownHandlers, true) : []}
+                keyMenu={shown ? apiKeyActions(shown, shownHandlers, true, t) : []}
                 canOpenRuns={canOpenRuns}
                 version={version}
             />

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Building2 } from "lucide-react";
@@ -65,6 +66,7 @@ export function useSwitchFromLink(): boolean {
  * that apart, since any site can add the marker, and the referrer of the login page is DBackup.
  */
 export function TenantFromLink() {
+    const t = useTranslations();
     const wanted = useSearchParams().get(TENANT_PARAM);
     const { tenants, allTenants, activeTenantId } = useTenantView();
     const mayOpen = useMayOpenTenant();
@@ -93,7 +95,7 @@ export function TenantFromLink() {
     }, [wanted, asking, allTenants, activeTenantId, mayOpen, openInTenant]);
 
     const open = Boolean(wanted) && asking === wanted && linkTenantMove(wanted!, { allTenants, activeTenantId }, mayOpen) === "switch";
-    const name = tenants.find((tenant) => tenant.id === wanted)?.name ?? "another tenant";
+    const name = tenants.find((tenant) => tenant.id === wanted)?.name ?? t("tenant.anotherTenant");
     const stay = () => {
         // Never switches for this link, also while the address still names it for a moment.
         tried.current = wanted;
@@ -107,11 +109,11 @@ export function TenantFromLink() {
             onOpenChange={(next) => !next && stay()}
             tone="pick"
             icon={Building2}
-            title={`Switch to ${name}?`}
-            note="Every tab of this session follows"
-            description={`This link opens ${name}. Switch to it?`}
-            confirmLabel="Switch"
-            cancelLabel="Stay"
+            title={t("tenant.switchTo", { name })}
+            note={t("tenant.everyTabOfThisSessionFollows")}
+            description={t("tenant.thisLinkOpensSwitchToIt", { name })}
+            confirmLabel={t("tenant.switch")}
+            cancelLabel={t("tenant.stay")}
             onConfirm={() => setAsking(null)}
         />
     );

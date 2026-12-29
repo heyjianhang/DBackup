@@ -1,11 +1,13 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useFormContext } from "react-hook-form";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 /** The Redis database index, 0 to 15, which only picks the default for the connection. */
 export function RedisDatabaseSelect() {
+    const t = useTranslations();
     const { control, setValue, getValues } = useFormContext();
     const dbOptions = Array.from({ length: 16 }, (_, i) => i);
 
@@ -23,7 +25,7 @@ export function RedisDatabaseSelect() {
                 const numVal = Number(field.value ?? 0);
                 return (
                     <FormItem>
-                        <FormLabel>Database</FormLabel>
+                        <FormLabel>{t("common.database")}</FormLabel>
                         <FormControl>
                             <Select
                                 value={`db-${numVal}`}
@@ -35,14 +37,14 @@ export function RedisDatabaseSelect() {
                                 <SelectContent>
                                     {dbOptions.map((db) => (
                                         <SelectItem key={db} value={`db-${db}`}>
-                                            {db === 0 ? "Default (0)" : db}
+                                            {db === 0 ? t("adapter.default0") : db}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
                         </FormControl>
                         <FormDescription>
-                            Redis RDB backups always include all databases (0 to 15). This selects the default database for the connection.
+                            {t("adapter.redisRDBBackupsAlwaysIncludeAll")}
                         </FormDescription>
                     </FormItem>
                 );

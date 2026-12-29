@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useRef, useState } from "react";
 import { FileText, Loader2, Pencil, TriangleAlert } from "lucide-react";
 import type { NamingTemplate } from "@prisma/client";
@@ -48,6 +49,7 @@ interface TemplateFormProps {
 
 /** The content of the dialog, mounted on every open, so it always starts from the saved template. */
 function TemplateForm({ template, onSuccess }: TemplateFormProps) {
+    const t = useTranslations();
     const [name, setName] = useState(template?.name ?? "");
     const [description, setDescription] = useState(template?.description ?? "");
     const [pattern, setPattern] = useState(template?.pattern ?? STARTING_PATTERN);
@@ -73,22 +75,22 @@ function TemplateForm({ template, onSuccess }: TemplateFormProps) {
 
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (!name.trim()) return setProblem({ field: "name", text: "Give the template a name." });
-        if (!pattern.trim()) return setProblem({ field: "pattern", text: "Give the template a pattern." });
+        if (!name.trim()) return setProblem({ field: "name", text: t("settings.giveTheTemplateAName") });
+        if (!pattern.trim()) return setProblem({ field: "pattern", text: t("settings.giveTheTemplateAPattern") });
         setIsSaving(true);
         const input = { name: name.trim(), description: description.trim(), pattern: pattern.trim() };
         try {
             const res = template ? await updateNamingTemplate(template.id, input) : await createNamingTemplate(input);
             if (res.success && res.data) {
-                toast.success(template ? "Naming template updated" : "Naming template created");
+                toast.success(template ? t("settings.namingTemplateUpdated") : t("settings.namingTemplateCreated"));
                 onSuccess(res.data);
                 return;
             }
-            toast.error(res.error || "The template could not be saved.");
+            toast.error(res.error || t("settings.theTemplateCouldNotBeSaved"));
         } catch (error: unknown) {
             // Without the right to write templates the action throws instead of answering.
             log.warn("Naming template could not be saved", {}, wrapError(error));
-            toast.error("The template could not be saved.");
+            toast.error(t("settings.theTemplateCouldNotBeSaved"));
         }
         setIsSaving(false);
     };
@@ -96,16 +98,16 @@ function TemplateForm({ template, onSuccess }: TemplateFormProps) {
     return (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
             <DialogHead tone={tone} icon={template ? Pencil : FileText} className="px-5 py-4">
-                <DialogTitle className="text-base">{template ? "Edit naming template" : "New naming template"}</DialogTitle>
+                <DialogTitle className="text-base">{template ? t("settings.editNamingTemplate") : t("settings.newNamingTemplate")}</DialogTitle>
                 <DialogDescription className={cn(dialogNoteClass(tone), "truncate")}>
-                    {template ? `${template.name} · A change applies to every job that uses it` : "How the backup files of a job are named"}
+                    {template ? t("settings.aChangeAppliesToEveryJob", { name: template.name }) : t("settings.howTheBackupFilesOfA")}
                 </DialogDescription>
             </DialogHead>
 
             <ScrollArea className={BODY_SCROLL}>
                 <div className="space-y-5 p-5">
                     <div className="space-y-2">
-                        <Label htmlFor={nameId}>Name</Label>
+                        <Label htmlFor={nameId}>{t("common.name")}</Label>
                         <Input
                             id={nameId}
                             value={name}
@@ -113,25 +115,25 @@ function TemplateForm({ template, onSuccess }: TemplateFormProps) {
                                 setName(event.target.value);
                                 setProblem(null);
                             }}
-                            placeholder="e.g. Date and time"
+                            placeholder={t("settings.eGDateAndTime")}
                             autoComplete="off"
                             aria-invalid={problem?.field === "name" || undefined}
                         />
                         {problem?.field === "name" && <p className="text-sm text-destructive">{problem.text}</p>}
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor={`${nameId}-description`}>Description</Label>
+                        <Label htmlFor={`${nameId}-description`}>{t("common.description")}</Label>
                         <Input
                             id={`${nameId}-description`}
                             value={description}
                             onChange={(event) => setDescription(event.target.value)}
-                            placeholder="Optional, like which jobs it is meant for"
+                            placeholder={t("common.optionalLikeWhichJobsItIs")}
                             autoComplete="off"
                         />
                     </div>
 
                     <div className="space-y-2">
-                        <Label htmlFor={`${nameId}-pattern`}>Pattern</Label>
+                        <Label htmlFor={`${nameId}-pattern`}>{t("common.pattern")}</Label>
                         <Input
                             ref={patternRef}
                             id={`${nameId}-pattern`}
@@ -168,13 +170,13 @@ function TemplateForm({ template, onSuccess }: TemplateFormProps) {
 
                     <div className="space-y-2">
                         <div className="flex items-baseline justify-between gap-3">
-                            <p className="text-sm font-medium">Preview</p>
-                            <span className="text-xs text-muted-foreground">A job called Shop nightly, times in {timezone}</span>
+                            <p className="text-sm font-medium">{t("common.preview")}</p>
+                            <span className="text-xs text-muted-foreground">{t("settings.aJobCalledShopNightlyTimes")} {timezone}</span>
                         </div>
                         <Example name={exampleOf(pattern, timezone, usesChain ? "inc-001" : "")} />
                         {usesChain && (
                             <>
-                                <p className="text-xs text-muted-foreground">Above an incremental run. Every other job leaves out the token and the separator beside it:</p>
+                                <p className="text-xs text-muted-foreground">{t("settings.aboveAnIncrementalRunEveryOther")}</p>
                                 <Example name={exampleOf(pattern, timezone)} />
                             </>
                         )}
@@ -185,8 +187,8 @@ function TemplateForm({ template, onSuccess }: TemplateFormProps) {
                             <TriangleAlert className="mt-px size-4 shrink-0 text-warning" aria-hidden="true" />
                             <span>
                                 {hasDateOrTime(pattern)
-                                    ? "Without the time of day, the backups of a job on one day get the same name. A second run that day replaces the first at every destination, unless the job is incremental."
-                                    : "Without a date, every backup of a job gets the same name and replaces the one before at every destination, unless the job is incremental."}
+                                    ? t("settings.withoutTheTimeOfDayThe")
+                                    : t("settings.withoutADateEveryBackupOf")}
                             </span>
                         </div>
                     )}
@@ -195,11 +197,11 @@ function TemplateForm({ template, onSuccess }: TemplateFormProps) {
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                 <DialogClose asChild>
-                    <Button type="button" variant="ghost">Cancel</Button>
+                    <Button type="button" variant="ghost">{t("common.cancel")}</Button>
                 </DialogClose>
                 <Button type="submit" disabled={isSaving}>
                     {isSaving && <Loader2 className="animate-spin" />}
-                    {template ? "Save changes" : "Create template"}
+                    {template ? t("jobs.save") : t("settings.createTemplate")}
                 </Button>
             </div>
         </form>

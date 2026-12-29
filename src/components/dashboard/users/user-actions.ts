@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { KeyRound, LogOut, Pencil, ShieldOff, Trash } from "lucide-react";
 import { platformAdminAction } from "@/components/dashboard/platform/platform-admin-role";
 import type { BackupActionGroup } from "@/components/dashboard/storage/explorer/backup-actions";
@@ -16,7 +17,7 @@ export interface UserActionHandlers {
 export const hasPassword = (user: Pick<UserRow, "methods">) => user.methods.some((method) => method.kind === "password");
 
 /** "Sign out everywhere", or for the viewer's own account every session but this one. */
-export const signOutLabel = (user: Pick<UserRow, "isYou">) => (user.isYou ? "Sign out other sessions" : "Sign out everywhere");
+export const signOutLabel = (user: Pick<UserRow, "isYou">, t = english) => (user.isYou ? t("users.signOutOtherSessions") : t("common.signOutEverywhere"));
 
 /**
  * Everything one user can have done to them, as data, for the button at the end of the row, the
@@ -25,26 +26,26 @@ export const signOutLabel = (user: Pick<UserRow, "isYou">) => (user.isYou ? "Sig
  * a reset of a second factor they do not have, or a change of the own platform admin role. The
  * panel shows Edit as a button of its own, so `inPanel` leaves it out.
  */
-export function userActions(user: UserRow, handlers: UserActionHandlers, inPanel = false): BackupActionGroup[] {
+export function userActions(user: UserRow, handlers: UserActionHandlers, inPanel = false, t = english): BackupActionGroup[] {
     const { onEdit, onPassword, onResetTwoFactor, onSignOut, onDelete, onPlatformAdmin } = handlers;
-    const manage = onEdit && !inPanel ? [{ id: "edit", label: "Edit", icon: Pencil, onSelect: () => onEdit(user), tone: "edit" as const }] : [];
+    const manage = onEdit && !inPanel ? [{ id: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => onEdit(user), tone: "edit" as const }] : [];
     const signIn = [
         ...(onPassword && !user.isYou
-            ? [{ id: "password", label: hasPassword(user) ? "Set a new password" : "Set a password", icon: KeyRound, onSelect: () => onPassword(user), tone: "edit" as const }]
+            ? [{ id: "password", label: hasPassword(user) ? t("users.setANewPassword") : t("users.setAPassword"), icon: KeyRound, onSelect: () => onPassword(user), tone: "edit" as const }]
             : []),
         ...(onResetTwoFactor && (user.secondFactor === "app" || user.secondFactor === "passkey")
-            ? [{ id: "reset-2fa", label: "Reset 2FA", icon: ShieldOff, onSelect: () => onResetTwoFactor(user), tone: "destructive" as const }]
+            ? [{ id: "reset-2fa", label: t("users.reset2FA"), icon: ShieldOff, onSelect: () => onResetTwoFactor(user), tone: "destructive" as const }]
             : []),
         ...(onSignOut && user.sessions > (user.isYou ? 1 : 0)
-            ? [{ id: "sign-out", label: signOutLabel(user), icon: LogOut, onSelect: () => onSignOut(user), tone: "destructive" as const }]
+            ? [{ id: "sign-out", label: signOutLabel(user, t), icon: LogOut, onSelect: () => onSignOut(user), tone: "destructive" as const }]
             : []),
     ];
-    const platform = onPlatformAdmin && !user.isYou ? [platformAdminAction(user.superAdmin, () => onPlatformAdmin(user))] : [];
-    const remove = onDelete && !user.isYou ? [{ id: "delete", label: "Delete", icon: Trash, onSelect: () => onDelete(user), tone: "destructive" as const }] : [];
+    const platform = onPlatformAdmin && !user.isYou ? [platformAdminAction(user.superAdmin, () => onPlatformAdmin(user), t)] : [];
+    const remove = onDelete && !user.isYou ? [{ id: "delete", label: t("common.delete"), icon: Trash, onSelect: () => onDelete(user), tone: "destructive" as const }] : [];
     return [
-        ...(manage.length > 0 ? [{ label: "Manage", actions: manage }] : []),
-        ...(signIn.length > 0 ? [{ label: "Sign-in", actions: signIn }] : []),
-        ...(platform.length > 0 ? [{ label: "Platform", actions: platform }] : []),
+        ...(manage.length > 0 ? [{ label: t("common.manage"), actions: manage }] : []),
+        ...(signIn.length > 0 ? [{ label: t("common.signIn"), actions: signIn }] : []),
+        ...(platform.length > 0 ? [{ label: t("common.platform"), actions: platform }] : []),
         ...(remove.length > 0 ? [{ actions: remove }] : []),
     ];
 }

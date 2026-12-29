@@ -1,5 +1,7 @@
 "use client"
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
@@ -27,17 +29,17 @@ interface NavUserProps {
     version?: string;
 }
 
-const THEMES: { value: string; label: string; icon: LucideIcon }[] = [
-    { value: "light", label: "Light", icon: Sun },
-    { value: "dark", label: "Dark", icon: Moon },
-    { value: "system", label: "System", icon: Monitor },
-]
+const localizedThemes = localized<{ value: string; label: string; icon: LucideIcon }[]>((t) => [
+    { value: "light", label: t("common.light"), icon: Sun },
+    { value: "dark", label: t("common.dark"), icon: Moon },
+    { value: "system", label: t("common.system"), icon: Monitor },
+])
 
-const HELP: { href: string; label: string; icon: LucideIcon }[] = [
-    { href: "https://docs.dbackup.app", label: "Guides", icon: BookOpen },
-    { href: "/docs/api", label: "API reference", icon: FileCode2 },
-    { href: "https://api.dbackup.app", label: "API reference online", icon: Globe },
-]
+const localizedHelp = localized<{ href: string; label: string; icon: LucideIcon }[]>((t) => [
+    { href: "https://docs.dbackup.app", label: t("common.guides"), icon: BookOpen },
+    { href: "/docs/api", label: t("layout.aPIReference"), icon: FileCode2 },
+    { href: "https://api.dbackup.app", label: t("layout.aPIReferenceOnline"), icon: Globe },
+])
 
 const CHANGELOG = "https://docs.dbackup.app/changelog"
 
@@ -52,6 +54,7 @@ function getInitials(name?: string) {
 }
 
 export function NavUser({ groupName, version }: NavUserProps) {
+    const t = useTranslations();
     const { data: session, isPending } = useSession()
     const { isMobile, setOpenMobile } = useSidebar()
     const router = useRouter()
@@ -124,34 +127,34 @@ export function NavUser({ groupName, version }: NavUserProps) {
                             title={user.name}
                             note={[groupName, user.email].filter(Boolean).join(" · ")}
                         />
-                        <DropdownMenuLabel className="text-xs text-muted-foreground">Account</DropdownMenuLabel>
+                        <DropdownMenuLabel className="text-xs text-muted-foreground">{t("common.account")}</DropdownMenuLabel>
                         <DropdownMenuItem asChild tone="neutral">
                             <Link href="/dashboard/profile" onClick={closeOnPhone}>
                                 <User />
-                                Profile
+                                {t("common.profile")}
                             </Link>
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild tone="neutral">
                             <Link href="/dashboard/profile?part=security" onClick={closeOnPhone}>
                                 <ShieldCheck />
-                                Security
-                                {secondFactor && <span className="ml-auto text-xs text-success"><span className="sr-only">, </span>2FA on</span>}
+                                {t("common.security")}
+                                {secondFactor && <span className="ml-auto text-xs text-success"><span className="sr-only">, </span>{t("common.2FAOn")}</span>}
                             </Link>
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild tone="neutral">
                             <Link href="/dashboard/profile?part=colors" onClick={closeOnPhone}>
                                 <Palette />
-                                Colors
+                                {t("common.colors")}
                             </Link>
                         </DropdownMenuItem>
                         {/* A switch rather than a submenu, and it keeps the menu open, so the change shows at once. */}
                         <div className="flex items-center justify-between gap-2 py-1 pr-1 pl-2 text-sm">
                             <span className="flex items-center gap-2">
                                 <SunMoon className="size-4 text-muted-foreground" aria-hidden="true" />
-                                Theme
+                                {t("common.theme")}
                             </span>
-                            <DropdownMenuPrimitive.RadioGroup value={theme ?? "system"} onValueChange={setTheme} aria-label="Theme" className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5">
-                                {THEMES.map((option) => (
+                            <DropdownMenuPrimitive.RadioGroup value={theme ?? "system"} onValueChange={setTheme} aria-label={t("common.theme")} className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5">
+                                {localizedThemes(t).map((option) => (
                                     <DropdownMenuPrimitive.RadioItem
                                         key={option.value}
                                         value={option.value}
@@ -166,8 +169,8 @@ export function NavUser({ groupName, version }: NavUserProps) {
                             </DropdownMenuPrimitive.RadioGroup>
                         </div>
                         <DropdownMenuSeparator />
-                        <DropdownMenuLabel className="text-xs text-muted-foreground">Help</DropdownMenuLabel>
-                        {HELP.map((link) => (
+                        <DropdownMenuLabel className="text-xs text-muted-foreground">{t("layout.help")}</DropdownMenuLabel>
+                        {localizedHelp(t).map((link) => (
                             <DropdownMenuItem key={link.href} asChild tone="neutral">
                                 <a href={link.href} target="_blank" rel="noopener noreferrer">
                                     <link.icon />
@@ -179,14 +182,14 @@ export function NavUser({ groupName, version }: NavUserProps) {
                         <DropdownMenuItem asChild tone="neutral">
                             <a href={CHANGELOG} target="_blank" rel="noopener noreferrer">
                                 <Sparkles />
-                                {version ? `What's new in v${version}` : "What's new"}
+                                {version ? t("layout.whatSNewInV", { version }) : t("layout.whatSNew")}
                                 <ArrowUpRight className="ml-auto size-3.5 text-muted-foreground" aria-hidden="true" />
                             </a>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem variant="destructive" tone="destructive" onSelect={() => void handleSignOut()}>
                             <LogOut />
-                            Log out
+                            {t("layout.logOut")}
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>

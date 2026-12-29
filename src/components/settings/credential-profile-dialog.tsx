@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useId, useState } from "react";
 import { KeyRound, Loader2, Lock, Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -13,7 +14,7 @@ import type { CredentialType } from "@/lib/core/credentials";
 import { cn } from "@/lib/utils";
 import { CredentialTypeList } from "./credential-type-list";
 import { DEFAULTS, TypeFields, cleanData, hasAnyValue, type FormState } from "./credential-type-fields";
-import { CREDENTIAL_TYPE_INFO } from "./credential-types";
+import { localizedCredentialTypeInfo } from "./credential-types";
 import { SshPublicKeyPanel } from "./ssh-public-key-panel";
 
 export interface CredentialProfileSummary {
@@ -60,6 +61,7 @@ const BODY_SCROLL = "*:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-9.5rem
  * secret: it is replaced only when a new one is typed in.
  */
 export function CredentialProfileDialog({ open, onOpenChange, editProfile, forcedType, noun: fieldNoun, forName, onSaved }: Props) {
+    const t = useTranslations();
     const isEdit = !!editProfile;
     const [step, setStep] = useState<"type" | "form">("form");
     const [name, setName] = useState("");
@@ -96,7 +98,7 @@ export function CredentialProfileDialog({ open, onOpenChange, editProfile, force
         }
     }, [open, editProfile, forcedType]);
 
-    const info = CREDENTIAL_TYPE_INFO[type];
+    const info = localizedCredentialTypeInfo(t)[type];
     const noun = fieldNoun ?? info.noun;
 
     const pickType = (next: CredentialType) => {
@@ -116,13 +118,13 @@ export function CredentialProfileDialog({ open, onOpenChange, editProfile, force
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
         if (!name.trim()) {
-            toast.error("Name is required.");
+            toast.error(t("settings.nameIsRequired"));
             return;
         }
         // Editing never prefills the payload, so an SSH username has to be re-entered along
         // with the key it belongs to. Saying so beats a generic validation error.
         if (isGenerating && !data.username?.trim()) {
-            toast.error("Username is required to generate a keypair.");
+            toast.error(t("settings.usernameIsRequiredToGenerateA"));
             return;
         }
 
@@ -148,11 +150,11 @@ export function CredentialProfileDialog({ open, onOpenChange, editProfile, force
             const result = await res.json();
 
             if (!res.ok || !result.success) {
-                toast.error(result.error || "Failed to save credential profile.");
+                toast.error(result.error || t("settings.failedToSaveCredentialProfile"));
                 return;
             }
             toast.success(
-                isEdit ? "Credential profile updated" : "Credential profile created"
+                isEdit ? t("settings.credentialProfileUpdated") : t("settings.credentialProfileCreated")
             );
 
             const profile = result.data as CredentialProfileSummary;
@@ -164,7 +166,7 @@ export function CredentialProfileDialog({ open, onOpenChange, editProfile, force
             onSaved(profile);
             onOpenChange(false);
         } catch {
-            toast.error("Network error while saving credential profile.");
+            toast.error(t("settings.networkErrorWhileSavingCredentialProfile"));
         } finally {
             setIsSaving(false);
         }
@@ -189,22 +191,22 @@ export function CredentialProfileDialog({ open, onOpenChange, editProfile, force
                 {/* No tone on the dialog: the green of the head reports, it never colors the button. */}
                 <DialogContent showCloseButton={false} className={cn(DIALOG_SURFACE, "sm:max-w-xl")}>
                     <DialogHead tone="success" icon={KeyRound} className="px-5 py-4">
-                        <DialogTitle className="text-base">Keypair generated</DialogTitle>
+                        <DialogTitle className="text-base">{t("settings.keypairGenerated")}</DialogTitle>
                         <DialogDescription className={dialogNoteClass("success")}>
-                            Install the public key on the host before this profile is used.
+                            {t("settings.installThePublicKeyOnThe")}
                         </DialogDescription>
                     </DialogHead>
                     {/* An RSA public key runs to a dozen wrapped lines, so this scrolls. */}
                     <ScrollArea className={BODY_SCROLL}>
                         <div className="space-y-3 p-5">
                             <p className="text-sm text-muted-foreground">
-                                The private key is stored encrypted in the Vault and is not shown again.
+                                {t("settings.thePrivateKeyIsStoredEncrypted")}
                             </p>
                             <SshPublicKeyPanel publicKey={generated.publicKey!} fingerprint={generated.fingerprint} fileName={generated.name} />
                         </div>
                     </ScrollArea>
                     <div className={cn(DIALOG_FOOTER, "flex justify-end")}>
-                        <Button onClick={() => handleOpenChange(false)}>Done</Button>
+                        <Button onClick={() => handleOpenChange(false)}>{t("common.doneRunLogLines")}</Button>
                     </div>
                 </DialogContent>
             </Dialog>
@@ -215,8 +217,8 @@ export function CredentialProfileDialog({ open, onOpenChange, editProfile, force
     const note = isEdit
         ? `${editProfile!.name} · ${info.hint}`
         : fromVault
-          ? `${info.hint} · Step 2 of 2`
-          : [info.hint, forName && `for ${forName}`].filter(Boolean).join(" · ");
+          ? t("settings.step2Of2", { hint: info.hint })
+          : [info.hint, forName && t("settings.for", { forName })].filter(Boolean).join(" · ");
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -229,25 +231,25 @@ export function CredentialProfileDialog({ open, onOpenChange, editProfile, force
                             tone={isEdit ? "edit" : "create"}
                             icon={isEdit ? Pencil : info.icon}
                             className="px-5 py-4"
-                            action={fromVault && <DialogBackButton onClick={() => setStep("type")}>Change type</DialogBackButton>}
+                            action={fromVault && <DialogBackButton onClick={() => setStep("type")}>{t("common.changeType")}</DialogBackButton>}
                         >
-                            <DialogTitle className="text-base">{isEdit ? `Edit ${noun}` : `New ${noun}`}</DialogTitle>
+                            <DialogTitle className="text-base">{isEdit ? t("common.editConnectionForm", { noun }) : t("common.new", { value: noun })}</DialogTitle>
                             <DialogDescription className={cn(dialogNoteClass(isEdit ? "edit" : "create"), "truncate")}>{note}</DialogDescription>
                         </DialogHead>
 
                         <ScrollArea className={cn("min-h-0 flex-1", BODY_SCROLL)}>
                             <div className="space-y-5 p-5">
                                 <div className="space-y-2">
-                                    <Label htmlFor={nameId}>Name</Label>
-                                    <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. MySQL backup user" autoComplete="off" />
+                                    <Label htmlFor={nameId}>{t("common.name")}</Label>
+                                    <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("settings.eGMySQLBackupUser")} autoComplete="off" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor={descriptionId}>Description</Label>
+                                    <Label htmlFor={descriptionId}>{t("common.description")}</Label>
                                     <Input
                                         id={descriptionId}
                                         value={description}
                                         onChange={(e) => setDescription(e.target.value)}
-                                        placeholder="Optional, like what it may do"
+                                        placeholder={t("settings.optionalLikeWhatItMayDo")}
                                         autoComplete="off"
                                     />
                                 </div>
@@ -257,11 +259,11 @@ export function CredentialProfileDialog({ open, onOpenChange, editProfile, force
                                         <Lock className="size-3.5 text-muted-foreground" />
                                     </span>
                                     <div className="grid gap-0.5">
-                                        <p className="text-sm font-semibold">{isEdit ? "New secret" : "Secret"}</p>
+                                        <p className="text-sm font-semibold">{isEdit ? t("settings.newSecret") : t("settings.secret")}</p>
                                         <p className="text-xs text-muted-foreground">
                                             {isEdit
-                                                ? "Leave it empty to keep the stored one."
-                                                : "Stored encrypted in the Vault. Only people allowed to reveal it can see it again."}
+                                                ? t("settings.leaveItEmptyToKeepThe")
+                                                : t("settings.storedEncryptedInTheVaultOnly")}
                                         </p>
                                     </div>
                                 </div>
@@ -271,11 +273,11 @@ export function CredentialProfileDialog({ open, onOpenChange, editProfile, force
 
                         <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                             <DialogClose asChild>
-                                <Button type="button" variant="ghost">Cancel</Button>
+                                <Button type="button" variant="ghost">{t("common.cancel")}</Button>
                             </DialogClose>
                             <Button type="submit" disabled={isSaving}>
                                 {isSaving && <Loader2 className="animate-spin" />}
-                                {isGenerating ? "Generate and save" : isEdit ? "Save changes" : `Create ${noun}`}
+                                {isGenerating ? t("settings.generateAndSave") : isEdit ? t("jobs.save") : t("common.create", { noun })}
                             </Button>
                         </div>
                     </form>

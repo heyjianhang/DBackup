@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { LanguageSwitch } from "@/components/layout/language-switch";
 import Image from "next/image";
 import { Icon } from "@iconify/react";
 import githubIcon from "@iconify-icons/simple-icons/github";
@@ -31,16 +33,17 @@ function BrandLogo({ small = false }: { small?: boolean }) {
 }
 
 function Links({ className }: { className?: string }) {
+    const t = useTranslations();
     const link = "inline-flex items-center gap-1.5 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50";
     return (
         <div className={cn("flex items-center gap-5 text-xs font-medium", className)}>
             <a href={GUIDES_URL} target="_blank" rel="noopener noreferrer" className={link}>
                 <BookOpen className="size-3.5" aria-hidden="true" />
-                Guides
+                {t("common.guides")}
             </a>
             <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className={link}>
                 <Icon icon={githubIcon} className="size-3.5" aria-hidden="true" />
-                DBackup on GitHub
+                {t("common.dBackupOnGitHub")}
             </a>
         </div>
     );
@@ -60,6 +63,7 @@ function Picture({ src }: { src: string }) {
 
 /** The left of the login page from lg up: the logo, the logos of the adapters or the picture, the name and the links. */
 function Panel({ instanceName, picture, adapters }: LoginLookProps) {
+    const t = useTranslations();
     return (
         <aside className={cn("relative hidden w-[44%] max-w-210 shrink-0 flex-col overflow-hidden border-r px-16 py-14 lg:sticky lg:top-0 lg:flex lg:h-svh", picture ? "bg-black text-white" : "login-tint bg-card")}>
             {picture && <Picture src={picture.src} />}
@@ -71,7 +75,7 @@ function Panel({ instanceName, picture, adapters }: LoginLookProps) {
             <div className="relative">
                 <p className="text-[2.75rem] leading-tight font-semibold tracking-tight">{instanceName ?? "DBackup"}</p>
                 <p className={cn("mt-2.5 max-w-md text-[15px] leading-relaxed", picture ? "text-white/80" : "text-muted-foreground")}>
-                    Self-hosted backups of your databases and files.
+                    {t("auth.selfHostedBackupsOfYourDatabases")}
                 </p>
                 <Links className={cn("mt-7", picture ? "text-white/80" : "text-muted-foreground")} />
             </div>
@@ -103,7 +107,8 @@ export function LoginLayout({ children, ...look }: LoginLookProps & { children: 
         <div className="flex min-h-svh flex-col bg-page lg:flex-row">
             <Panel {...look} />
             <Banner {...look} />
-            <main className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-8">
+            <main className="relative flex flex-1 flex-col items-center justify-center px-4 py-14 sm:px-8">
+                <div className="absolute right-4 top-3 sm:right-6 sm:top-5"><LanguageSwitch /></div>
                 {children}
                 <Links className="mt-10 text-muted-foreground lg:hidden" />
             </main>

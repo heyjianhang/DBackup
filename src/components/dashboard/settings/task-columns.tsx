@@ -1,5 +1,8 @@
 "use client";
 
+import { taskSummary } from "@/i18n/system-task";
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
     Activity,
@@ -55,25 +58,26 @@ export function TaskTile({ taskId, className }: { taskId: string; className?: st
 }
 
 /** "Every day at 00:00", or the cron itself when it has no words. */
-export function scheduleWords(cron: string): string {
-    return describeSchedule(cron).text;
+export function scheduleWords(cron: string, t = english): string {
+    return describeSchedule(cron, t).text;
 }
 
 /** Whether the last run needs a look. */
 export const hasProblem = (task: SystemTaskRow) => !!task.lastRun && !task.lastRun.ok;
 
 function LastRunCell({ task }: { task: SystemTaskRow }) {
+    const t = useTranslations();
     if (task.running) {
         return (
             <span className="flex items-center gap-2 text-sm">
                 <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-info" aria-hidden="true" />
-                Running now
+                {t("common.runningNow")}
             </span>
         );
     }
     const run = task.lastRun;
-    if (!run) return <span className="text-sm text-muted-foreground">Never</span>;
-    const result = run.summary ?? (run.durationMs !== null ? `took ${formatDuration(run.durationMs)}` : null);
+    if (!run) return <span className="text-sm text-muted-foreground">{t("common.never")}</span>;
+    const result = run.summary ? taskSummary(task.id, run.summary, t) : (run.durationMs !== null ? t("common.took", { duration: formatDuration(run.durationMs) }) : null);
     return (
         <div className="flex min-w-0 items-start gap-2">
             <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", run.ok ? "bg-success" : "bg-warning")} aria-hidden="true" />
@@ -86,11 +90,12 @@ function LastRunCell({ task }: { task: SystemTaskRow }) {
 }
 
 function ScheduleCell({ task }: { task: SystemTaskRow }) {
+    const t = useTranslations();
     return (
         <div className="min-w-0">
-            <p className="truncate text-sm">{scheduleWords(task.schedule)}</p>
+            <p className="truncate text-sm">{scheduleWords(task.schedule, t)}</p>
             <p className="truncate text-xs text-muted-foreground">
-                {!task.enabled ? (task.follows ? `off under ${partOf(task.follows.part).label}` : "off") : task.nextRunAt ? <>next <RelativeTime date={task.nextRunAt} /></> : "no next run"}
+                {!task.enabled ? (task.follows ? t("settings.offUnder", { value: partOf(task.follows.part, t).label }) : t("settings.off")) : task.nextRunAt ? <>{t("settings.next")} <RelativeTime date={task.nextRunAt} /></> : t("settings.noNextRun")}
             </p>
         </div>
     );
@@ -105,17 +110,17 @@ export interface TaskHandlers {
 }
 
 /** Everything a task can have done to it, for the button at the end of its row and the right click. */
-export function taskActions(task: SystemTaskRow, handlers: TaskHandlers): BackupActionGroup[] {
+export function taskActions(task: SystemTaskRow, handlers: TaskHandlers, t = english): BackupActionGroup[] {
     const { onEdit, onRun, onOpenRun, onOpenPart } = handlers;
     const manage = [
-        ...(onEdit ? [{ id: "edit", label: "Edit", icon: Pencil, onSelect: () => onEdit(task), tone: "edit" as const }] : []),
-        ...(onRun ? [{ id: "run", label: "Run now", icon: Play, onSelect: () => onRun(task), disabled: task.running, tone: "neutral" as const }] : []),
+        ...(onEdit ? [{ id: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => onEdit(task), tone: "edit" as const }] : []),
+        ...(onRun ? [{ id: "run", label: t("job.trigger"), icon: Play, onSelect: () => onRun(task), disabled: task.running, tone: "neutral" as const }] : []),
     ];
     const open = [
-        ...(task.lastRun?.executionId ? [{ id: "last-run", label: "Open the last run", icon: ArrowUpRight, onSelect: () => onOpenRun(task), tone: "neutral" as const }] : []),
-        ...(task.follows ? [{ id: "part", label: `Open ${partOf(task.follows.part).label}`, icon: ArrowUpRight, onSelect: () => onOpenPart(task), tone: "neutral" as const }] : []),
+        ...(task.lastRun?.executionId ? [{ id: "last-run", label: t("job.last"), icon: ArrowUpRight, onSelect: () => onOpenRun(task), tone: "neutral" as const }] : []),
+        ...(task.follows ? [{ id: "part", label: t("common.openDatabasePageHead", { value: partOf(task.follows.part, t).label }), icon: ArrowUpRight, onSelect: () => onOpenPart(task), tone: "neutral" as const }] : []),
     ];
-    return [...(manage.length > 0 ? [{ label: "Manage", actions: manage }] : []), ...(open.length > 0 ? [{ actions: open }] : [])];
+    return [...(manage.length > 0 ? [{ label: t("common.manage"), actions: manage }] : []), ...(open.length > 0 ? [{ actions: open }] : [])];
 }
 
 interface ColumnOptions {
@@ -127,11 +132,11 @@ interface ColumnOptions {
 }
 
 /** The columns of the system tasks. */
-export function taskColumns({ handlersOf, switching, renderActions }: ColumnOptions): ColumnDef<SystemTaskRow>[] {
+export function taskColumns({ handlersOf, switching, renderActions }: ColumnOptions, t = english): ColumnDef<SystemTaskRow>[] {
     return [
         {
             accessorKey: "name",
-            header: "Task",
+            header: t("common.task"),
             filterFn: (row, _id, value: string) => {
                 const query = value.trim().toLowerCase();
                 return !query || `${row.original.name} ${row.original.description}`.toLowerCase().includes(query);
@@ -154,39 +159,39 @@ export function taskColumns({ handlersOf, switching, renderActions }: ColumnOpti
         },
         {
             id: "schedule",
-            header: "Schedule",
+            header: t("job.schedule"),
             enableSorting: false,
             cell: ({ row }) => <div className="w-44"><ScheduleCell task={row.original} /></div>,
         },
         {
             id: "lastRun",
-            header: "Last run",
+            header: t("common.lastRun"),
             accessorFn: (task) => (task.lastRun ? Date.parse(task.lastRun.at) : 0),
             cell: ({ row }) => <div className="w-44"><LastRunCell task={row.original} /></div>,
         },
         {
             id: "runOnStartup",
-            header: "On start",
+            header: t("settings.onStart"),
             accessorFn: (task) => (task.runOnStartup ? 1 : 0),
             cell: ({ row }) =>
-                row.original.runOnStartup ? <Check className="size-4 text-muted-foreground" aria-label="Runs when DBackup starts" /> : <span className="text-muted-foreground" aria-label="Not when DBackup starts">-</span>,
+                row.original.runOnStartup ? <Check className="size-4 text-muted-foreground" aria-label={t("settings.runsWhenDBackupStarts")} /> : <span className="text-muted-foreground" aria-label={t("settings.notWhenDBackupStarts")}>-</span>,
         },
         {
             id: "enabled",
-            header: "On",
+            header: t("common.onState"),
             accessorFn: (task) => (task.enabled ? 1 : 0),
             cell: ({ row }) => (
                 <Switch
                     checked={row.original.enabled}
                     onCheckedChange={(checked) => handlersOf(row.original).onSwitch?.(row.original, checked)}
                     disabled={!handlersOf(row.original).onSwitch || switching === row.original.id}
-                    aria-label={`${row.original.name} on its schedule`}
+                    aria-label={t("settings.onItsSchedule", { name: row.original.name })}
                 />
             ),
         },
         {
             id: "actions",
-            header: () => <span className="sr-only">Actions</span>,
+            header: () => <span className="sr-only">{t("common.actions")}</span>,
             enableSorting: false,
             enableHiding: false,
             cell: ({ row }) => <div className="flex justify-end gap-0.5">{renderActions(row.original)}</div>,

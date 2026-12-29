@@ -4,6 +4,7 @@
  * minute because cron has one minute field for all of them.
  */
 
+import { english, localized } from "@/i18n/translate";
 export type Frequency = "hourly" | "daily" | "weekly" | "monthly";
 export type ScheduleMode = Frequency | "cron";
 
@@ -23,15 +24,16 @@ export interface SimpleSchedule {
 export const HOUR_STEPS = [1, 2, 3, 4, 6, 8, 12];
 export const MINUTE_STEPS = [0, 15, 30, 45];
 /** Monday first, the way the week is read. */
-export const WEEK = [
-    { value: 1, short: "Mon", name: "Monday" },
-    { value: 2, short: "Tue", name: "Tuesday" },
-    { value: 3, short: "Wed", name: "Wednesday" },
-    { value: 4, short: "Thu", name: "Thursday" },
-    { value: 5, short: "Fri", name: "Friday" },
-    { value: 6, short: "Sat", name: "Saturday" },
-    { value: 0, short: "Sun", name: "Sunday" },
-];
+export const localizedWeek = localized((t) => [
+    { value: 1, short: t("jobs.mon"), name: t("jobs.monday") },
+    { value: 2, short: t("jobs.tue"), name: t("jobs.tuesday") },
+    { value: 3, short: t("jobs.wed"), name: t("jobs.wednesday") },
+    { value: 4, short: t("jobs.thu"), name: t("jobs.thursday") },
+    { value: 5, short: t("jobs.fri"), name: t("jobs.friday") },
+    { value: 6, short: t("jobs.sat"), name: t("jobs.saturday") },
+    { value: 0, short: t("jobs.sun"), name: t("jobs.sunday") },
+]);
+export const WEEK = localizedWeek(english);
 export const WEEKDAYS = [1, 2, 3, 4, 5];
 export const WEEKEND = [0, 6];
 /** Enough for a few runs a day, more is a job for cron. */
@@ -153,42 +155,42 @@ const MINUTE_OFFSETS = [15, 30, 45, 5, 10, 20, 25, 35, 40, 50, 55];
  */
 export function suggestFreeTime(
     schedule: SimpleSchedule,
-    isFree: (candidate: SimpleSchedule, shiftMinutes: number) => boolean,
+    isFree: (candidate: SimpleSchedule, shiftMinutes: number) => boolean, t = english,
 ): { schedule: SimpleSchedule; label: string } | null {
     if (schedule.frequency === "hourly") {
         for (const offset of MINUTE_OFFSETS) {
             const next = { ...schedule, minute: (schedule.minute + offset) % 60 };
-            if (isFree(next, next.minute - schedule.minute)) return { schedule: next, label: `Use :${pad(next.minute)}` };
+            if (isFree(next, next.minute - schedule.minute)) return { schedule: next, label: t("jobs.use", { time: pad(next.minute) }) };
         }
         return null;
     }
     for (const shift of SHIFTS) {
         const next = shiftTimes(schedule, shift);
         if (!next || !isFree(next, shift)) continue;
-        const label = next.hours.length === 1 ? `Use ${timeText(next.hours[0], next.minute)}` : `Move ${Math.abs(shift)} min ${shift > 0 ? "later" : "earlier"}`;
+        const label = next.hours.length === 1 ? t("jobs.useScheduleModel", { timeText: timeText(next.hours[0], next.minute) }) : t("jobs.moveMin", { value: Math.abs(shift), detail: shift > 0 ? t("jobs.moveLater") : t("jobs.moveEarlier") });
         return { schedule: next, label };
     }
     return null;
 }
 
-function listText(items: string[]): string {
-    return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+function listText(items: string[], t = english): string {
+    return items.length <= 1 ? items.join("") : t("common.andConnectionDeleteDialog", { value: items.slice(0, -1).join(", "), value2: items[items.length - 1] });
 }
 
 /** The schedule in words, "Weekdays at 03:00" or "Every day at 03:00 and 15:00". */
-export function describeSimple(schedule: SimpleSchedule): string {
+export function describeSimple(schedule: SimpleSchedule, t = english): string {
     const { frequency, everyHours, minute, hours, days, dayOfMonth } = schedule;
     if (frequency === "hourly") {
-        const past = minute === 0 ? "" : ` at :${pad(minute)}`;
-        return `${everyHours === 1 ? "Every hour" : `Every ${everyHours} hours`}${past}`;
+        const past = minute === 0 ? "" : t("jobs.at", { time: pad(minute) });
+        return `${everyHours === 1 ? t("common.everyHour") : t("common.everyHours", { hours: everyHours })}${past}`;
     }
-    const at = listText(hours.map((hour) => timeText(hour, minute)));
-    if (frequency === "daily") return `Every day at ${at}`;
-    if (frequency === "monthly") return dayOfMonth === "L" ? `Monthly on the last day at ${at}` : `Monthly on day ${dayOfMonth} at ${at}`;
+    const at = listText(hours.map((hour) => timeText(hour, minute)), t);
+    if (frequency === "daily") return t("inc.everyDay", { at });
+    if (frequency === "monthly") return dayOfMonth === "L" ? t("jobs.monthlyOnTheLastDayAt", { at }) : t("jobs.monthlyOnDayAt", { dayOfMonth, at });
     const key = days.join(",");
-    if (key === WEEKDAYS.join(",")) return `Weekdays at ${at}`;
-    if (key === WEEKEND.join(",")) return `Weekends at ${at}`;
-    const picked = WEEK.filter((day) => days.includes(day.value));
-    if (picked.length === 1) return `Every ${picked[0].name} at ${at}`;
-    return `${listText(picked.map((day) => day.short))} at ${at}`;
+    if (key === WEEKDAYS.join(",")) return t("jobs.weekdaysAt", { at });
+    if (key === WEEKEND.join(",")) return t("jobs.weekendsAt", { at });
+    const picked = localizedWeek(t).filter((day) => days.includes(day.value));
+    if (picked.length === 1) return t("jobs.everyAt", { value: picked[0].name, at });
+    return t("common.at", { detail: listText(picked.map((day) => day.short), t), time: at });
 }

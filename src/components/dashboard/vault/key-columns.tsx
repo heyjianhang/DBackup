@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DateDisplay } from "@/components/utils/date-display";
 import { cn } from "@/lib/utils";
@@ -29,11 +31,12 @@ function KeyCell({ keyRow, compact, onOpen }: { keyRow: VaultKey; compact: boole
 
 /** How many backups a key opens, and at how many destinations they lie. */
 export function ProtectsCell({ keyRow }: { keyRow: VaultKey }) {
-    if (keyRow.backups === 0) return <span className="text-sm text-muted-foreground">no backup</span>;
+    const t = useTranslations();
+    if (keyRow.backups === 0) return <span className="text-sm text-muted-foreground">{t("common.noBackup")}</span>;
     return (
         <div className="min-w-0 text-sm">
-            <div className="tabular-nums whitespace-nowrap">{count(keyRow.backups, "backup")}</div>
-            <div className="truncate text-xs text-muted-foreground">at {count(keyRow.destinations.length, "destination")}</div>
+            <div className="tabular-nums whitespace-nowrap">{count(keyRow.backups, "backup", undefined, t)}</div>
+            <div className="truncate text-xs text-muted-foreground">{t("common.atScheduleSummary")} {count(keyRow.destinations.length, "destination", undefined, t)}</div>
         </div>
     );
 }
@@ -44,43 +47,43 @@ interface ColumnOptions {
 }
 
 /** The columns of the encryption keys. Name and actions stay put, the rest can move and hide. */
-export function keyColumns({ onOpen, renderActions }: ColumnOptions): ColumnDef<VaultKey>[] {
+export function keyColumns({ onOpen, renderActions }: ColumnOptions, t = english): ColumnDef<VaultKey>[] {
     return [
         {
             accessorKey: "name",
-            header: "Key",
+            header: t("common.key"),
             meta: { pin: "start" },
             cell: ({ row, table }) => <KeyCell keyRow={row.original} compact={table.options.meta?.density === "compact"} onOpen={onOpen} />,
         },
         {
             id: "keyId",
-            header: "Key ID",
+            header: t("vault.keyID"),
             cell: ({ row }) => <KeyIdText keyId={row.original.keyId} className="whitespace-nowrap" />,
         },
         {
             id: "encrypts",
-            header: "Encrypts",
+            header: t("vault.encrypts"),
             cell: ({ row }) => <JobStack jobs={row.original.jobs} configBackup={row.original.configBackup} className="max-w-72" />,
         },
         {
             id: "protects",
-            header: "Protects",
+            header: t("vault.protects"),
             cell: ({ row }) => <ProtectsCell keyRow={row.original} />,
         },
         {
             id: "kit",
-            header: "Recovery kit",
+            header: t("vault.recoveryKit"),
             cell: ({ row }) => <KitCell kit={row.original.kit} />,
         },
         {
             id: "created",
-            header: "Created",
+            header: t("common.createdExcludeColumns"),
             cell: ({ row }) => <span className="text-sm whitespace-nowrap text-muted-foreground"><DateDisplay date={row.original.createdAt} format="P" /></span>,
         },
         {
             id: "actions",
-            header: () => <span className="sr-only">Actions</span>,
-            meta: { pin: "end", label: "Actions" },
+            header: () => <span className="sr-only">{t("common.actions")}</span>,
+            meta: { pin: "end", label: t("common.actions") },
             enableHiding: false,
             cell: ({ row }) => <div className="flex justify-end">{renderActions(row.original)}</div>,
         },

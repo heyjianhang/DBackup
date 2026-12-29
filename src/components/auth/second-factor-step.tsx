@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Fingerprint, KeyRound, Loader2, ShieldCheck } from "lucide-react";
@@ -29,16 +30,18 @@ interface SecondFactorStepProps {
 }
 
 function BackLink({ onBack }: { onBack: () => void }) {
+    const t = useTranslations();
     return (
         <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
             <ArrowLeft className="size-3.5" aria-hidden="true" />
-            Back to sign in
+            {t("auth.backToSignIn")}
         </button>
     );
 }
 
 /** A passkey as the only second factor: asked for right away, with a button for another try. */
 function PasskeyFactor({ email, onBack, onPasskey, passkeyBusy, problem }: SecondFactorStepProps) {
+    const t = useTranslations();
     const asked = useRef(false);
 
     // Opens the prompt of the passkey once the step shows. A browser that wants a click for it
@@ -54,9 +57,9 @@ function PasskeyFactor({ email, onBack, onPasskey, passkeyBusy, problem }: Secon
             <span className="mb-5 flex size-10 items-center justify-center rounded-lg border bg-muted" aria-hidden="true">
                 <Fingerprint className="size-4.5" />
             </span>
-            <LoginHeading title="Confirm it is you" sub={`Use your passkey to finish signing in as ${email}.`} />
+            <LoginHeading title={t("auth.confirmItIsYou")} sub={t("auth.useYourPasskeyToFinishSigning", { email })} />
             {problem && <LoginNote title={problem.title}>{problem.text}</LoginNote>}
-            <PasskeyButton label="Use your passkey" onClick={onPasskey} busy={passkeyBusy} primary />
+            <PasskeyButton label={t("auth.useYourPasskey")} onClick={onPasskey} busy={passkeyBusy} primary />
             <div className="mt-5 flex justify-end">
                 <BackLink onBack={onBack} />
             </div>
@@ -76,6 +79,7 @@ export function SecondFactorStep(props: SecondFactorStepProps) {
 
 /** The code of the authenticator app, a backup code, or a passkey instead. */
 function CodeFactor({ email, target, onBack, onPasskey, passkeyBusy, problem }: SecondFactorStepProps) {
+    const t = useTranslations();
     const router = useRouter();
     const codeId = useId();
     const [backup, setBackup] = useState(false);
@@ -91,7 +95,7 @@ function CodeFactor({ email, target, onBack, onPasskey, passkeyBusy, problem }: 
         const fetchOptions = {
             onSuccess: () => router.push(target),
             onError: (context: { error: AuthError }) => {
-                setError(codeError(context.error, backup));
+                setError(codeError(context.error, backup, t));
                 setBusy(false);
             },
         };
@@ -100,7 +104,7 @@ function CodeFactor({ email, target, onBack, onPasskey, passkeyBusy, problem }: 
             else await authClient.twoFactor.verifyTotp({ code, fetchOptions });
         } catch (failure: unknown) {
             log.error("Two-factor verification failed", {}, wrapError(failure));
-            setError("The code could not be checked. Try again.");
+            setError(t("auth.theCodeCouldNotBeChecked"));
             setBusy(false);
         }
     };
@@ -117,8 +121,8 @@ function CodeFactor({ email, target, onBack, onPasskey, passkeyBusy, problem }: 
                 <ShieldCheck className="size-4.5" />
             </span>
             <LoginHeading
-                title="Confirm it is you"
-                sub={backup ? `Enter one of the backup codes you saved for ${email}.` : `Enter the 6-digit code of your authenticator app for ${email}.`}
+                title={t("auth.confirmItIsYou")}
+                sub={backup ? t("auth.enterOneOfTheBackupCodes", { email }) : t("auth.enterThe6DigitCodeOf", { email })}
             />
             {problem && <LoginNote title={problem.title}>{problem.text}</LoginNote>}
             <form
@@ -130,7 +134,7 @@ function CodeFactor({ email, target, onBack, onPasskey, passkeyBusy, problem }: 
                 className="space-y-4"
             >
                 <div className="space-y-2">
-                    <Label htmlFor={codeId} className="sr-only">{backup ? "Backup code" : "Code"}</Label>
+                    <Label htmlFor={codeId} className="sr-only">{backup ? t("auth.backupCode") : t("auth.code")}</Label>
                     <Input
                         id={codeId}
                         value={code}
@@ -147,15 +151,15 @@ function CodeFactor({ email, target, onBack, onPasskey, passkeyBusy, problem }: 
                 </div>
                 <Button type="submit" size="lg" className="w-full" disabled={busy || !complete}>
                     {busy && <Loader2 className="animate-spin" />}
-                    Verify
+                    {t("check.verify")}
                 </Button>
             </form>
             <OrDivider />
-            <PasskeyButton label="Use a passkey instead" onClick={onPasskey} busy={passkeyBusy} />
+            <PasskeyButton label={t("auth.useAPasskeyInstead")} onClick={onPasskey} busy={passkeyBusy} />
             <div className="mt-5 flex items-center justify-between gap-4">
                 <button type="button" onClick={switchKind} className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
                     <KeyRound className="size-3.5" aria-hidden="true" />
-                    {backup ? "Use the app instead" : "Use a backup code"}
+                    {backup ? t("auth.useTheAppInstead") : t("auth.useABackupCode")}
                 </button>
                 <BackLink onBack={onBack} />
             </div>

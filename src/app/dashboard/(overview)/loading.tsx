@@ -1,3 +1,6 @@
+"use client";
+
+import { useTranslations } from "@/i18n/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -9,9 +12,10 @@ const panel = "rounded-xl border bg-card shadow-sm";
  * showing up for the other dashboard pages.
  */
 export default function OverviewLoading() {
+    const t = useTranslations();
     return (
         <div className="space-y-4 md:space-y-6" aria-busy="true">
-            <span className="sr-only">Loading overview</span>
+            <span className="sr-only">{t("common.loadingOverview")}</span>
 
             <div className={cn(panel, "flex items-center gap-3 p-4")}>
                 <Skeleton className="size-9 shrink-0 rounded-lg" />

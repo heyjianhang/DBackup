@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { SortingState } from "@tanstack/react-table";
@@ -57,6 +58,7 @@ interface DatabaseExplorerProps extends DayPanelAccess {
  * tab and the picked day live in the address.
  */
 export function DatabaseExplorer({ initialView, ...access }: DatabaseExplorerProps) {
+    const t = useTranslations();
     const { canOpenBackups } = access;
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -112,9 +114,9 @@ export function DatabaseExplorer({ initialView, ...access }: DatabaseExplorerPro
             .then((result) => result.success)
             .catch(() => false)
             .then((saved) => {
-                if (!saved) toast.error("Your view could not be saved.");
+                if (!saved) toast.error(t("common.yourViewCouldNotBeSaved"));
             });
-    }, []);
+    }, [t]);
 
     const serversById = useMemo(() => new Map((data?.servers ?? []).map((server) => [server.id, server])), [data]);
     const jobsById = useMemo(() => new Map((data?.jobs ?? []).map((job) => [job.id, job])), [data]);
@@ -128,7 +130,7 @@ export function DatabaseExplorer({ initialView, ...access }: DatabaseExplorerPro
         tenantName: tenantName(database),
         onOpen: () => open(database),
         go: (href) => router.push(href),
-    }), [open, tenantName, coverage, canOpenBackups, router]);
+    }, t), [open, tenantName, coverage, canOpenBackups, router, t]);
 
     const columns = useMemo(() => withTenantColumn(databaseColumns({
         serversById,
@@ -136,41 +138,41 @@ export function DatabaseExplorer({ initialView, ...access }: DatabaseExplorerPro
         coverage,
         biggest: summary?.biggest?.sizeInBytes ?? 0,
         renderActions: (database) => <BackupRowMenu name={database.name} groups={groupsFor(database)} />,
-    }), tenantColumn), [serversById, jobsById, coverage, summary, groupsFor, tenantColumn]);
+    }, t), tenantColumn), [serversById, jobsById, coverage, summary, groupsFor, tenantColumn, t]);
     const tenantCounts = data?.facets.tenant;
     const filterableColumns = useMemo(() => (data
         ? [
-            ...databaseFilters(data),
+            ...databaseFilters(data, t),
             ...(tenantFilter ? [withTenantCounts(tenantFilter, tenantCounts)] : []),
         ]
-        : []), [data, tenantFilter, tenantCounts]);
+        : []), [data, tenantFilter, tenantCounts, t]);
 
     const { refresh } = list;
     const read = useCallback(async () => {
         try {
-            await readNow();
+            await readNow(undefined, t);
         } catch (error: unknown) {
-            toast.error(error instanceof Error ? error.message : "The servers could not be read.");
+            toast.error(error instanceof Error ? error.message : t("explorer.theServersCouldNotBeRead"));
         }
         refresh();
-    }, [refresh]);
+    }, [refresh, t]);
 
     // Waits for the measured screen too, so a phone never flashes the table before its cards.
     if ((!list.loaded && !data) || isMobile === undefined) return <DatabasesSkeleton />;
     if (!data || !summary || !shownOverview) {
         return (
-            <DatabasesEmpty title="The databases could not be loaded">
-                {list.error ?? "Something went wrong."}{" "}
-                <Button variant="link" className="h-auto p-0" onClick={list.refresh}>Try again</Button>
+            <DatabasesEmpty title={t("explorer.theDatabasesCouldNotBeLoaded")}>
+                {list.error ?? t("common.somethingWentWrong")}{" "}
+                <Button variant="link" className="h-auto p-0" onClick={list.refresh}>{t("common.tryAgain")}</Button>
             </DatabasesEmpty>
         );
     }
     if (data.serverList.length === 0) {
         return (
-            <DatabasesEmpty title="No database connections yet">
+            <DatabasesEmpty title={t("explorer.noDatabaseConnectionsYet")}>
                 {mayAddDatabases
-                    ? "Add a database on the Connections page, then its databases show here with the jobs that back them up."
-                    : `${platformName ?? "The platform"} adds the database connections of this tenant. Once one is added, its databases show here with the jobs that back them up.`}
+                    ? t("explorer.addADatabaseOnTheConnections")
+                    : t("explorer.addsTheDatabaseConnectionsOfThis", { value: platformName ?? t("common.thePlatformDatabaseExplorer") })}
             </DatabasesEmpty>
         );
     }
@@ -200,7 +202,7 @@ export function DatabaseExplorer({ initialView, ...access }: DatabaseExplorerPro
     return (
         <div className={cn(dayBeside && "flex items-start gap-4 md:gap-6")}>
             <div className="min-w-0 flex-1 space-y-4 md:space-y-0">
-                <ExplorerTabs tab={tab} attention={explorerAttention({ servers: data.serverList }, summary, coverage)} onTab={setTab}>
+                <ExplorerTabs tab={tab} attention={explorerAttention({ servers: data.serverList }, summary, coverage, t)} onTab={setTab}>
                     <ServerFreshness servers={data.serverList} onReadNow={read} />
                     {coverage && tab === "databases" && (
                         // Hidden by CSS rather than by the measured screen, so it does not pop in after loading.
@@ -213,36 +215,36 @@ export function DatabaseExplorer({ initialView, ...access }: DatabaseExplorerPro
                 {tab === "servers" ? (
                     <ServersOfOverview canOpenBackups={canOpenBackups} cards={isMobile} />
                 ) : neverRead ? (
-                    <DatabasesEmpty joined title="The servers have not been read yet">
-                        DBackup reads the databases of every server once an hour.{" "}
-                        <Button variant="link" className="h-auto p-0" onClick={() => void read()}>Read them now</Button>
+                    <DatabasesEmpty joined title={t("explorer.theServersHaveNotBeenRead")}>
+                        {t("explorer.dBackupReadsTheDatabasesOfEvery")}{" "}
+                        <Button variant="link" className="h-auto p-0" onClick={() => void read()}>{t("explorer.readThemNow")}</Button>
                     </DatabasesEmpty>
                 ) : (
                     <>
                         <ExplorerStrip
                             joined
                             cells={[
-                                { label: "Databases", icon: Database, value: summary.databases.toLocaleString(), extra: `on ${count(summary.servers, "server")}` },
+                                { label: t("common.databases"), icon: Database, value: summary.databases.toLocaleString(), extra: t("common.onDatabaseExplorer", { count: count(summary.servers, "server", undefined, t) }) },
                                 {
-                                    label: "Stored",
+                                    label: t("common.stored"),
                                     icon: Layers,
                                     value: storedValue,
                                     unit: storedUnit,
-                                    extra: summary.unsized > 0 ? `${count(summary.unsized, "database")} without a size` : summary.biggest ? `${summary.biggest.name} is ${formatBytes(summary.biggest.sizeInBytes ?? 0)} of it` : undefined,
+                                    extra: summary.unsized > 0 ? t("explorer.withoutASize", { count: count(summary.unsized, "database", undefined, t) }) : summary.biggest ? t("explorer.isOfIt", { name: summary.biggest.name, size: formatBytes(summary.biggest.sizeInBytes ?? 0) }) : undefined,
                                 },
-                                { label: "Tables", icon: Table2, value: summary.tables.toLocaleString(), extra: keyStores.length > 0 ? `the keys of ${keyStores.join(" and ")} aside` : "as the servers list them" },
+                                { label: t("common.tables"), icon: Table2, value: summary.tables.toLocaleString(), extra: keyStores.length > 0 ? t("explorer.theKeysOfAside", { value: keyStores.join(t("common.and")) }) : t("explorer.asTheServersListThem") },
                                 coverage
-                                    ? { label: "Backed up", icon: ShieldCheck, value: summary.backedUp.toLocaleString(), unit: `of ${summary.databases.toLocaleString()}`, extra: `by ${count(data.enabledJobs, "job")}` }
-                                    : { label: "Servers", icon: Server, value: summary.servers.toLocaleString(), extra: "database connections" },
+                                    ? { label: t("common.backedUp"), icon: ShieldCheck, value: summary.backedUp.toLocaleString(), unit: t("common.ofConnectionStrip", { count: summary.databases.toLocaleString() }), extra: t("common.by", { providerName: count(data.enabledJobs, "job", undefined, t) }) }
+                                    : { label: t("explorer.servers"), icon: Server, value: summary.servers.toLocaleString(), extra: t("explorer.databaseConnections") },
                                 coverage
                                     ? {
-                                        label: "In no job",
+                                        label: t("explorer.inNoJob"),
                                         icon: ShieldOff,
                                         value: summary.noJob.toLocaleString(),
                                         tone: summary.noJob > 0 ? "warning" : undefined,
-                                        extra: summary.noJob > 0 ? `${formatBytes(summary.noJobSize)} no job backs up` : "every database is in a job",
+                                        extra: summary.noJob > 0 ? t("explorer.noJobBacksUp", { size: formatBytes(summary.noJobSize) }) : t("explorer.everyDatabaseIsInAJob"),
                                     }
-                                    : { label: "Read", icon: RefreshCw, value: oldestRead ? <RelativeTime date={oldestRead} /> : "-", extra: "from the servers, the oldest list" },
+                                    : { label: t("common.read"), icon: RefreshCw, value: oldestRead ? <RelativeTime date={oldestRead} /> : "-", extra: t("explorer.fromTheServersTheOldestList") },
                             ]}
                         />
 
@@ -251,7 +253,7 @@ export function DatabaseExplorer({ initialView, ...access }: DatabaseExplorerPro
                             columns={columns}
                             data={list.rows}
                             searchKey="database"
-                            searchPlaceholder="Search databases"
+                            searchPlaceholder={t("common.searchDatabases")}
                             filterableColumns={filterableColumns}
                             initialColumnVisibility={{ server: false, engine: false, job: false, state: false }}
                             manualPagination
@@ -297,7 +299,7 @@ export function DatabaseExplorer({ initialView, ...access }: DatabaseExplorerPro
                             aboveRows={shownView === "timeline"
                                 ? (rows) => (
                                     <>
-                                        <ListCap shown={list.rows.length} total={list.total} noun="databases" />
+                                        <ListCap shown={list.rows.length} total={list.total} noun={t("common.databasesAssignmentTimeline")} />
                                         <DatabasesTimeline
                                             databases={rows.map((row) => row.original)}
                                             servers={data.servers}
@@ -313,7 +315,7 @@ export function DatabaseExplorer({ initialView, ...access }: DatabaseExplorerPro
                         {dayPanel && !docked && (
                             <Sheet open onOpenChange={(next) => !next && setPick(null)}>
                                 <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-0 p-0 sm:max-w-xl">
-                                    <SheetTitle className="sr-only">Backups of the day</SheetTitle>
+                                    <SheetTitle className="sr-only">{t("explorer.backupsOfTheDay")}</SheetTitle>
                                     {dayPanel("sheet")}
                                 </SheetContent>
                             </Sheet>
@@ -324,7 +326,7 @@ export function DatabaseExplorer({ initialView, ...access }: DatabaseExplorerPro
             </div>
             {dayBeside && (
                 // Stays in view while the timeline scrolls, as high as the window below the header.
-                <aside aria-label="Backups of the day" className="sticky top-6 h-[calc(100svh-6.75rem)] w-[30rem] shrink-0 2xl:w-[34rem]">
+                <aside aria-label={t("explorer.backupsOfTheDay")} className="sticky top-6 h-[calc(100svh-6.75rem)] w-[30rem] shrink-0 2xl:w-[34rem]">
                     {dayPanel("docked")}
                 </aside>
             )}

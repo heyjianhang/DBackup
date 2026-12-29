@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Lock, Pencil } from "lucide-react";
 import { BackupRowMenu } from "@/components/dashboard/storage/explorer/backup-menus";
 import type { BackupActionGroup } from "@/components/dashboard/storage/explorer/backup-actions";
@@ -64,6 +65,7 @@ export function UserDetails(props: UserDetailsProps) {
 }
 
 function Content({ user, groups, onEdit, onPassword, onResetTwoFactor, onSignOut, lock, groupsMenu, onChanged, canManageTenants = false, managedTenants = null, givableGroups = null, canManagePlatformGroup = false, version }: UserDetailsProps & { user: UserRow }) {
+    const t = useTranslations();
     // The version is part of the address, so a change elsewhere loads the panel again.
     const { model: details, refresh } = usePageModel<UserDetailsModel>(`/api/users/${encodeURIComponent(user.id)}?v=${version}`, "The user could not be loaded.");
     // A panel that still shows the user before holds nothing about this one.
@@ -89,7 +91,7 @@ function Content({ user, groups, onEdit, onPassword, onResetTwoFactor, onSignOut
                             {user.isYou && <YouTag />}
                         </div>
                         <SheetDescription className="truncate text-sm text-muted-foreground">
-                            {user.email} · since <DateDisplay date={user.createdAt} format="P" />
+                            {user.email} {t("users.since")} <DateDisplay date={user.createdAt} format="P" />
                         </SheetDescription>
                     </div>
                 </div>
@@ -98,7 +100,7 @@ function Content({ user, groups, onEdit, onPassword, onResetTwoFactor, onSignOut
                         {onEdit && (
                             <Button variant="outline" size="sm" onClick={() => onEdit(user)}>
                                 <Pencil />
-                                Edit
+                                {t("common.edit")}
                             </Button>
                         )}
                         {groupsMenu.length > 0 && <BackupRowMenu name={user.name} groups={groupsMenu} variant="outline" align="start" />}
@@ -107,7 +109,7 @@ function Content({ user, groups, onEdit, onPassword, onResetTwoFactor, onSignOut
                 {lock && (
                     <p className="flex min-w-0 items-start gap-2 text-xs text-muted-foreground">
                         <Lock className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                        <span>{lock}{onEdit ? " The group can still change." : ""}</span>
+                        <span>{lock}{onEdit ? t("users.theGroupCanStillChange") : ""}</span>
                     </p>
                 )}
             </SheetHeader>

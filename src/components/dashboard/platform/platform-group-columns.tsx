@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Copy, Eye, Pencil, Trash } from "lucide-react";
 import type { BackupActionGroup } from "@/components/dashboard/storage/explorer/backup-actions";
@@ -12,15 +14,15 @@ import type { PlatformGroupRow, PlatformGroupTenant } from "@/services/user/plat
 import { BuiltInTag, PlatformGroupMade, PlatformGroupTile, RightsCell, WhereCell } from "./platform-group-cells";
 
 /** What members of a platform group may do on the platform, in a line and in levels. */
-export function platformRights(group: PlatformGroupRow): { line: string; levels: string } {
-    if (group.builtIn) return { line: "Everything on the platform", levels: "every area at its top level" };
+export function platformRights(group: PlatformGroupRow, t = english): { line: string; levels: string } {
+    if (group.builtIn) return { line: t("platform.everythingOnThePlatform"), levels: t("platform.everyAreaAtItsTopLevel") };
     const held = new Set(group.platformPermissions);
     return { line: platformLine(held), levels: platformLevelsText(held) };
 }
 
 /** What members of a platform group may do in the tenants of its scope, in a line and in levels. */
-export function tenantRights(group: PlatformGroupRow): { line: string; levels: string } {
-    if (group.builtIn) return { line: "Everything", levels: "every area at its top level" };
+export function tenantRights(group: PlatformGroupRow, t = english): { line: string; levels: string } {
+    if (group.builtIn) return { line: t("common.allPermissions"), levels: t("platform.everyAreaAtItsTopLevel") };
     return { line: tenantLine(group.tenantPermissions), levels: tenantLevelsText(new Set(group.tenantPermissions)) };
 }
 
@@ -31,11 +33,12 @@ export function platformAreaIds(group: PlatformGroupRow): string[] {
 
 /** When the group last changed and by whom. */
 function ChangedCell({ group }: { group: PlatformGroupRow }) {
-    if (!group.changed) return <span className="text-sm whitespace-nowrap text-muted-foreground">{group.builtIn ? "always the same" : "never"}</span>;
+    const t = useTranslations();
+    if (!group.changed) return <span className="text-sm whitespace-nowrap text-muted-foreground">{group.builtIn ? t("common.alwaysTheSame") : t("common.neverApiKeyCells")}</span>;
     return (
         <div className="min-w-0 text-sm">
             <RelativeTime date={group.changed.at} className="whitespace-nowrap" />
-            {group.changed.by && <div className="truncate text-xs text-muted-foreground">by {group.changed.by}</div>}
+            {group.changed.by && <div className="truncate text-xs text-muted-foreground">{t("common.byAssignmentTimelineDetail")} {group.changed.by}</div>}
         </div>
     );
 }
@@ -53,14 +56,14 @@ export interface PlatformGroupHandlers {
  * click: Edit or View, Duplicate and Delete. Platform admin is only viewed and duplicated, and a
  * handler the viewer may not use is absent.
  */
-export function platformGroupActions(group: PlatformGroupRow, handlers: PlatformGroupHandlers, editable: boolean): BackupActionGroup[] {
+export function platformGroupActions(group: PlatformGroupRow, handlers: PlatformGroupHandlers, editable: boolean, t = english): BackupActionGroup[] {
     const { onEdit, onDuplicate, onDelete } = handlers;
     const open = onEdit && editable
-        ? { id: "edit", label: "Edit", icon: Pencil, onSelect: () => onEdit(group), tone: "edit" as const }
-        : { id: "view", label: "View", icon: Eye, onSelect: () => handlers.onOpen(group), tone: "neutral" as const };
-    const manage = [open, ...(onDuplicate ? [{ id: "duplicate", label: "Duplicate", icon: Copy, onSelect: () => onDuplicate(group), tone: "create" as const }] : [])];
-    const remove = onDelete && editable ? [{ id: "delete", label: "Delete", icon: Trash, onSelect: () => onDelete(group), tone: "destructive" as const }] : [];
-    return [{ label: "Manage", actions: manage }, ...(remove.length > 0 ? [{ actions: remove }] : [])];
+        ? { id: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => onEdit(group), tone: "edit" as const }
+        : { id: "view", label: t("common.view"), icon: Eye, onSelect: () => handlers.onOpen(group), tone: "neutral" as const };
+    const manage = [open, ...(onDuplicate ? [{ id: "duplicate", label: t("common.duplicate"), icon: Copy, onSelect: () => onDuplicate(group), tone: "create" as const }] : [])];
+    const remove = onDelete && editable ? [{ id: "delete", label: t("common.delete"), icon: Trash, onSelect: () => onDelete(group), tone: "destructive" as const }] : [];
+    return [{ label: t("common.manage"), actions: manage }, ...(remove.length > 0 ? [{ actions: remove }] : [])];
 }
 
 interface ColumnOptions {
@@ -70,11 +73,11 @@ interface ColumnOptions {
 }
 
 /** The columns of the platform groups: the group, its rights on the platform and in the tenants, where, its members and when it changed. */
-export function platformGroupColumns({ tenants, onOpen, renderActions }: ColumnOptions): ColumnDef<PlatformGroupRow>[] {
+export function platformGroupColumns({ tenants, onOpen, renderActions }: ColumnOptions, t = english): ColumnDef<PlatformGroupRow>[] {
     return [
         {
             accessorKey: "name",
-            header: "Group",
+            header: t("common.group"),
             meta: { pin: "start" },
             cell: ({ row, table }) => {
                 const group = row.original;
@@ -106,42 +109,42 @@ export function platformGroupColumns({ tenants, onOpen, renderActions }: ColumnO
         },
         {
             id: "platform",
-            header: "On the platform",
+            header: t("platform.onThePlatform"),
             enableSorting: false,
             accessorFn: platformAreaIds,
             filterFn: (row, id, value: string[]) => value.length === 0 || (row.getValue<string[]>(id)).some((area) => value.includes(area)),
             getUniqueValues: platformAreaIds,
-            cell: ({ row }) => <RightsCell {...platformRights(row.original)} />,
+            cell: ({ row }) => <RightsCell {...platformRights(row.original, t)} />,
         },
         {
             id: "tenants",
-            header: "In the tenants",
+            header: t("platform.inTheTenants"),
             enableSorting: false,
-            cell: ({ row }) => <RightsCell {...tenantRights(row.original)} />,
+            cell: ({ row }) => <RightsCell {...tenantRights(row.original, t)} />,
         },
         {
             id: "where",
-            header: "Where",
+            header: t("platform.where"),
             accessorFn: (group) => (group.allTenants ? "all" : "selected"),
             filterFn: (row, id, value: string[]) => value.length === 0 || value.includes(row.getValue<string>(id)),
             cell: ({ row }) => <WhereCell group={row.original} tenants={tenants} />,
         },
         {
             id: "members",
-            header: "Members",
+            header: t("common.members"),
             accessorFn: (group) => group.members.length,
             cell: ({ row }) => <MemberFaces members={row.original.members} />,
         },
         {
             id: "changed",
-            header: "Changed",
+            header: t("common.changedGroupColumns"),
             accessorFn: (group) => (group.changed ? Date.parse(group.changed.at) : 0),
             cell: ({ row }) => <div className={cn("max-w-40")}><ChangedCell group={row.original} /></div>,
         },
         {
             id: "actions",
-            header: () => <span className="sr-only">Actions</span>,
-            meta: { pin: "end", label: "Actions" },
+            header: () => <span className="sr-only">{t("common.actions")}</span>,
+            meta: { pin: "end", label: t("common.actions") },
             enableHiding: false,
             enableSorting: false,
             cell: ({ row }) => <div className="flex justify-end">{renderActions(row.original)}</div>,

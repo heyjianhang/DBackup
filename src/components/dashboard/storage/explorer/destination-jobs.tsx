@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
@@ -15,14 +17,14 @@ import { statesOfJob, typeOfJob, type DestinationJob, type DestinationJobState }
 import { CopyChips, JobIcon, JobTile } from "./explorer-cells";
 import { count } from "./explorer-format";
 
-const STATES: { value: DestinationJobState; label: string }[] = [
-    { value: "deleted", label: "Job deleted" },
-    { value: "missing", label: "A copy is missing here" },
-    { value: "failed", label: "A check failed" },
-    { value: "locked", label: "Holds locked backups" },
-];
+const localizedStates = localized<{ value: DestinationJobState; label: string }[]>((t) => [
+    { value: "deleted", label: t("common.jobDeleted") },
+    { value: "missing", label: t("backups.aCopyIsMissingHere") },
+    { value: "failed", label: t("backups.aCheckFailed") },
+    { value: "locked", label: t("backups.holdsLockedBackups") },
+]);
 
-const TYPE_NAMES: Record<string, string> = { folders: "Folders", system: "DBackup config", none: "Not from a job" };
+const localizedTypeNames = localized<Record<string, string>>((t) => ({ folders: t("jobs.folders"), system: t("backups.dBackupConfig"), none: t("backups.notFromAJob") }));
 
 interface DestinationJobsProps {
     destination: ExplorerDestination;
@@ -39,13 +41,14 @@ interface DestinationJobsProps {
  * backups of a deleted job can be deleted here.
  */
 export function DestinationJobs({ destination, entries, destinations, canDelete, onDelete }: DestinationJobsProps) {
+    const t = useTranslations();
     const [sorting, setSorting] = useState<SortingState>([]);
 
     const columns = useMemo<ColumnDef<DestinationJob>[]>(() => [
         {
             id: "job",
             accessorFn: (entry) => entry.job.name,
-            header: "Job",
+            header: t("common.job"),
             cell: ({ row }) => {
                 const { job } = row.original;
                 const deleted = job.kind === "deleted";
@@ -53,7 +56,7 @@ export function DestinationJobs({ destination, entries, destinations, canDelete,
                     <div className="flex min-w-0 items-center gap-3">
                         <JobTile job={job} size="sm" />
                         <span className={cn("truncate font-medium", deleted && "text-muted-foreground")}>{job.name}</span>
-                        {deleted && <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">Job deleted</span>}
+                        {deleted && <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{t("common.jobDeleted")}</span>}
                     </div>
                 );
             },
@@ -61,37 +64,37 @@ export function DestinationJobs({ destination, entries, destinations, canDelete,
         {
             id: "backups",
             accessorFn: (entry) => entry.backups,
-            header: () => <div className="text-right">Backups</div>,
+            header: () => <div className="text-right">{t("nav.backups")}</div>,
             cell: ({ row }) => <div className="text-right font-medium tabular-nums">{row.original.backups}</div>,
         },
         {
             id: "size",
             accessorFn: (entry) => entry.size,
-            header: () => <div className="text-right">Stored here</div>,
+            header: () => <div className="text-right">{t("backups.storedHere")}</div>,
             cell: ({ row }) => <div className="text-right tabular-nums">{formatBytes(row.original.size)}</div>,
         },
         {
             id: "newest",
             accessorFn: (entry) => entry.newest ?? "",
-            header: "Newest",
+            header: t("backups.newest"),
             cell: ({ row }) => (row.original.newest ? <RelativeTime date={row.original.newest} className="text-sm" /> : <span className="text-muted-foreground">-</span>),
         },
         {
             id: "alsoAt",
-            header: "Also at",
+            header: t("backups.alsoAt"),
             enableSorting: false,
             cell: ({ row }) => (
-                <CopyChips copies={row.original.alsoAt.map((destinationId) => ({ destinationId, state: "stored" as const }))} destinations={destinations} empty="Only here" />
+                <CopyChips copies={row.original.alsoAt.map((destinationId) => ({ destinationId, state: "stored" as const }))} destinations={destinations} empty={t("backups.onlyHere")} />
             ),
         },
         {
             id: "retention",
-            header: "Retention",
+            header: t("backups.retention"),
             enableSorting: false,
             cell: ({ row }) => {
                 const { job } = row.original;
                 const policy = job.retention[destination.id];
-                const text = job.kind === "deleted" ? "Kept until you delete them" : policy ? describeRetention(policy) : "Keeps everything";
+                const text = job.kind === "deleted" ? t("backups.keptUntilYouDeleteThem") : policy ? describeRetention(policy, t) : t("common.keepsEverything");
                 return <span className="text-sm text-muted-foreground">{text}</span>;
             },
         },
@@ -106,7 +109,7 @@ export function DestinationJobs({ destination, entries, destinations, canDelete,
                         <div className="flex justify-end">
                             <Button variant="ghost-destructive" size="sm" onClick={() => onDelete(entry)}>
                                 <Trash2 />
-                                Delete {entry.backups}
+                                {t("common.delete")} {entry.backups}
                             </Button>
                         </div>
                     ) : null;
@@ -115,7 +118,7 @@ export function DestinationJobs({ destination, entries, destinations, canDelete,
                     <div className="flex justify-end">
                         <Button variant="ghost" size="sm" asChild>
                             <Link href={`/dashboard/backups?job=${encodeURIComponent(entry.job.key)}&at=${encodeURIComponent(destination.id)}`}>
-                                Show backups
+                                {t("backups.showBackups")}
                                 <ArrowRight />
                             </Link>
                         </Button>
@@ -130,7 +133,7 @@ export function DestinationJobs({ destination, entries, destinations, canDelete,
             accessorFn: (entry) => statesOfJob(entry),
             filterFn: (row, id, value: string[]) => (row.getValue(id) as string[]).some((state) => value.includes(state)),
         },
-    ], [destination, destinations, canDelete, onDelete]);
+    ], [destination, destinations, canDelete, onDelete, t]);
 
     const filterableColumns = useMemo<DataTableFilterableColumn<DestinationJob>[]>(() => {
         const types = new Map<string, DestinationJob[]>();
@@ -138,41 +141,41 @@ export function DestinationJobs({ destination, entries, destinations, canDelete,
             const type = typeOfJob(entry.job);
             types.set(type, [...(types.get(type) ?? []), entry]);
         }
-        const note = "The numbers count the jobs";
+        const note = t("backups.theNumbersCountTheJobs");
         return [
             {
                 id: "type",
-                title: "Type",
+                title: t("common.type"),
                 note,
                 options: [...types].map(([type, list]) => ({
                     value: type,
-                    label: TYPE_NAMES[type] ?? kindNames.get(type) ?? type,
+                    label: localizedTypeNames(t)[type] ?? kindNames.get(type) ?? type,
                     lead: <JobIcon job={list[0].job} className="size-4 shrink-0" />,
                     count: list.length,
                 })),
             },
             {
                 id: "state",
-                title: "State",
+                title: t("common.state"),
                 note,
-                options: STATES.map((state) => ({ ...state, count: entries.filter((entry) => statesOfJob(entry).includes(state.value)).length })),
+                options: localizedStates(t).map((state) => ({ ...state, count: entries.filter((entry) => statesOfJob(entry).includes(state.value)).length })),
             },
         ];
-    }, [entries]);
+    }, [entries, t]);
 
     return (
         <DataTable
             columns={columns}
             data={entries}
             searchKey="job"
-            searchPlaceholder="Search jobs"
+            searchPlaceholder={t("common.searchJobs")}
             filterableColumns={filterableColumns}
             initialColumnVisibility={{ type: false, state: false }}
             sorting={sorting}
             onSortingChange={setSorting}
             toolbarNote={
                 <p className="px-4 pb-3 text-xs text-muted-foreground">
-                    {count(entries.length, "job")} with backups at {destination.name}. Show backups lists them in the Backups tab.
+                    {count(entries.length, "job", undefined, t)} {t("backups.withBackupsAt")} {destination.name}{t("backups.showBackupsListsThemInThe")}
                 </p>
             }
             getRowId={(entry) => entry.job.key}

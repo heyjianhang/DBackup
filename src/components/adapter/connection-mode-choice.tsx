@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId } from "react";
 import { useFormContext } from "react-hook-form";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -36,6 +37,7 @@ interface ChoiceCardsProps extends Omit<React.ComponentProps<typeof RadioGroup>,
  * blue while adding and violet while editing.
  */
 export function ChoiceCards({ value, onValueChange, options, className, ...props }: ChoiceCardsProps) {
+    const t = useTranslations();
     const id = useId();
     return (
         <RadioGroup value={value} onValueChange={onValueChange} className={cn("grid gap-2.5 sm:grid-cols-2", className)} {...props}>
@@ -56,7 +58,7 @@ export function ChoiceCards({ value, onValueChange, options, className, ...props
                         <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
                             {option.title}
                             {option.beta && (
-                                <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">Beta</span>
+                                <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{t("adapter.beta")}</span>
                             )}
                             {option.badge && <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">{option.badge}</span>}
                         </span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import type { CredentialType } from "@/lib/core/credentials";
 import { CredentialField } from "./credential-field";
 import { SshKeyFields } from "./ssh-key-fields";
@@ -40,14 +41,15 @@ export function TypeFields({
     /** Suggested key comment for a generated SSH key, derived from the profile name. */
     defaultComment: string;
 }) {
+    const t = useTranslations();
     const update = (key: string, value: string) => setData({ ...data, [key]: value });
 
     switch (type) {
         case "USERNAME_PASSWORD":
             return (
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <CredentialField label="Username" value={data.username ?? ""} onChange={(v) => update("username", v)} />
-                    <CredentialField label="Password" secret value={data.password ?? ""} onChange={(v) => update("password", v)} />
+                    <CredentialField label={t("settings.username")} value={data.username ?? ""} onChange={(v) => update("username", v)} />
+                    <CredentialField label={t("common.password")} secret value={data.password ?? ""} onChange={(v) => update("password", v)} />
                 </div>
             );
         case "SSH_KEY":
@@ -55,32 +57,32 @@ export function TypeFields({
         case "ACCESS_KEY":
             return (
                 <div className="space-y-4">
-                    <CredentialField label="Access key ID" value={data.accessKeyId ?? ""} onChange={(v) => update("accessKeyId", v)} />
-                    <CredentialField label="Secret access key" secret value={data.secretAccessKey ?? ""} onChange={(v) => update("secretAccessKey", v)} />
+                    <CredentialField label={t("common.accessKeyID")} value={data.accessKeyId ?? ""} onChange={(v) => update("accessKeyId", v)} />
+                    <CredentialField label={t("common.secretAccessKey")} secret value={data.secretAccessKey ?? ""} onChange={(v) => update("secretAccessKey", v)} />
                 </div>
             );
         case "TOKEN":
-            return <CredentialField label="Token" secret value={data.token ?? ""} onChange={(v) => update("token", v)} />;
+            return <CredentialField label={t("common.token")} secret value={data.token ?? ""} onChange={(v) => update("token", v)} />;
         case "SMTP":
             return (
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <CredentialField label="User" value={data.user ?? ""} onChange={(v) => update("user", v)} />
-                    <CredentialField label="Password" secret value={data.password ?? ""} onChange={(v) => update("password", v)} />
+                    <CredentialField label={t("common.user")} value={data.user ?? ""} onChange={(v) => update("user", v)} />
+                    <CredentialField label={t("common.password")} secret value={data.password ?? ""} onChange={(v) => update("password", v)} />
                 </div>
             );
         case "WEBHOOK":
             return (
                 <div className="space-y-4">
-                    <CredentialField label="Webhook URL" secret value={data.url ?? ""} onChange={(v) => update("url", v)} />
-                    <CredentialField label="Auth header" hint="Optional" secret value={data.authHeader ?? ""} onChange={(v) => update("authHeader", v)} />
+                    <CredentialField label={t("settings.webhookURL")} secret value={data.url ?? ""} onChange={(v) => update("url", v)} />
+                    <CredentialField label={t("common.authHeader")} hint={t("common.optional")} secret value={data.authHeader ?? ""} onChange={(v) => update("authHeader", v)} />
                 </div>
             );
         case "OAUTH":
             return (
                 <div className="space-y-4">
-                    <CredentialField label="Client ID" value={data.clientId ?? ""} onChange={(v) => update("clientId", v)} />
-                    <CredentialField label="Client secret" secret value={data.clientSecret ?? ""} onChange={(v) => update("clientSecret", v)} />
-                    <p className="text-xs text-muted-foreground">The refresh token is added on its own once the connection is authorized.</p>
+                    <CredentialField label={t("common.clientID")} value={data.clientId ?? ""} onChange={(v) => update("clientId", v)} />
+                    <CredentialField label={t("common.clientSecret")} secret value={data.clientSecret ?? ""} onChange={(v) => update("clientSecret", v)} />
+                    <p className="text-xs text-muted-foreground">{t("settings.theRefreshTokenIsAddedOn")}</p>
                 </div>
             );
         default:

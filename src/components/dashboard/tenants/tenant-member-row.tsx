@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { Loader2, ShieldCheck, UserMinus } from "lucide-react";
 import type { TenantMembersData } from "@/app/actions/tenant/members";
 import { PlatformAdminConfirmDialog, platformAdminAction } from "@/components/dashboard/platform/platform-admin-role";
@@ -28,17 +30,18 @@ interface MemberRowProps {
 }
 
 /** The menu of a member: the platform admin role for a platform admin, never for the viewer, and Remove. */
-function memberActions(member: TenantMember, tenantName: string, isViewer: boolean, viewerPlatformAdmin: boolean, onConfirm: (confirm: MemberConfirm) => void): BackupActionGroup[] {
+function memberActions(member: TenantMember, tenantName: string, isViewer: boolean, viewerPlatformAdmin: boolean, onConfirm: (confirm: MemberConfirm) => void, t = english): BackupActionGroup[] {
     const groups: BackupActionGroup[] = [];
     if (!isViewer && viewerPlatformAdmin) {
-        groups.push({ actions: [platformAdminAction(member.platformAdmin, () => onConfirm({ kind: "admin", member, on: !member.platformAdmin }))] });
+        groups.push({ actions: [platformAdminAction(member.platformAdmin, () => onConfirm({ kind: "admin", member, on: !member.platformAdmin }), t)] });
     }
-    groups.push({ actions: [{ id: "remove", label: `Remove from ${tenantName}`, icon: UserMinus, onSelect: () => onConfirm({ kind: "remove", member }), tone: "destructive" }] });
+    groups.push({ actions: [{ id: "remove", label: t("common.removeFrom", { tenantName }), icon: UserMinus, onSelect: () => onConfirm({ kind: "remove", member }), tone: "destructive" }] });
     return groups;
 }
 
 /** One member with their group in the tenant, which changes at once, and a menu for the rest. */
 export function MemberRow({ member, tenantName, groups, isViewer, canManage = true, viewerPlatformAdmin = true, busy, onGroup, onConfirm }: MemberRowProps) {
+    const t = useTranslations();
     // Someone of a platform group never changes their own membership or that of a platform admin.
     const changeable = canManage && (viewerPlatformAdmin || (!isViewer && !member.platformAdmin));
     return (
@@ -52,7 +55,7 @@ export function MemberRow({ member, tenantName, groups, isViewer, canManage = tr
                         {member.platformAdmin && (
                             <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground">
                                 <ShieldCheck className="size-3" aria-hidden="true" />
-                                Platform admin
+                                {t("common.platformAdmin")}
                             </span>
                         )}
                     </div>
@@ -60,19 +63,19 @@ export function MemberRow({ member, tenantName, groups, isViewer, canManage = tr
                 </div>
             </div>
             <div className="flex min-w-0 items-center gap-1.5 pl-11 sm:pl-0">
-                {busy && <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-label="Saving" />}
+                {busy && <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-label={t("tenants.saving")} />}
                 {changeable ? (
                     <>
                         <TenantGroupPicker
                             groups={groups}
                             value={member.group.id}
                             onChange={(groupId) => groupId !== member.group.id && onGroup(member, groupId)}
-                            note={`What ${member.name || member.email} may do in ${tenantName}`}
-                            aria-label={`Group of ${member.name || member.email}: ${member.group.name}`}
+                            note={t("tenants.whatMayDoIn", { value: member.name || member.email, tenantName })}
+                            aria-label={t("tenants.groupOf", { value: member.name || member.email, name: member.group.name })}
                             disabled={busy}
                             className="sm:w-48 sm:flex-none"
                         />
-                        <BackupRowMenu name={member.name || member.email} groups={memberActions(member, tenantName, isViewer, viewerPlatformAdmin, onConfirm)} />
+                        <BackupRowMenu name={member.name || member.email} groups={memberActions(member, tenantName, isViewer, viewerPlatformAdmin, onConfirm, t)} />
                     </>
                 ) : (
                     <span className="truncate text-sm">{member.group.name}</span>
@@ -92,6 +95,7 @@ interface MemberConfirmDialogProps {
 
 /** Asks before someone leaves the tenant, or before the platform admin role changes. */
 export function MemberConfirmDialog({ confirm, tenantName, pending, onClose, onConfirm }: MemberConfirmDialogProps) {
+    const t = useTranslations();
     const name = confirm.member.name || confirm.member.email;
     const common = { open: true, onOpenChange: (open: boolean) => !open && onClose(), isPending: pending, onConfirm: () => onConfirm(confirm) };
 
@@ -101,10 +105,10 @@ export function MemberConfirmDialog({ confirm, tenantName, pending, onClose, onC
                 {...common}
                 icon={UserMinus}
                 destructive
-                title={`Remove ${name} from ${tenantName}?`}
-                note="The account stays"
-                description={`${name} no longer opens ${tenantName}. The account, its sign-ins and its other tenants stay as they are.${confirm.member.platformAdmin ? " As a platform admin they still open every tenant." : ""}`}
-                confirmLabel="Remove"
+                title={t("common.removeFromTenantMemberRow", { name, tenantName })}
+                note={t("tenants.theAccountStays")}
+                description={t("tenants.noLongerOpensTheAccountIts", { name, tenantName, detail: confirm.member.platformAdmin ? t("tenants.asAPlatformAdminTheyStill") : "" })}
+                confirmLabel={t("common.removeAccountPart")}
             />
         );
     }

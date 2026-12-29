@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { previewInvitation } from "@/app/actions/tenant/invitation";
 import { getViewer } from "@/lib/auth/access-control";
@@ -9,7 +10,10 @@ import { getLoginPicture } from "@/services/system/login-image-service";
 import { getInstanceName } from "@/services/system/system-settings-service";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Invitation" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("invite.invitation") };
+}
 
 interface InvitePageProps {
     searchParams: Promise<{ token?: string | string[] }>;

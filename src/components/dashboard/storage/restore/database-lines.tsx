@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { Database } from "lucide-react";
 import { formatBytes } from "@/lib/utils";
 import { customerNote, lineGroups, type DbFilter, type DbRow, type LineGroup } from "./restore-model";
@@ -23,13 +25,13 @@ function bytes(rows: DbRow[], pick: (row: DbRow) => number | null): string | nul
 }
 
 /** Which of the databases a customer holds on the shared server, like the rows of the table say. */
-function heldNote(rows: DbRow[]): React.ReactNode {
-    const text = customerNote(rows);
+function heldNote(rows: DbRow[], t = english): React.ReactNode {
+    const text = customerNote(rows, t);
     return text ? <CustomerNote text={text} /> : null;
 }
 
 /** One group of the lines view as a line: a bundle of many shares one thick line, a single database has a thin one. */
-function lineOf(group: LineGroup, onOpen: (filter: DbFilter) => void): Line {
+function lineOf(group: LineGroup, onOpen: (filter: DbFilter) => void, t = english): Line {
     const { rows } = group;
     const one = rows.length === 1 ? rows[0] : null;
     const size = bytes(rows, (row) => row.size);
@@ -38,7 +40,7 @@ function lineOf(group: LineGroup, onOpen: (filter: DbFilter) => void): Line {
         <Title meta={size ?? undefined}>{one.source}</Title>
     ) : (
         <>
-            <Title meta={[group.outcome === "out" ? null : "under their own names", size].filter(Boolean).join(" · ")}>{rows.length} databases</Title>
+            <Title meta={[group.outcome === "out" ? null : t("restore.underTheirOwnNames"), size].filter(Boolean).join(" · ")}>{rows.length} {t("common.databasesAssignmentTimeline")}</Title>
             <NameChips names={names} />
         </>
     );
@@ -47,20 +49,20 @@ function lineOf(group: LineGroup, onOpen: (filter: DbFilter) => void): Line {
 
     if (group.key === "out") {
         return {
-            key: group.key, tone: null, label: "stays out", dim: true, onOpen: () => onOpen("out"),
-            left: one ? <Title meta={size ?? undefined}>{one.source}</Title> : <><Title>{rows.length} stay out</Title><NameChips names={names} /></>,
-            right: <span className="text-sm text-muted-foreground">Not restored</span>,
+            key: group.key, tone: null, label: t("restore.staysOut"), dim: true, onOpen: () => onOpen("out"),
+            left: one ? <Title meta={size ?? undefined}>{one.source}</Title> : <><Title>{rows.length} {t("restore.stayOut")}</Title><NameChips names={names} /></>,
+            right: <span className="text-sm text-muted-foreground">{t("restore.notRestored")}</span>,
         };
     }
     if (group.renamed && one) {
         const overwrites = one.outcome === "overwrite";
         return {
-            key: group.key, tone: overwrites ? "warning" : "success", dashed: !overwrites, label: "new name", onOpen: () => onOpen(overwrites ? "overwrite" : "new"),
+            key: group.key, tone: overwrites ? "warning" : "success", dashed: !overwrites, label: t("restore.newName"), onOpen: () => onOpen(overwrites ? "overwrite" : "new"),
             left,
             right: (
                 <span className="flex items-center justify-between gap-3">
-                    <Title meta={overwrites ? "overwrites the one there" : `a copy of ${one.source}`}>{one.target}</Title>
-                    {overwrites ? <OutcomeTag tone="warning" icon="alert">Overwritten</OutcomeTag> : <OutcomeTag tone="success" icon="plus">New</OutcomeTag>}
+                    <Title meta={overwrites ? t("restore.overwritesTheOneThere") : t("common.aCopyOf", { name: one.source })}>{one.target}</Title>
+                    {overwrites ? <OutcomeTag tone="warning" icon="alert">{t("restore.overwritten")}</OutcomeTag> : <OutcomeTag tone="success" icon="plus">{t("restore.new")}</OutcomeTag>}
                 </span>
             ),
         };
@@ -68,16 +70,16 @@ function lineOf(group: LineGroup, onOpen: (filter: DbFilter) => void): Line {
     if (group.outcome === "overwrite") {
         const there = bytes(rows, (row) => row.thereSize);
         return {
-            key: group.key, tone: "warning", weight, stacked: !one, label: one ? "overwrites" : `${rows.length} overwrite their namesakes`, onOpen: () => onOpen("overwrite"),
+            key: group.key, tone: "warning", weight, stacked: !one, label: one ? t("restore.overwritesDatabaseLines") : t("restore.overwriteTheirNamesakes", { count: rows.length }), onOpen: () => onOpen("overwrite"),
             left,
             right: (
                 <>
                     <span className="flex items-center justify-between gap-3">
-                        <Title meta={there ? `${there} there now` : undefined}>{one ? one.target : `${rows.length} overwritten`}</Title>
-                        <OutcomeTag tone="warning" icon="alert">Overwritten</OutcomeTag>
+                        <Title meta={there ? t("restore.thereNow", { there }) : undefined}>{one ? one.target : t("restore.overwrittenDatabaseLines", { count: rows.length })}</Title>
+                        <OutcomeTag tone="warning" icon="alert">{t("restore.overwritten")}</OutcomeTag>
                     </span>
                     {!one && <NameChips names={names} />}
-                    {heldNote(rows)}
+                    {heldNote(rows, t)}
                 </>
             ),
         };
@@ -85,13 +87,13 @@ function lineOf(group: LineGroup, onOpen: (filter: DbFilter) => void): Line {
     const unverified = group.outcome === "unverified";
     return {
         key: group.key, tone: unverified ? "muted" : "success", dashed: true, weight: unverified ? 2.5 : weight, stacked: !one,
-        label: unverified ? "not checked" : one ? "new" : `${rows.length} new`, onOpen: () => onOpen("new"),
+        label: unverified ? t("restore.unknownText") : one ? t("restore.newText") : t("restore.newDatabaseLines", { count: rows.length }), onOpen: () => onOpen("new"),
         left,
         right: (
             <>
                 <span className="flex items-center justify-between gap-3">
-                    <Title>{one ? one.target : `${rows.length} new`}</Title>
-                    {unverified ? <OutcomeTag tone="muted" icon="help">Not checked</OutcomeTag> : <OutcomeTag tone="success" icon="plus">New</OutcomeTag>}
+                    <Title>{one ? one.target : t("restore.newDatabaseLines", { count: rows.length })}</Title>
+                    {unverified ? <OutcomeTag tone="muted" icon="help">{t("restore.unknown")}</OutcomeTag> : <OutcomeTag tone="success" icon="plus">{t("restore.new")}</OutcomeTag>}
                 </span>
                 {!one && <NameChips names={names} />}
             </>
@@ -105,8 +107,9 @@ function lineOf(group: LineGroup, onOpen: (filter: DbFilter) => void): Line {
  * bundle opens its rows in the table.
  */
 export function DatabaseLines({ rows, serverName, onOpen }: { rows: DbRow[]; serverName: string | null; onOpen: (filter: DbFilter) => void }) {
-    const lines = lineGroups(rows).map((group) => lineOf(group, onOpen));
+    const t = useTranslations();
+    const lines = lineGroups(rows).map((group) => lineOf(group, onOpen, t));
     const staying = rows.filter((row) => row.outcome === "stays").length;
-    if (lines.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">The backup holds no database.</p>;
-    return <LinesView lines={lines} foot={staying > 0 ? `${staying} other${staying === 1 ? "" : "s"} on ${serverName ?? "the server"} stay as they are` : undefined} />;
+    if (lines.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">{t("restore.theBackupHoldsNoDatabase")}</p>;
+    return <LinesView lines={lines} foot={staying > 0 ? t("restore.otherOnStayAsTheyAre", { staying, suffix: staying === 1 ? "" : "s", value: serverName ?? t("restore.theServer") }) : undefined} />;
 }

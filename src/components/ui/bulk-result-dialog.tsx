@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export interface BulkResultDialogProps {
  * a connection, which is exactly what a toast would truncate and then dismiss.
  */
 export function BulkResultDialog({ open, onOpenChange, title, note, failures }: BulkResultDialogProps) {
+    const t = useTranslations();
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent showCloseButton={false} className={DIALOG_SURFACE}>
@@ -37,7 +39,7 @@ export function BulkResultDialog({ open, onOpenChange, title, note, failures }: 
                 </div>
                 <DialogFooter className={DIALOG_FOOTER}>
                     <DialogClose asChild>
-                        <Button variant="outline">Close</Button>
+                        <Button variant="outline">{t("common.close")}</Button>
                     </DialogClose>
                 </DialogFooter>
             </DialogContent>

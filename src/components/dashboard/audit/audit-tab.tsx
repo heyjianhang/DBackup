@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { CalendarRange, ListFilter } from "lucide-react";
 import type { ColumnFiltersState } from "@tanstack/react-table";
@@ -31,13 +33,13 @@ export interface AuditTabHandle {
 
 type Period = "24h" | "7d" | "30d" | "90d" | "all";
 
-const PERIODS: { value: Period; label: string }[] = [
-    { value: "24h", label: "Last 24 hours" },
-    { value: "7d", label: "Last 7 days" },
-    { value: "30d", label: "Last 30 days" },
-    { value: "90d", label: "Last 90 days" },
-    { value: "all", label: "Everything kept" },
-];
+const localizedPeriods = localized<{ value: Period; label: string }[]>((t) => [
+    { value: "24h", label: t("audit.last24Hours") },
+    { value: "7d", label: t("common.last7Days") },
+    { value: "30d", label: t("audit.last30Days") },
+    { value: "90d", label: t("audit.last90Days") },
+    { value: "all", label: t("audit.everythingKept") },
+]);
 
 interface RecordFilter {
     resource: string;
@@ -76,6 +78,7 @@ interface AuditTabProps {
  * In All tenants the entries of every tenant, with a Tenant column and filter.
  */
 export function AuditTab({ ref, view, cards, canSignOut, viewerPlatformAdmin }: AuditTabProps) {
+    const t = useTranslations();
     const format = useTimelineFormat();
     const { timezone } = useDateFormatter();
     const [quick, setQuick] = useState<AuditQuick>("all");
@@ -117,11 +120,11 @@ export function AuditTab({ ref, view, cards, canSignOut, viewerPlatformAdmin }: 
         params.set("pageSize", String(query.pagination.pageSize));
         const response = await fetch(`/api/audit?${params.toString()}`);
         const body = await response.json();
-        if (!response.ok || !body.success) throw new Error(body.error ?? `The audit log request failed with ${response.status}`);
+        if (!response.ok || !body.success) throw new Error(body.error ?? t("audit.theAuditLogRequestFailedWith", { status: response.status }));
         const data = body.data as AuditPage;
         setPage(data);
         return { rows: data.rows, total: data.total };
-    }, [queryOf]);
+    }, [queryOf, t]);
     // The list loads while the timeline hides it too, since the numbers and the filters come with it.
     const list = usePagedList<AuditRow>({ load, enabled: true, pollMs: 0 });
     const { setPagination, columnFilters } = list;
@@ -142,13 +145,13 @@ export function AuditTab({ ref, view, cards, canSignOut, viewerPlatformAdmin }: 
     }), [queryOf, columnFilters]);
 
     const open = useCallback((row: AuditRow) => setDetails({ row, open: true }), []);
-    const columns = useMemo(() => withTenantColumn(auditColumns({ now }), tenantColumns.column), [now, tenantColumns.column]);
-    const filters = useMemo(() => auditFilters(page, tenantColumns.filter), [page, tenantColumns.filter]);
+    const columns = useMemo(() => withTenantColumn(auditColumns({ now }, t), tenantColumns.column), [now, tenantColumns.column, t]);
+    const filters = useMemo(() => auditFilters(page, tenantColumns.filter, t), [page, tenantColumns.filter, t]);
     const counts = page?.facets.quick;
     const timelineQuery = useMemo(() => filterParams(columnFilters, quick, record).toString(), [columnFilters, quick, record]);
 
     const pickLabel = pick
-        ? [pick.whoName ?? null, pick.day ? format.short(pick.day) : pick.from && pick.to ? `${format.short(pick.from)} to ${format.short(pick.to)}` : null].filter(Boolean).join(", ")
+        ? [pick.whoName ?? null, pick.day ? format.short(pick.day) : pick.from && pick.to ? t("common.toAuditDetails", { time: format.short(pick.from), time2: format.short(pick.to) }) : null].filter(Boolean).join(", ")
         : "";
 
     return (
@@ -159,7 +162,7 @@ export function AuditTab({ ref, view, cards, canSignOut, viewerPlatformAdmin }: 
                 columns={columns}
                 data={list.rows}
                 searchKey="what"
-                searchPlaceholder="Search names, people or addresses"
+                searchPlaceholder={t("audit.searchNamesPeopleOrAddresses")}
                 filterableColumns={filters}
                 manualPagination
                 manualFiltering
@@ -182,27 +185,27 @@ export function AuditTab({ ref, view, cards, canSignOut, viewerPlatformAdmin }: 
                     <>
                         {!timeline && (
                             <Select value={period} onValueChange={(value) => setPeriod(value as Period)}>
-                                <SelectTrigger size="sm" className="min-w-36 gap-2 text-xs" aria-label="How far back the list reaches">
+                                <SelectTrigger size="sm" className="min-w-36 gap-2 text-xs" aria-label={t("audit.howFarBackTheListReaches")}>
                                     <CalendarRange className="size-3.5 text-muted-foreground" aria-hidden="true" />
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {PERIODS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+                                    {localizedPeriods(t).map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
                                 </SelectContent>
                             </Select>
                         )}
                         <QuickFilter
-                            aria-label="Filter the entries"
+                            aria-label={t("audit.filterTheEntries")}
                             value={quick}
                             onChange={setQuick}
                             options={[
-                                { value: "all", label: "All", count: counts?.all ?? 0 },
-                                { value: "changes", label: "Changes", count: counts?.changes ?? 0 },
-                                { value: "signins", label: "Sign-ins", count: counts?.signins ?? 0 },
-                                { value: "sensitive", label: "Sensitive", count: counts?.sensitive ?? 0, ...((counts?.sensitive ?? 0) > 0 ? { dot: "bg-warning" } : {}) },
+                                { value: "all", label: t("history.all"), count: counts?.all ?? 0 },
+                                { value: "changes", label: t("common.changes"), count: counts?.changes ?? 0 },
+                                { value: "signins", label: t("common.signIns"), count: counts?.signins ?? 0 },
+                                { value: "sensitive", label: t("audit.sensitive"), count: counts?.sensitive ?? 0, ...((counts?.sensitive ?? 0) > 0 ? { dot: "bg-warning" } : {}) },
                             ]}
                         />
-                        {record && <PickChip label={`Only ${record.label}`} count={list.total} onClear={() => setRecord(null)} icon={ListFilter} />}
+                        {record && <PickChip label={t("common.onlyAuditTab", { label: record.label })} count={list.total} onClear={() => setRecord(null)} icon={ListFilter} />}
                         {timeline && pick && <PickChip label={pickLabel} count={list.total} onClear={() => setPick(null)} />}
                     </>
                 }
@@ -214,7 +217,7 @@ export function AuditTab({ ref, view, cards, canSignOut, viewerPlatformAdmin }: 
                 onClose={() => setDetails((current) => current && { ...current, open: false })}
                 onRecord={(row) => {
                     if (!row.resourceId) return;
-                    const name = row.parts.find((part) => part.strong)?.text ?? "this record";
+                    const name = row.parts.find((part) => part.strong)?.text ?? t("audit.thisRecord");
                     setRecord({ resource: row.resource, resourceId: row.resourceId, label: name });
                     setDetails((current) => current && { ...current, open: false });
                 }}

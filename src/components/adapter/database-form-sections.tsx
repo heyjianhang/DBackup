@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useFormContext } from "react-hook-form";
 import type { AdapterDefinition } from "@/lib/adapters/definitions";
 import { ConfigField, ConfigSwitches, HostPortFields, LoginField, NameField, isBooleanSchema } from "./connection-form-fields";
@@ -12,79 +14,80 @@ import { HealthIntervalField } from "./health-interval-field";
 import { SwitchList, SwitchRow } from "./setting-switches";
 import { SshTestButton } from "./ssh-test-button";
 import { HostKeySwitch } from "./ssh-host-key";
-import { PLATFORM_ADMIN_ONLY, useMayReachServer } from "./host-local-access";
+import { localizedPlatformAdminOnly, useMayReachServer } from "./host-local-access";
 import type { ConnectionSectionProps } from "./use-connection-form";
 
 /** Names that read better than the ones made from the keys. */
-const LABELS: Record<string, string> = {
-    authenticationDatabase: "Authentication database",
-    firebirdBinaryPath: "gbak binary",
-    requestTimeout: "Request timeout (ms)",
+const localizedLabels = localized<Record<string, string>>((t) => ({
+    authenticationDatabase: t("adapter.authenticationDatabase"),
+    firebirdBinaryPath: t("adapter.gbakBinary"),
+    requestTimeout: t("adapter.requestTimeoutMs"),
     mode: "Redis setup",
-    sentinelMasterName: "Sentinel master name",
-    sentinelNodes: "Sentinel nodes",
-    backupPath: "Backup folder on the server",
-    localBackupPath: "The same folder on this machine",
-    sqliteBinaryPath: "sqlite3 binary",
-    accountId: "Account ID",
-    newDatabaseLocation: "Location of new databases",
-};
+    sentinelMasterName: t("adapter.sentinelMasterName"),
+    sentinelNodes: t("adapter.sentinelNodes"),
+    backupPath: t("adapter.backupFolderOnTheServer"),
+    localBackupPath: t("adapter.theSameFolderOnThisMachine"),
+    sqliteBinaryPath: t("adapter.sqlite3Binary"),
+    accountId: t("adapter.accountID"),
+    newDatabaseLocation: t("adapter.locationOfNewDatabases"),
+}));
 
-const DESCRIPTIONS: Record<string, string> = {
+const localizedDescriptions = localized<Record<string, string>>((t) => ({
     mode: "A single server, or a Sentinel group that points to the current master.",
-    localBackupPath: "The server's backup folder as it is mounted here, for example as a Docker volume or an NFS share.",
-    accountId: "On the overview of the account in the Cloudflare dashboard.",
-    newDatabaseLocation: "Where a restore under a new name creates the D1 database. Automatic takes the jurisdiction of the database the backup came from while it still exists.",
-};
+    localBackupPath: t("adapter.theServerSBackupFolderAs"),
+    accountId: t("adapter.onTheOverviewOfTheAccount"),
+    newDatabaseLocation: t("adapter.whereARestoreUnderANew"),
+}));
 
 /** Booleans of the database schemas, as sentences that are true when the switch is on. */
-const SWITCHES: Record<string, { title: string; description: string }> = {
+const localizedSwitches = localized<Record<string, { title: string; description: string }>>((t) => ({
     singleTransaction: {
-        title: "Consistent snapshot",
-        description: "Reads InnoDB tables at one point in time without blocking writes. Off, the tables of each database are locked while it is dumped.",
+        title: t("adapter.consistentSnapshot"),
+        description: t("adapter.readsInnoDBTablesAtOnePoint"),
     },
     routines: {
-        title: "Stored procedures and functions",
-        description: "Backs them up too. The login needs SHOW_ROUTINE on MySQL 8.0.20 and later, or SELECT on mysql.proc.",
+        title: t("adapter.storedProceduresAndFunctions"),
+        description: t("adapter.backsThemUpTooTheLogin"),
     },
-    events: { title: "Events", description: "Backs up the scheduled events too. The login needs the EVENT privilege." },
-    tls: { title: "TLS", description: "Encrypt the connection to the server." },
-    disableSsl: { title: "Disable SSL", description: "For development databases with a self-signed certificate." },
-    encrypt: { title: "Encrypt the connection", description: "Required by Azure SQL and most hosted servers." },
-    trustServerCertificate: { title: "Trust the server certificate", description: "Accepts a self-signed certificate, for development servers." },
+    events: { title: t("common.events"), description: t("adapter.backsUpTheScheduledEventsToo") },
+    tls: { title: "TLS", description: t("adapter.encryptTheConnectionToTheServer") },
+    disableSsl: { title: t("adapter.disableSSL"), description: t("adapter.forDevelopmentDatabasesWithASelf") },
+    encrypt: { title: t("adapter.encryptTheConnection"), description: t("adapter.requiredByAzureSQLAndMost") },
+    trustServerCertificate: { title: t("adapter.trustTheServerCertificate"), description: t("adapter.acceptsASelfSignedCertificateFor") },
     checkValues: {
-        title: "Check the values before each backup",
-        description: "Warns in the run log about integers beyond 2^53, which the export of Cloudflare rounds, and about values too long to import back into D1. Reads every table once more before the export.",
+        title: t("adapter.checkTheValuesBeforeEachBackup"),
+        description: t("adapter.warnsInTheRunLogAbout"),
     },
-};
+}));
 
 function Field(props: { adapter: AdapterDefinition; fieldKey: string; label?: string; description?: string; sshCredentialId?: string | null }) {
-    return <ConfigField {...props} label={props.label ?? LABELS[props.fieldKey]} description={props.description ?? DESCRIPTIONS[props.fieldKey]} />;
+    const t = useTranslations();
+    return <ConfigField {...props} label={props.label ?? localizedLabels(t)[props.fieldKey]} description={props.description ?? localizedDescriptions(t)[props.fieldKey]} />;
 }
 
 /** What a card that reaches the server DBackup runs on carries for someone who may not pick it. */
-const adminOnly = (mayReachServer: boolean): Partial<ModeOption> => (mayReachServer ? {} : { disabled: true, badge: PLATFORM_ADMIN_ONLY });
+const adminOnly = (mayReachServer: boolean, t = english): Partial<ModeOption> => (mayReachServer ? {} : { disabled: true, badge: localizedPlatformAdminOnly(t) });
 
-function modeOptions(adapter: AdapterDefinition, mayReachServer: boolean): ModeOption[] {
+function modeOptions(adapter: AdapterDefinition, mayReachServer: boolean, t = english): ModeOption[] {
     if (adapter.id === "sqlite") {
         return [
-            { value: "local", title: "This machine", description: "The file is on the machine DBackup runs on.", ...adminOnly(mayReachServer) },
-            { value: "ssh", title: "Over SSH", description: "The file is on a server DBackup logs into.", beta: true },
+            { value: "local", title: t("common.thisMachine"), description: t("adapter.theFileIsOnTheMachine"), ...adminOnly(mayReachServer, t) },
+            { value: "ssh", title: t("adapter.overSSH"), description: t("adapter.theFileIsOnAServer"), beta: true },
         ];
     }
     const overSsh = adapter.id === "mssql"
-        ? "DBackup reaches SQL Server through a server it logs into."
-        : `DBackup logs into the server and runs ${sshToolOf(adapter.id) ?? "the backup"} there.`;
+        ? t("adapter.dBackupReachesSQLServerThroughA")
+        : t("adapter.dBackupLogsIntoTheServerAnd", { value: sshToolOf(adapter.id) ?? t("adapter.theBackup") });
     return [
-        { value: "direct", title: "Direct", description: "DBackup connects to the database port." },
-        { value: "ssh", title: "Over SSH", description: overSsh, beta: true },
+        { value: "direct", title: t("adapter.direct"), description: t("adapter.dBackupConnectsToTheDatabasePort") },
+        { value: "ssh", title: t("adapter.overSSH"), description: overSsh, beta: true },
     ];
 }
 
-function transferOptions(mayReachServer: boolean): ModeOption[] {
+function transferOptions(mayReachServer: boolean, t = english): ModeOption[] {
     return [
-        { value: "local", title: "Shared folder", description: "The backup folder is mounted here too, for example as a Docker volume.", ...adminOnly(mayReachServer) },
-        { value: "ssh", title: "Over SSH", description: "DBackup fetches the file from the SQL Server machine." },
+        { value: "local", title: t("adapter.sharedFolder"), description: t("adapter.theBackupFolderIsMountedHere"), ...adminOnly(mayReachServer, t) },
+        { value: "ssh", title: t("adapter.overSSH"), description: t("adapter.dBackupFetchesTheFileFromThe") },
     ];
 }
 
@@ -97,6 +100,7 @@ function SshLogin(props: ConnectionSectionProps) {
 }
 
 function ConnectionPart(props: ConnectionSectionProps) {
+    const t = useTranslations();
     const { adapter } = props;
     const { watch } = useFormContext();
     const isSqlite = adapter.id === "sqlite";
@@ -108,11 +112,11 @@ function ConnectionPart(props: ConnectionSectionProps) {
 
     return (
         <>
-            <NameField placeholder="My Production DB" />
+            <NameField placeholder={t("adapter.myProductionDB")} />
             {hasMode && (
-                <ModeChoice fieldKey={modeKey} label={isSqlite ? "Where the file is" : "How DBackup connects"} options={modeOptions(adapter, mayReachServer)} />
+                <ModeChoice fieldKey={modeKey} label={isSqlite ? t("adapter.whereTheFileIs") : t("adapter.howDBackupConnects")} options={modeOptions(adapter, mayReachServer, t)} />
             )}
-            {isSqlite && mode === "local" && <Field adapter={adapter} fieldKey="path" label="Database file" />}
+            {isSqlite && mode === "local" && <Field adapter={adapter} fieldKey="path" label={t("adapter.databaseFile")} />}
             {isD1 && (
                 <>
                     <Field adapter={adapter} fieldKey="accountId" />
@@ -130,17 +134,18 @@ function ConnectionPart(props: ConnectionSectionProps) {
 }
 
 function TransferPart(props: ConnectionSectionProps) {
+    const t = useTranslations();
     const { adapter } = props;
     const transfer = useFormContext().watch("config.fileTransferMode");
     const mayReachServer = useMayReachServer();
     return (
         <>
             <Field adapter={adapter} fieldKey="backupPath" />
-            <ModeChoice fieldKey="fileTransferMode" label="How DBackup gets the file" options={transferOptions(mayReachServer)} />
+            <ModeChoice fieldKey="fileTransferMode" label={t("adapter.howDBackupGetsTheFile")} options={transferOptions(mayReachServer, t)} />
             {transfer === "local" && <Field adapter={adapter} fieldKey="localBackupPath" />}
             {transfer === "ssh" && (
                 <>
-                    <HostPortFields adapter={adapter} hostKey="sshHost" portKey="sshPort" hostLabel="SSH host" hostDescription="Leave it empty to use the database host." />
+                    <HostPortFields adapter={adapter} hostKey="sshHost" portKey="sshPort" hostLabel={t("adapter.sSHHost")} hostDescription={t("adapter.leaveItEmptyToUseThe")} />
                     <SshLogin {...props} />
                     <HostKeySwitch />
                 </>
@@ -150,6 +155,7 @@ function TransferPart(props: ConnectionSectionProps) {
 }
 
 function OptionsPart({ adapter, keys }: { adapter: AdapterDefinition; keys: string[] }) {
+    const t = useTranslations();
     const shape = adapter.configSchema.shape as Record<string, unknown>;
     const tool = sshToolOf(adapter.id);
 
@@ -158,32 +164,33 @@ function OptionsPart({ adapter, keys }: { adapter: AdapterDefinition; keys: stri
             {keys.filter((key) => !isBooleanSchema(shape[key])).map((key) => {
                 if (key === "database") return <RedisDatabaseSelect key={key} />;
                 if (key === "options") {
-                    return <Field key={key} adapter={adapter} fieldKey={key} label="Extra options" description={tool ? `Passed on to ${tool}.` : undefined} />;
+                    return <Field key={key} adapter={adapter} fieldKey={key} label={t("adapter.extraOptions")} description={tool ? t("adapter.passedOnTo", { tool }) : undefined} />;
                 }
                 if (key === "backupPath") {
-                    return <Field key={key} adapter={adapter} fieldKey={key} description="SQL Server writes the backup file here, and it comes back over the SSH connection." />;
+                    return <Field key={key} adapter={adapter} fieldKey={key} description={t("adapter.sQLServerWritesTheBackupFileDatabaseFormSections")} />;
                 }
                 return <Field key={key} adapter={adapter} fieldKey={key} />;
             })}
-            <ConfigSwitches adapter={adapter} keys={keys} copy={SWITCHES} />
+            <ConfigSwitches adapter={adapter} keys={keys} copy={localizedSwitches(t)} />
         </>
     );
 }
 
 function BehaviorPart({ metadata, onMetadataChange }: ConnectionSectionProps) {
+    const t = useTranslations();
     return (
         <>
             <HealthIntervalField what="database" value={metadata.healthCheckIntervalMinutes} onChange={(minutes) => onMetadataChange({ ...metadata, healthCheckIntervalMinutes: minutes })} />
             <SwitchList>
                 <SwitchRow
-                    title="Health alerts"
-                    description="Notify when this database goes offline or comes back. The checks run either way."
+                    title={t("adapter.healthAlerts")}
+                    description={t("adapter.notifyWhenThisDatabaseGoesOffline")}
                     checked={!metadata.healthNotificationsDisabled}
                     onCheckedChange={(on) => onMetadataChange({ ...metadata, healthNotificationsDisabled: !on })}
                 />
                 <SwitchRow
-                    title="Restore target"
-                    description="Offer this database as a target when a backup is restored."
+                    title={t("adapter.restoreTarget")}
+                    description={t("adapter.offerThisDatabaseAsATarget")}
                     checked={!metadata.isRestoreExcluded}
                     onCheckedChange={(on) => onMetadataChange({ ...metadata, isRestoreExcluded: !on })}
                 />
@@ -194,6 +201,7 @@ function BehaviorPart({ metadata, onMetadataChange }: ConnectionSectionProps) {
 
 /** What one part of a database form shows. */
 export function DatabaseSection({ id, keys, ...props }: ConnectionSectionProps & { id: SectionId; keys: string[] }) {
+    const t = useTranslations();
     const { adapter } = props;
     const isSqlite = adapter.id === "sqlite";
     switch (id) {
@@ -202,7 +210,7 @@ export function DatabaseSection({ id, keys, ...props }: ConnectionSectionProps &
         case "ssh":
             return (
                 <>
-                    <HostPortFields adapter={adapter} hostKey={isSqlite ? "host" : "sshHost"} portKey={isSqlite ? "port" : "sshPort"} hostLabel="SSH host" />
+                    <HostPortFields adapter={adapter} hostKey={isSqlite ? "host" : "sshHost"} portKey={isSqlite ? "port" : "sshPort"} hostLabel={t("adapter.sSHHost")} />
                     <SshLogin {...props} />
                     <HostKeySwitch />
                 </>
@@ -217,7 +225,7 @@ export function DatabaseSection({ id, keys, ...props }: ConnectionSectionProps &
         case "file":
             return (
                 <>
-                    <Field adapter={adapter} fieldKey="path" label="Database file" sshCredentialId={props.sshCredentialId} />
+                    <Field adapter={adapter} fieldKey="path" label={t("adapter.databaseFile")} sshCredentialId={props.sshCredentialId} />
                     <Field adapter={adapter} fieldKey="sqliteBinaryPath" sshCredentialId={props.sshCredentialId} />
                 </>
             );

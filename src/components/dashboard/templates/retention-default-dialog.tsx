@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import { Star } from "lucide-react";
 import { toast } from "sonner";
@@ -29,9 +30,10 @@ interface RetentionDefaultDialogProps {
  * can remove backups elsewhere.
  */
 export function RetentionDefaultDialog({ policy, current, onClose, onDone }: RetentionDefaultDialogProps) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
     const { targets, loading } = useRetentionTargets({ followers: true });
-    const rows = useMemo(() => (targets ? consequencesOf(targets, policy.config) : []), [targets, policy.config]);
+    const rows = useMemo(() => (targets ? consequencesOf(targets, policy.config, undefined, t) : []), [targets, policy.config, t]);
     const total = totalRemoved(rows);
     const followers = rows.length;
 
@@ -40,30 +42,30 @@ export function RetentionDefaultDialog({ policy, current, onClose, onDone }: Ret
         try {
             const result = await setDefaultRetentionPolicy(policy.id);
             if (result.success) {
-                toast.success(`${policy.name} is the default policy now`);
+                toast.success(t("templates.isTheDefaultPolicyNow", { name: policy.name }));
                 onDone();
                 return;
             }
-            toast.error(result.error || "The default could not be changed.");
+            toast.error(result.error || t("templates.theDefaultCouldNotBeChanged"));
         } catch (error: unknown) {
             // Without the right to write templates the action throws instead of answering.
             log.warn("The default retention policy could not be changed", { policyId: policy.id }, wrapError(error));
-            toast.error("The default could not be changed.");
+            toast.error(t("templates.theDefaultCouldNotBeChanged"));
         } finally {
             setPending(false);
         }
     };
 
     const note = loading
-        ? "Working out what it removes"
+        ? t("templates.workingOutWhatItRemoves")
         : total.backups > 0
-          ? `Removes ${count(total.backups, "backup")} at ${count(total.destinations, "destination")}`
-          : "Removes no backup";
+          ? t("templates.removesAt", { count: count(total.backups, "backup", undefined, t), count2: count(total.destinations, "destination", undefined, t) })
+          : t("templates.removesNoBackup");
     const description = loading || !targets
-        ? "Every destination without a policy of its own follows the default."
+        ? t("templates.everyDestinationWithoutAPolicyOf")
         : followers === 0
-          ? "No destination follows the default yet. From now on a destination without a policy of its own keeps its backups by it."
-          : `${count(followers, "destination")} ${followers === 1 ? "has" : "have"} no policy of ${followers === 1 ? "its" : "their"} own and ${followers === 1 ? "follows" : "follow"} the default. From their next run they keep ${keepsPhrase(policy.config)} instead of ${current ? current.name : "every backup"}.`;
+          ? t("templates.noDestinationFollowsTheDefaultYet")
+          : t("templates.noPolicyOfOwnAndThe", { count: count(followers, "destination", undefined, t), inflection: followers === 1 ? "has" : "have", inflection3: followers === 1 ? "its" : "their", inflection4: followers === 1 ? "follows" : "follow", keepsPhrase: keepsPhrase(policy.config, t), detail6: current ? current.name : t("templates.everyBackup") });
 
     return (
         <ConfirmDialog
@@ -71,16 +73,16 @@ export function RetentionDefaultDialog({ policy, current, onClose, onDone }: Ret
             onOpenChange={(open) => !open && onClose()}
             tone="warning"
             icon={Star}
-            title={`Make ${policy.name} the default?`}
+            title={t("templates.makeTheDefault", { name: policy.name })}
             note={note}
             description={description}
-            confirmLabel="Make default"
+            confirmLabel={t("templates.makeDefault")}
             isPending={pending}
             disabled={loading}
             onConfirm={confirm}
         >
             {(loading || followers > 0) && <RetentionConsequences targets={targets} loading={loading} config={policy.config} summary={false} shown={4} />}
-            <p className="text-xs text-muted-foreground">Destinations that picked a policy keep theirs.</p>
+            <p className="text-xs text-muted-foreground">{t("templates.destinationsThatPickedAPolicyKeep")}</p>
         </ConfirmDialog>
     );
 }

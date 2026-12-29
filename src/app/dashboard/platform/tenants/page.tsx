@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -12,7 +13,10 @@ import { platformGroupService } from "@/services/user/platform-group-service";
 import { getTablePreferences } from "@/services/user/preference-service";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Tenants" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("common.tenants") };
+}
 
 /**
  * The tenants of this DBackup with what each holds, under Platform. Whoever may see the tenants
@@ -21,6 +25,7 @@ export const metadata: Metadata = { title: "Tenants" };
  * creates, changes, deletes and gives members here. The tenants are the platform's.
  */
 export default async function TenantsPage() {
+    const t = await getTranslations();
     const viewer = await getViewer();
     // The login lives on the root page, there is no /login.
     if (!viewer) redirect("/");
@@ -42,7 +47,7 @@ export default async function TenantsPage() {
     return (
         <>
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">Tenants</h1>
+            <h1 className="sr-only">{t("common.tenants")}</h1>
             {/* The members of a tenant open from ?open=, which reads the address. */}
             <Suspense fallback={null}>
                 <TenantsClient

@@ -1,5 +1,7 @@
 "use client";
 
+import { permissionLine } from "@/i18n/access";
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { Building2, Loader2, Plus, TriangleAlert, UserMinus } from "lucide-react";
 import { toast } from "sonner";
@@ -9,7 +11,7 @@ import { TenantTileMark } from "@/components/tenant/tenant-pick";
 import { useTenantName, useTenantView } from "@/components/tenant/tenant-view";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { accessLine, summarizeAccess } from "@/lib/auth/access-summary";
+import { summarizeAccess } from "@/lib/auth/access-summary";
 import { wrapError } from "@/lib/logging/errors";
 import { logger } from "@/lib/logging/logger";
 import { HOME_TENANT_ID } from "@/lib/tenant/home";
@@ -43,6 +45,7 @@ interface UserTenantsSectionProps {
  * the tenants it reaches, with the groups that may do no more than they may there, like the server.
  */
 export function UserTenantsSection({ user, groups, canManage, managedTenants = null, givableGroups = null, onChanged }: UserTenantsSectionProps) {
+    const t = useTranslations();
     const nameOf = useTenantName();
     const { tenants } = useTenantView();
     const roles = namedTenants(user.tenants ?? [], nameOf);
@@ -73,7 +76,7 @@ export function UserTenantsSection({ user, groups, canManage, managedTenants = n
         } catch (error: unknown) {
             // Anyone but a platform admin is refused with a throw.
             log.warn("Changing a tenant of a user failed", { userId: user.id, tenantId }, wrapError(error));
-            toast.error("The tenant could not be changed.");
+            toast.error(t("users.theTenantCouldNotBeChanged"));
             return false;
         } finally {
             setBusy(null);
@@ -81,8 +84,8 @@ export function UserTenantsSection({ user, groups, canManage, managedTenants = n
     };
 
     const add = async () => {
-        const tenantName = nameOf(newTenant) ?? "the tenant";
-        if (await save(newTenant, newGroup, `${user.name} works in ${tenantName} now`)) {
+        const tenantName = nameOf(newTenant) ?? t("common.theTenant");
+        if (await save(newTenant, newGroup, t("common.worksInNow", { nameOf: user.name, name: tenantName }))) {
             setAdding(false);
             setNewTenant("");
             setNewGroup("");
@@ -96,22 +99,22 @@ export function UserTenantsSection({ user, groups, canManage, managedTenants = n
             className="inline-flex items-center gap-1 rounded-sm font-medium text-foreground outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring/50"
         >
             <Plus className="size-3.5" aria-hidden="true" />
-            Add to a tenant
+            {t("users.addToATenant")}
         </button>
-    ) : roles.length > 0 ? `${roles.length} ${roles.length === 1 ? "tenant" : "tenants"}` : undefined;
+    ) : roles.length > 0 ? `${roles.length} ${t.unit(roles.length, "tenant", "tenants")}` : undefined;
 
     return (
-        <Section title="Tenants" aside={aside}>
+        <Section title={t("common.tenants")} aside={aside}>
             {roles.length === 0 && onPlatform(user) && (
-                <p className="text-sm text-muted-foreground">Works in no tenant of its own. Its platform group decides which tenants it opens.</p>
+                <p className="text-sm text-muted-foreground">{t("users.worksInNoTenantOfIts")}</p>
             )}
             {roles.length === 0 && !onPlatform(user) && (
                 <div className="relative flex gap-3 overflow-hidden rounded-lg border border-warning/30 bg-warning/5 p-3 pl-4">
                     <span className="absolute inset-y-0 left-0 w-1 bg-warning" aria-hidden="true" />
                     <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
                     <div className="min-w-0 space-y-1 text-sm">
-                        <p className="font-medium">In no tenant</p>
-                        <p className="text-muted-foreground">Signs in, but sees and does nothing until someone adds them to a tenant.</p>
+                        <p className="font-medium">{t("users.inNoTenant")}</p>
+                        <p className="text-muted-foreground">{t("users.signsInButSeesAndDoesUserTenantsSection")}</p>
                     </div>
                 </div>
             )}
@@ -128,10 +131,10 @@ export function UserTenantsSection({ user, groups, canManage, managedTenants = n
                                 <div className="min-w-0 flex-1">
                                     <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
                                         <span className="truncate">{role.tenantName}</span>
-                                        {role.tenantId === HOME_TENANT_ID && <span className="shrink-0 text-xs font-normal text-muted-foreground">Home</span>}
+                                        {role.tenantId === HOME_TENANT_ID && <span className="shrink-0 text-xs font-normal text-muted-foreground">{t("common.home")}</span>}
                                     </div>
                                     <div className="truncate text-xs text-muted-foreground">
-                                        {group ? accessLine(summarizeAccess(group.permissions, group.superAdmin)) : role.group.name}
+                                        {group ? permissionLine(summarizeAccess(group.permissions, group.superAdmin), t) : role.group.name}
                                     </div>
                                 </div>
                                 {changeable(role) ? (
@@ -144,11 +147,11 @@ export function UserTenantsSection({ user, groups, canManage, managedTenants = n
                                                 allowNone={false}
                                                 value={role.group.id}
                                                 disabled={busy !== null}
-                                                aria-label={`Group in ${role.tenantName}`}
+                                                aria-label={t("users.groupIn", { tenantName: role.tenantName })}
                                                 onChange={(groupId) => {
                                                     if (groupId === role.group.id) return;
-                                                    const name = groups.find((entry) => entry.id === groupId)?.name ?? "the group";
-                                                    void save(role.tenantId, groupId, `${user.name} is in ${name} in ${role.tenantName} now`);
+                                                    const name = groups.find((entry) => entry.id === groupId)?.name ?? t("common.theGroup");
+                                                    void save(role.tenantId, groupId, t("users.isInInNow", { name: user.name, name2: name, tenantName: role.tenantName }));
                                                 }}
                                             />
                                         </div>
@@ -158,7 +161,7 @@ export function UserTenantsSection({ user, groups, canManage, managedTenants = n
                                             className="shrink-0"
                                             disabled={busy !== null}
                                             onClick={() => setRemoving(role)}
-                                            aria-label={`Remove from ${role.tenantName}`}
+                                            aria-label={t("common.removeFrom", { tenantName: role.tenantName })}
                                         >
                                             {busy === role.tenantId ? <Loader2 className="animate-spin" /> : <UserMinus />}
                                         </Button>
@@ -176,19 +179,19 @@ export function UserTenantsSection({ user, groups, canManage, managedTenants = n
                 <div className="space-y-2 rounded-lg border p-3">
                     <p className="flex items-center gap-2 text-sm font-medium">
                         <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />
-                        Add to a tenant
+                        {t("users.addToATenant")}
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
                         <TenantField
                             tenants={open}
-                            metaOf={tenantGroupsMeta(groups)}
+                            metaOf={tenantGroupsMeta(groups, t)}
                             value={newTenant}
                             onChange={(tenantId) => {
                                 // A group belongs to its tenant, so a pick of another tenant starts the group anew.
                                 if (tenantId !== newTenant) setNewGroup("");
                                 setNewTenant(tenantId);
                             }}
-                            aria-label="The tenant"
+                            aria-label={t("users.theTenant")}
                         />
                         <GroupPicker
                             groups={newTenant ? givableIn(groups, newTenant, reach) : []}
@@ -198,14 +201,14 @@ export function UserTenantsSection({ user, groups, canManage, managedTenants = n
                             value={newGroup}
                             onChange={setNewGroup}
                             disabled={!newTenant}
-                            aria-label="The group in the tenant"
+                            aria-label={t("users.theGroupInTheTenant")}
                         />
                     </div>
                     <div className="flex justify-end gap-2">
-                        <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setAdding(false)}>Cancel</Button>
+                        <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setAdding(false)}>{t("common.cancel")}</Button>
                         <Button tone="create" size="sm" disabled={!newTenant || !newGroup || busy !== null} onClick={() => void add()}>
                             {busy === newTenant && <Loader2 className="animate-spin" />}
-                            Add
+                            {t("common.add")}
                         </Button>
                     </div>
                 </div>
@@ -215,15 +218,15 @@ export function UserTenantsSection({ user, groups, canManage, managedTenants = n
                 <ConfirmDialog
                     open
                     onOpenChange={(next) => !next && setRemoving(null)}
-                    title={`Remove ${user.name} from ${removing.tenantName}?`}
-                    note="They lose what the group gave them there"
+                    title={t("common.removeFromTenantMemberRow", { name: user.name, tenantName: removing.tenantName })}
+                    note={t("users.theyLoseWhatTheGroupGave")}
                     icon={UserMinus}
-                    description={`${user.name} no longer sees ${removing.tenantName}. Their account and their other tenants stay as they are.`}
-                    confirmLabel={`Remove from ${removing.tenantName}`}
+                    description={t("users.noLongerSeesTheirAccountAnd", { name: user.name, tenantName: removing.tenantName })}
+                    confirmLabel={t("common.removeFrom", { tenantName: removing.tenantName })}
                     destructive
                     isPending={busy === removing.tenantId}
                     onConfirm={async () => {
-                        if (await save(removing.tenantId, null, `${user.name} no longer works in ${removing.tenantName}`)) setRemoving(null);
+                        if (await save(removing.tenantId, null, t("users.noLongerWorksIn", { name: user.name, tenantName: removing.tenantName }))) setRemoving(null);
                     }}
                 />
             )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Archive, HardDrive } from "lucide-react";
 import { PageHead } from "@/components/ui/page-head";
 import { PageTabs, type PageTab } from "@/components/ui/page-tabs";
@@ -30,14 +31,15 @@ interface BackupsPageHeadProps {
  * the Backups tab, so they have no tab of their own.
  */
 export function BackupsPageHead({ tab, onTab, jobs, destinations, freshness, onCheckNow, view, views, onView }: BackupsPageHeadProps) {
+    const t = useTranslations();
     const tabs: PageTab[] = [
-        { value: "backups", label: "Backups", icon: Archive, attention: backupsAttention(jobs) },
-        { value: "destinations", label: "Destinations", icon: HardDrive, attention: destinationsAttention(destinations) },
+        { value: "backups", label: t("nav.backups"), icon: Archive, attention: backupsAttention(jobs, t) },
+        { value: "destinations", label: t("jobs.destinations"), icon: HardDrive, attention: destinationsAttention(destinations, t) },
     ];
     return (
         <PageHead>
             <Tabs value={tab} onValueChange={onTab} className="min-w-0 flex-1">
-                <PageTabs tabs={tabs} value={tab} onValueChange={onTab} label="Backup list" />
+                <PageTabs tabs={tabs} value={tab} onValueChange={onTab} label={t("backups.backupList")} />
             </Tabs>
             <div className="ml-auto flex shrink-0 items-center gap-2">
                 <FreshnessButton destinations={freshness} onCheckNow={onCheckNow} />

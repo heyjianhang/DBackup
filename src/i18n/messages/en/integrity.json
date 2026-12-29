@@ -1,0 +1,13 @@
+{
+    "check.copy": "Copy {label}",
+    "check.error": "Could not check",
+    "check.impossible": "No checksum",
+    "check.integrity": "Integrity check",
+    "check.mismatch": "Does not match",
+    "check.missing": "Missing",
+    "check.never": "Not checked",
+    "check.passed": "Passed",
+    "check.verify": "Verify",
+    "integrity.progress": "{done} of {total} done",
+    "integrity.verifyAllCopies": "Verify all {count} copies"
+}

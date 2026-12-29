@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getViewer, getUserPermissions } from "@/lib/auth/access-control";
 import { redirectWithoutTenant } from "@/app/dashboard/no-tenant-redirect";
@@ -11,9 +12,13 @@ import { TenantKeyed } from "@/components/tenant/tenant-keyed";
 import { JobsClient } from "./jobs-client";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Jobs" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("nav.jobs") };
+}
 
 export default async function JobsPage() {
+    const t = await getTranslations();
     await redirectWithoutTenant();
     const [permissions, user] = await Promise.all([getUserPermissions(), getViewer()]);
 
@@ -31,7 +36,7 @@ export default async function JobsPage() {
     return (
         <div className="space-y-4 md:space-y-6">
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">Jobs</h1>
+            <h1 className="sr-only">{t("nav.jobs")}</h1>
             <TenantKeyed>
                 <JobsClient
                     canManage={permissions.includes(PERMISSIONS.JOBS.WRITE)}

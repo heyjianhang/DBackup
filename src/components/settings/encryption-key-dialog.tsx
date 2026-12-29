@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useId, useState } from "react";
 import { CircleCheck, Download, KeyRound, Loader2, Package, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -30,10 +32,10 @@ export interface CreatedKey {
 }
 
 /** "Backup key", or "Backup key 2" and on when the Vault holds one by that name, since names are unique. */
-export function freeKeyName(taken: string[]): string {
+export function freeKeyName(taken: string[], t = english): string {
     const names = new Set(taken);
-    let name = "Backup key";
-    for (let number = 2; names.has(name); number++) name = `Backup key ${number}`;
+    let name = t("settings.backupKey");
+    for (let number = 2; names.has(name); number++) name = t("settings.backupKeyEncryptionKeyDialog", { number });
     return name;
 }
 
@@ -45,7 +47,8 @@ interface KeyFormProps {
 
 /** The content of the dialog, mounted on every open, so it starts with a name that is free. */
 function KeyForm({ taken, onCreated }: KeyFormProps) {
-    const [name, setName] = useState(() => freeKeyName(taken));
+    const t = useTranslations();
+    const [name, setName] = useState(() => freeKeyName(taken, t));
     const [description, setDescription] = useState("");
     const [problem, setProblem] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
@@ -55,21 +58,21 @@ function KeyForm({ taken, onCreated }: KeyFormProps) {
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
         const trimmed = name.trim();
-        if (!trimmed) return setProblem("Give the key a name.");
-        if (taken.includes(trimmed)) return setProblem("The Vault holds a key by this name already.");
+        if (!trimmed) return setProblem(t("common.giveTheKeyAName"));
+        if (taken.includes(trimmed)) return setProblem(t("common.theVaultHoldsAKeyBy"));
         setIsSaving(true);
         try {
             const res = await createEncryptionProfile(trimmed, description.trim() || undefined);
             if (res.success && res.data) {
-                toast.success("Key created");
+                toast.success(t("common.keyCreated"));
                 onCreated({ id: res.data.id, name: res.data.name, description: res.data.description, keyId: res.data.keyId });
                 return;
             }
-            toast.error(res.error || "The key could not be created.");
+            toast.error(res.error || t("common.theKeyCouldNotBeCreated"));
         } catch (error: unknown) {
             // Without the right to write to the Vault the action throws instead of answering.
             log.warn("Encryption key could not be created", {}, wrapError(error));
-            toast.error("The key could not be created.");
+            toast.error(t("common.theKeyCouldNotBeCreated"));
         }
         setIsSaving(false);
     };
@@ -77,14 +80,14 @@ function KeyForm({ taken, onCreated }: KeyFormProps) {
     return (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
             <DialogHead tone="create" icon={KeyRound} className="px-5 py-4">
-                <DialogTitle className="text-base">New key</DialogTitle>
-                <DialogDescription className={cn(dialogNoteClass("create"), "truncate")}>A key in the Vault that encrypts backups</DialogDescription>
+                <DialogTitle className="text-base">{t("common.newKey")}</DialogTitle>
+                <DialogDescription className={cn(dialogNoteClass("create"), "truncate")}>{t("settings.aKeyInTheVaultThat")}</DialogDescription>
             </DialogHead>
 
             <ScrollArea className={BODY_SCROLL}>
                 <div className="space-y-5 p-5">
                     <div className="space-y-2">
-                        <Label htmlFor={nameId}>Name</Label>
+                        <Label htmlFor={nameId}>{t("common.name")}</Label>
                         <Input
                             id={nameId}
                             value={name}
@@ -104,24 +107,24 @@ function KeyForm({ taken, onCreated }: KeyFormProps) {
                         )}
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor={descriptionId}>Description</Label>
+                        <Label htmlFor={descriptionId}>{t("common.description")}</Label>
                         <Input
                             id={descriptionId}
                             value={description}
                             onChange={(event) => setDescription(event.target.value)}
                             maxLength={500}
-                            placeholder="Optional, like which jobs it is meant for"
+                            placeholder={t("common.optionalLikeWhichJobsItIs")}
                             autoComplete="off"
                         />
                     </div>
                     <ul className="grid gap-3 text-sm text-muted-foreground">
                         <li className="flex gap-3">
                             <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                            DBackup makes the key itself, a random 256-bit key that only the Vault holds.
+                            {t("settings.dBackupMakesTheKeyItselfA")}
                         </li>
                         <li className="flex gap-3">
                             <KeyRound className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                            Download its recovery kit in the Vault and keep it somewhere safe, without it the backups cannot be opened.
+                            {t("settings.downloadItsRecoveryKitInThe")}
                         </li>
                     </ul>
                 </div>
@@ -129,11 +132,11 @@ function KeyForm({ taken, onCreated }: KeyFormProps) {
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                 <DialogClose asChild>
-                    <Button type="button" variant="ghost">Cancel</Button>
+                    <Button type="button" variant="ghost">{t("common.cancel")}</Button>
                 </DialogClose>
                 <Button type="submit" disabled={isSaving}>
                     {isSaving && <Loader2 className="animate-spin" />}
-                    Create key
+                    {t("common.createKey")}
                 </Button>
             </div>
         </form>
@@ -151,11 +154,12 @@ interface KitStepProps {
  * of the head reports, so the dialog has no tone and its button stays neutral.
  */
 function KitStep({ created, onDone, onDownloaded }: KitStepProps) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
 
     const download = async () => {
         setPending(true);
-        const done = await downloadRecoveryKit([created.id]);
+        const done = await downloadRecoveryKit([created.id], t);
         setPending(false);
         if (!done) return;
         onDownloaded?.();
@@ -165,29 +169,29 @@ function KitStep({ created, onDone, onDownloaded }: KitStepProps) {
     return (
         <>
             <DialogHead tone="success" icon={CircleCheck} className="px-5 py-4">
-                <DialogTitle className="truncate text-base">{created.name} is ready</DialogTitle>
-                <DialogDescription className={dialogNoteClass("success")}>{created.keyId ? `Key ID ${created.keyId}` : "A new key in the Vault"}</DialogDescription>
+                <DialogTitle className="truncate text-base">{created.name} {t("settings.isReady")}</DialogTitle>
+                <DialogDescription className={dialogNoteClass("success")}>{created.keyId ? t("common.keyID", { keyId: created.keyId }) : t("settings.aNewKeyInTheVault")}</DialogDescription>
             </DialogHead>
             <div className="grid min-w-0 gap-4 p-5">
                 <p className="text-sm">
-                    A backup encrypted with this key opens only with it, after a reinstall too. Keep its recovery kit away from the backups, like in a password manager or on a stick.
+                    {t("settings.aBackupEncryptedWithThisKey")}
                 </p>
                 <div className="flex min-w-0 items-center gap-3 rounded-lg border bg-muted/40 p-3">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted" aria-hidden="true">
                         <Package className="size-4" />
                     </span>
                     <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">Recovery kit of {created.name}</p>
-                        <p className="text-xs text-muted-foreground">A .zip with the key, a README and the restore tool</p>
+                        <p className="truncate text-sm font-medium">{t("settings.recoveryKitOf")} {created.name}</p>
+                        <p className="text-xs text-muted-foreground">{t("settings.aZipWithTheKeyA")}</p>
                     </div>
                 </div>
-                <p className="text-xs text-muted-foreground">You can download it later from the key. The Vault marks a key that was never in a kit.</p>
+                <p className="text-xs text-muted-foreground">{t("settings.youCanDownloadItLaterFrom")}</p>
             </div>
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
-                <Button type="button" variant="outline" onClick={onDone} disabled={pending}>Later</Button>
+                <Button type="button" variant="outline" onClick={onDone} disabled={pending}>{t("common.later")}</Button>
                 <Button type="button" onClick={download} disabled={pending}>
                     {pending ? <Loader2 className="animate-spin" /> : <Download />}
-                    Download recovery kit
+                    {t("common.downloadRecoveryKit")}
                 </Button>
             </div>
         </>

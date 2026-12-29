@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import {
     CircleAlert, Copy, Download, Eye, KeyRound, Link2, Lock, LockOpen, LogIn, LogOut, MapPin, Pencil, Play, Plus, Power, RefreshCw, RotateCcw, Settings,
     Square, Trash, UserX, type LucideIcon,
@@ -52,10 +53,11 @@ export function Sentence({ parts, className }: { parts: SentencePart[]; classNam
 }
 
 export function NewPlaceBadge() {
+    const t = useTranslations();
     return (
         <Badge variant="outline" className="shrink-0 gap-1 border-warning/30 bg-warning/10 text-warning">
             <MapPin className="size-3" aria-hidden="true" />
-            New place
+            {t("audit.newPlace")}
         </Badge>
     );
 }
@@ -75,7 +77,8 @@ export function ActorFace({ actor, size = "sm" }: { actor: AuditActor; size?: "s
 }
 
 export function DeletedTag() {
-    return <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">deleted</span>;
+    const t = useTranslations();
+    return <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{t("audit.deleted")}</span>;
 }
 
 export function WhoCell({ actor }: { actor: AuditActor }) {
@@ -114,6 +117,7 @@ export function WhatCell({ row }: { row: AuditRow }) {
 
 /** The time of an entry, and today, yesterday or the date under it, in the time zone of the viewer. */
 export function WhenCell({ at, now }: { at: string; now: number }) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const day = formatDate(at, "yyyy-MM-dd");
     const today = formatDate(new Date(now), "yyyy-MM-dd");
@@ -121,7 +125,7 @@ export function WhenCell({ at, now }: { at: string; now: number }) {
     return (
         <div className="min-w-0 text-sm whitespace-nowrap">
             <div className="tabular-nums">{formatDate(at, "p")}</div>
-            <div className="text-xs text-muted-foreground tabular-nums">{day === today ? "today" : day === yesterday ? "yesterday" : formatDate(at, "P")}</div>
+            <div className="text-xs text-muted-foreground tabular-nums">{day === today ? t("common.today") : day === yesterday ? t("audit.yesterday") : formatDate(at, "P")}</div>
         </div>
     );
 }

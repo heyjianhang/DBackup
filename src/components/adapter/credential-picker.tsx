@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useId, useState, useCallback } from "react";
 import { Plus, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import {
 } from "@/components/settings/credential-profile-dialog";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import type { CredentialType } from "@/lib/core/credentials";
-import { CREDENTIAL_TYPE_INFO } from "@/components/settings/credential-types";
+import { localizedCredentialTypeInfo } from "@/components/settings/credential-types";
 import { nounOf } from "@/lib/utils";
 import { LoginList, type PickerAdapter } from "./credential-picker-list";
 
@@ -52,6 +53,7 @@ export function CredentialPicker({
     onSelectedProfile,
     refreshKey,
 }: Props) {
+    const t = useTranslations();
     const [profiles, setProfiles] = useState<CredentialProfileSummary[]>([]);
     const [loading, setLoading] = useState(true);
     const [open, setOpen] = useState(false);
@@ -67,7 +69,7 @@ export function CredentialPicker({
             const res = await fetch(`/api/credentials?type=${requiredType}&includeCounts=true`);
             const result = await res.json();
             if (!res.ok || !result.success) {
-                toast.error(result.error || "Failed to load credential profiles");
+                toast.error(result.error || t("adapter.failedToLoadCredentialProfiles"));
                 setProfiles([]);
                 return;
             }
@@ -75,7 +77,7 @@ export function CredentialPicker({
         } finally {
             setLoading(false);
         }
-    }, [requiredType]);
+    }, [requiredType, t]);
 
     useEffect(() => {
         fetchProfiles();
@@ -96,7 +98,7 @@ export function CredentialPicker({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selected?.id, selected?.updatedAt]);
 
-    const defaultLabel = slot === "ssh" ? "SSH login" : "Login";
+    const defaultLabel = slot === "ssh" ? t("common.sSHLogin") : t("adapter.login");
     const finalLabel = label ?? defaultLabel;
     const triggerId = useId();
 
@@ -107,7 +109,7 @@ export function CredentialPicker({
         <div className="grid gap-2">
             <div className="flex items-baseline justify-between gap-3">
                 <Label htmlFor={triggerId}>{finalLabel}</Label>
-                <span className="text-xs text-muted-foreground">{CREDENTIAL_TYPE_INFO[requiredType].hint}</span>
+                <span className="text-xs text-muted-foreground">{localizedCredentialTypeInfo(t)[requiredType].hint}</span>
             </div>
 
             <div className="flex min-w-0 gap-2">
@@ -115,12 +117,12 @@ export function CredentialPicker({
                     <PopoverTrigger asChild>
                         <PickTrigger id={triggerId} icon={KeyRound} loading={loading} aria-expanded={open} disabled={loading}>
                             {loading ? (
-                                <span className="text-muted-foreground">Loading...</span>
+                                <span className="text-muted-foreground">{t("common.loading")}</span>
                             ) : selected ? (
                                 <span className="truncate">{selected.name}</span>
                             ) : (
                                 <span className="truncate text-muted-foreground">
-                                    {profiles.length === 0 ? "No saved login yet" : required ? "Pick from the Vault" : "None"}
+                                    {profiles.length === 0 ? t("adapter.noSavedLoginYet") : required ? t("common.pickFromTheVault") : t("common.none")}
                                 </span>
                             )}
                         </PickTrigger>
@@ -161,7 +163,7 @@ export function CredentialPicker({
                 {canWrite && (
                     <Button type="button" variant="outline" onClick={() => setCreateOpen(true)}>
                         <Plus />
-                        New
+                        {t("restore.new")}
                     </Button>
                 )}
             </div>

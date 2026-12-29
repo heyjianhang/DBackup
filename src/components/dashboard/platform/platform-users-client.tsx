@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Globe, LogIn, Plus, User, Users, type LucideIcon } from "lucide-react";
@@ -25,7 +27,7 @@ export type PlatformUsersTab = "users" | "groups" | "tenant-groups" | "providers
 
 const TABS: PlatformUsersTab[] = ["users", "groups", "tenant-groups", "providers"];
 
-const LABELS: Record<PlatformUsersTab, string> = { users: "Users", groups: "Platform groups", "tenant-groups": "Tenant groups", providers: "Sign-in providers" };
+const localizedLabels = localized<Record<PlatformUsersTab, string>>((t) => ({ users: t("common.users"), groups: t("platform.platformGroups"), "tenant-groups": t("platform.tenantGroups"), providers: t("common.signInProviders") }));
 const ICONS: Record<PlatformUsersTab, LucideIcon> = { users: User, groups: Globe, "tenant-groups": Users, providers: LogIn };
 
 /** The sign-in providers show as a table or as cards, the cards on a phone. */
@@ -62,6 +64,7 @@ interface PlatformUsersClientProps {
  * in the address, the buttons beside the tabs belong to the open one, and a phone gets cards.
  */
 export function PlatformUsersClient({ canReadAccounts, canManageAccounts, canReadSignIn, canManageSignIn, layouts, signInView: savedSignInView }: PlatformUsersClientProps) {
+    const t = useTranslations();
     const router = useRouter();
     const searchParams = useSearchParams();
     const isMobile = useIsMobileState();
@@ -91,36 +94,36 @@ export function PlatformUsersClient({ canReadAccounts, canManageAccounts, canRea
             .then((result) => result.success)
             .catch(() => false)
             .then((saved) => {
-                if (!saved) toast.error("Your view could not be saved.");
+                if (!saved) toast.error(t("common.yourViewCouldNotBeSaved"));
             });
-    }, []);
+    }, [t]);
 
     return (
         <Tabs value={active} onValueChange={setTab} className="w-full gap-4 md:gap-0">
             <PageHead>
                 <PageTabs
-                    tabs={tabs.map((tab) => ({ value: tab, label: LABELS[tab], icon: ICONS[tab] }))}
+                    tabs={tabs.map((tab) => ({ value: tab, label: localizedLabels(t)[tab], icon: ICONS[tab] }))}
                     value={active}
                     onValueChange={setTab}
-                    label="Accounts, groups and sign-in providers of the platform"
+                    label={t("platform.accountsGroupsAndSignInProviders")}
                 />
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                     {active === "users" && canManageAccounts && (
-                        <Button tone="create" onClick={() => users.current?.openCreate()} aria-label="New user">
+                        <Button tone="create" onClick={() => users.current?.openCreate()} aria-label={t("common.newUser")}>
                             <Plus />
-                            <span className="hidden sm:inline">New user</span>
+                            <span className="hidden sm:inline">{t("common.newUser")}</span>
                         </Button>
                     )}
                     {active === "groups" && canManageAccounts && (
-                        <Button tone="create" onClick={() => platformGroups.current?.openCreate()} aria-label="New platform group">
+                        <Button tone="create" onClick={() => platformGroups.current?.openCreate()} aria-label={t("platform.newPlatformGroup")}>
                             <Plus />
-                            <span className="hidden sm:inline">New platform group</span>
+                            <span className="hidden sm:inline">{t("platform.newPlatformGroup")}</span>
                         </Button>
                     )}
                     {active === "tenant-groups" && canManageAccounts && (
-                        <Button tone="create" onClick={() => tenantGroups.current?.openCreate()} aria-label="New group for tenants">
+                        <Button tone="create" onClick={() => tenantGroups.current?.openCreate()} aria-label={t("platform.newGroupForTenants")}>
                             <Plus />
-                            <span className="hidden sm:inline">New group for tenants</span>
+                            <span className="hidden sm:inline">{t("platform.newGroupForTenants")}</span>
                         </Button>
                     )}
                     {active === "providers" && (
@@ -130,9 +133,9 @@ export function PlatformUsersClient({ canReadAccounts, canManageAccounts, canRea
                                 <ViewSwitch value={signInView} onChange={changeSignInView} views={LIST_VIEWS} />
                             </div>
                             {canManageSignIn && (
-                                <Button tone="create" onClick={() => signIn.current?.openCreate()} aria-label="New provider">
+                                <Button tone="create" onClick={() => signIn.current?.openCreate()} aria-label={t("common.newProvider")}>
                                     <Plus />
-                                    <span className="hidden sm:inline">New provider</span>
+                                    <span className="hidden sm:inline">{t("common.newProvider")}</span>
                                 </Button>
                             )}
                         </>

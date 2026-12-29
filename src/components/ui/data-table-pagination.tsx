@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { Table } from "@tanstack/react-table";
 
@@ -29,22 +30,23 @@ interface DataTablePaginationProps<TData> {
 
 /** Row counter, page size select and pager. */
 export function DataTablePagination<TData>({ table, totalRows, loading = false }: DataTablePaginationProps<TData>) {
+    const t = useTranslations();
     const selectedCount = table.getFilteredSelectedRowModel().rows.length;
 
     return (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-2 py-4">
             <div className="flex-1 text-sm text-muted-foreground">
                 {loading
-                    ? "Loading rows..."
+                    ? t("common.loadingRows")
                     : selectedCount > 0
-                        ? `${selectedCount} of ${totalRows} row(s) selected.`
-                        : `Total ${totalRows} row(s).`
+                        ? t("common.ofRowSSelected", { selectedCount, totalRows })
+                        : t("common.totalRowS", { totalRows })
                 }
             </div>
             <div className="flex items-center space-x-6 lg:space-x-8">
                 {/* A phone has no room for it, and shows the rows per page of the profile. */}
                 <div className="hidden items-center space-x-2 sm:flex">
-                    <p className="text-sm font-medium">Rows per page</p>
+                    <p className="text-sm font-medium">{t("common.rowsPerPage")}</p>
                     <Select
                         value={`${table.getState().pagination.pageSize}`}
                         onValueChange={(value) => {
@@ -64,8 +66,7 @@ export function DataTablePagination<TData>({ table, totalRows, loading = false }
                     </Select>
                 </div>
                 <div className="flex w-25 items-center justify-center text-sm font-medium">
-                    Page {table.getState().pagination.pageIndex + 1} of{" "}
-                    {table.getPageCount()}
+                    {t("common.pageCount", { page: table.getState().pagination.pageIndex + 1, total: table.getPageCount() })}
                 </div>
                 <div className="flex items-center space-x-2">
                     <Button
@@ -74,7 +75,7 @@ export function DataTablePagination<TData>({ table, totalRows, loading = false }
                         onClick={() => table.setPageIndex(0)}
                         disabled={!table.getCanPreviousPage()}
                     >
-                        <span className="sr-only">Go to first page</span>
+                        <span className="sr-only">{t("common.goToFirstPage")}</span>
                         <ChevronsLeft className="h-4 w-4" />
                     </Button>
                     <Button
@@ -83,7 +84,7 @@ export function DataTablePagination<TData>({ table, totalRows, loading = false }
                         onClick={() => table.previousPage()}
                         disabled={!table.getCanPreviousPage()}
                     >
-                        <span className="sr-only">Go to previous page</span>
+                        <span className="sr-only">{t("common.goToPreviousPage")}</span>
                         <ChevronLeft className="h-4 w-4" />
                     </Button>
                     <Button
@@ -92,7 +93,7 @@ export function DataTablePagination<TData>({ table, totalRows, loading = false }
                         onClick={() => table.nextPage()}
                         disabled={!table.getCanNextPage()}
                     >
-                        <span className="sr-only">Go to next page</span>
+                        <span className="sr-only">{t("common.goToNextPage")}</span>
                         <ChevronRight className="h-4 w-4" />
                     </Button>
                     <Button
@@ -101,7 +102,7 @@ export function DataTablePagination<TData>({ table, totalRows, loading = false }
                         onClick={() => table.setPageIndex(table.getPageCount() - 1)}
                         disabled={!table.getCanNextPage()}
                     >
-                        <span className="sr-only">Go to last page</span>
+                        <span className="sr-only">{t("common.goToLastPage")}</span>
                         <ChevronsRight className="h-4 w-4" />
                     </Button>
                 </div>

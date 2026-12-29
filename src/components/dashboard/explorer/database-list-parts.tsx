@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { Database } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { kindNames } from "@/components/adapter/connection-columns";
@@ -16,26 +18,26 @@ import { JobsCell, engineOf, holdsOf, subOf } from "./database-columns";
 import type { DatabaseState } from "./database-model";
 import { RecordLink } from "./record-link";
 
-const STATES: { value: DatabaseState; label: string; dot?: string; needsJobs: boolean }[] = [
-    { value: "no-job", label: "In no job", dot: "bg-warning", needsJobs: true },
-    { value: "backed-up", label: "In a job", needsJobs: true },
-    { value: "never", label: "In a job, no backup yet", needsJobs: true },
-    { value: "unread", label: "Its server was not read", dot: "bg-warning", needsJobs: false },
-];
+const localizedStates = localized<{ value: DatabaseState; label: string; dot?: string; needsJobs: boolean }[]>((t) => [
+    { value: "no-job", label: t("explorer.inNoJob"), dot: "bg-warning", needsJobs: true },
+    { value: "backed-up", label: t("common.inAJob"), needsJobs: true },
+    { value: "never", label: t("explorer.inAJobNoBackupYet"), needsJobs: true },
+    { value: "unread", label: t("explorer.itsServerWasNotRead"), dot: "bg-warning", needsJobs: false },
+]);
 
 /**
  * The filters of the list: the server, the engine, the job and the state of each database. The
  * numbers beside the values come from the server, which pages the list, so each filter counts what
  * the others leave and sets the values without a database apart at its end.
  */
-export function databaseFilters(page: Pick<DatabasePage, "serverList" | "jobOptions" | "coverage" | "facets">): DataTableFilterableColumn<ExplorerDatabase>[] {
+export function databaseFilters(page: Pick<DatabasePage, "serverList" | "jobOptions" | "coverage" | "facets">, t = english): DataTableFilterableColumn<ExplorerDatabase>[] {
     const { serverList: servers, jobOptions: jobs, coverage, facets } = page;
-    const shared = { note: "The numbers count the databases", unavailableLabel: "No databases with the other filters" };
+    const shared = { note: t("explorer.theNumbersCountTheDatabases"), unavailableLabel: t("explorer.noDatabasesWithTheOtherFilters") };
     const engines = [...new Set(servers.map((server) => server.adapterId))];
     const filters: DataTableFilterableColumn<ExplorerDatabase>[] = [
         {
             id: "server",
-            title: "Server",
+            title: t("common.server"),
             ...shared,
             options: servers.map((server) => ({
                 value: server.id,
@@ -46,7 +48,7 @@ export function databaseFilters(page: Pick<DatabasePage, "serverList" | "jobOpti
         },
         {
             id: "engine",
-            title: "Engine",
+            title: t("common.engine"),
             ...shared,
             options: engines.map((adapterId) => ({
                 value: adapterId,
@@ -59,19 +61,19 @@ export function databaseFilters(page: Pick<DatabasePage, "serverList" | "jobOpti
     if (coverage) {
         filters.push({
             id: "job",
-            title: "Job",
+            title: t("common.job"),
             ...shared,
             options: [
                 ...jobs.map((job) => ({ value: job.id, label: job.name, count: facets.job[job.id] ?? 0 })),
-                { value: "none", label: "In no job", count: facets.job.none ?? 0 },
+                { value: "none", label: t("explorer.inNoJob"), count: facets.job.none ?? 0 },
             ],
         });
     }
     filters.push({
         id: "state",
-        title: "State",
+        title: t("common.state"),
         ...shared,
-        options: STATES.filter((state) => coverage || !state.needsJobs).map((state) => ({
+        options: localizedStates(t).filter((state) => coverage || !state.needsJobs).map((state) => ({
             value: state.value,
             label: state.label,
             lead: state.dot ? <span className="flex size-4 shrink-0 items-center justify-center"><span className={`size-2 rounded-full ${state.dot}`} /></span> : undefined,
@@ -92,6 +94,7 @@ export function DatabaseCard({ database, server, jobsById, coverage, href, actio
     /** The tenant of the database, a small line under its server in All tenants. */
     tenantName?: string | null;
 }) {
+    const t = useTranslations();
     const instance = database.kind === "instance";
     return (
         <div className="relative min-w-0 rounded-xl border bg-card p-4 shadow-sm has-[a:focus-visible]:bg-muted/50">
@@ -99,14 +102,14 @@ export function DatabaseCard({ database, server, jobsById, coverage, href, actio
                 <DestinationTile destination={{ adapterId: server?.adapterId ?? "" }} />
                 <RecordLink href={href} tenantId={database.tenantId} className="min-w-0 flex-1 outline-none after:absolute after:inset-0">
                     <span className="block truncate font-medium">{database.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{instance ? subOf(database, server) : `${server?.name} · ${engineOf(server)}`}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{instance ? subOf(database, server, t) : `${server?.name} · ${engineOf(server)}`}</span>
                     <TenantLine name={tenantName} className="mt-0.5" />
                 </RecordLink>
                 <div className="relative z-10">{actions}</div>
             </div>
             <div className="mt-3 flex items-center justify-between gap-3 text-sm">
                 <span className="tabular-nums">{database.sizeInBytes === null ? "-" : formatBytes(database.sizeInBytes)}</span>
-                <span className="text-xs text-muted-foreground">{instance ? holdsOf(database) : database.tableCount === null ? "" : count(database.tableCount, "table")}</span>
+                <span className="text-xs text-muted-foreground">{instance ? holdsOf(database, t) : database.tableCount === null ? "" : count(database.tableCount, "table", undefined, t)}</span>
             </div>
             {coverage && (
                 <div className="mt-3 flex items-center justify-between gap-3">
@@ -120,9 +123,10 @@ export function DatabaseCard({ database, server, jobsById, coverage, href, actio
 
 /** The numbers and a list, while the page loads them. */
 export function DatabasesSkeleton() {
+    const t = useTranslations();
     return (
         <div className="space-y-4 md:space-y-6" aria-busy="true">
-            <span className="sr-only">Loading the databases</span>
+            <span className="sr-only">{t("common.loadingTheDatabases")}</span>
             <div className="flex flex-wrap items-center gap-2 md:gap-3">
                 <Skeleton className="h-9 w-40" />
                 <Skeleton className="ml-auto h-9 w-40" />

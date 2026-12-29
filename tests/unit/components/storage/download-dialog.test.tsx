@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -62,14 +63,14 @@ describe("Download dialog", () => {
         await user.click(await screen.findByRole("checkbox", { name: /billing/ }));
         expect(screen.getByText("its dump, decrypted and unpacked", { exact: false })).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Download billing" }));
-        expect(mocks.startPreparedArchiveDownload).toHaveBeenLastCalledWith(expect.objectContaining({ body: { file: FILE.path, databases: ["billing"] } }));
+        expect(mocks.startPreparedArchiveDownload).toHaveBeenLastCalledWith(expect.objectContaining({ body: { file: FILE.path, databases: ["billing"] } }), english);
 
         await user.click(screen.getByRole("checkbox", { name: /uploads/ }));
         expect(screen.getByText("billing and uploads")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Download as one tar.gz" }));
         expect(mocks.startPreparedArchiveDownload).toHaveBeenLastCalledWith(expect.objectContaining({
             body: { file: FILE.path, databases: ["billing"], selections: [{ src: "src-1" }] },
-        }));
+        }), english);
     });
 
     it("ticks every database from the head of the group", async () => {

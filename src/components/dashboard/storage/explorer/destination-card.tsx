@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { kindNames } from "@/components/adapter/connection-columns";
 import { signedBytes } from "@/components/dashboard/widgets/storage-history-data";
 import { TenantLine } from "@/components/tenant/tenant-column";
@@ -27,8 +28,9 @@ interface DestinationCardProps {
  * that changed, and its alerts. A tap shows its details under the list.
  */
 export function DestinationCard({ destination, jobs, picked, onPick, actions, tenantName = null }: DestinationCardProps) {
+    const t = useTranslations();
     const share = limitShare(destination);
-    const alerts = activeAlerts(destination);
+    const alerts = activeAlerts(destination, t);
     const jobCount = jobsOfDestination(destination.id, jobs).length;
     return (
         <div
@@ -48,7 +50,7 @@ export function DestinationCard({ destination, jobs, picked, onPick, actions, te
                     </button>
                     <p className="truncate text-xs text-muted-foreground">
                         {kindNames.get(destination.adapterId) ?? destination.adapterId}
-                        {destination.airGapped && " · air-gapped"} · {count(jobCount, "job")}
+                        {destination.airGapped && t("backups.airGapped")} · {count(jobCount, "job", undefined, t)}
                     </p>
                     <TenantLine name={tenantName} className="mt-0.5" />
                 </div>
@@ -64,8 +66,8 @@ export function DestinationCard({ destination, jobs, picked, onPick, actions, te
             <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-3 text-sm tabular-nums">
                 <span className="font-medium">{formatBytes(destination.size)}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                    {share !== null ? `${Math.round(share * 100)} % of the limit` : `${destination.count.toLocaleString()} backups`}
-                    {destination.growth !== null && destination.growth !== 0 && <> · {signedBytes(destination.growth)} in 7 days</>}
+                    {share !== null ? t("backups.ofTheLimit", { value: Math.round(share * 100) }) : t("backups.backups", { count: destination.count.toLocaleString() })}
+                    {destination.growth !== null && destination.growth !== 0 && <> · {signedBytes(destination.growth)} {t("backups.in7Days")}</>}
                 </span>
                 <div className="-mr-2 ml-auto shrink-0">{actions}</div>
             </div>

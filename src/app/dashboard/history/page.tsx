@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -10,11 +11,15 @@ import { cancellableRunTypes } from "@/lib/auth/run-cancel-rule";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "History" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("nav.history") };
+}
 
 export const dynamic = "force-dynamic";
 
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ executionId?: string }> }) {
+    const t = await getTranslations();
     await redirectWithoutTenant();
     const viewer = await redirectWithoutRight(PERMISSIONS.HISTORY.READ);
     // Links from before a run had a page of its own, like in older notifications, still open the run.
@@ -25,7 +30,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
     return (
         <>
             {/* The header bar names the page. */}
-            <h1 className="sr-only">History</h1>
+            <h1 className="sr-only">{t("nav.history")}</h1>
             <Suspense>
                 {/* A switch into a tenant on this page loads the runs of that tenant at once. */}
                 <TenantKeyed>

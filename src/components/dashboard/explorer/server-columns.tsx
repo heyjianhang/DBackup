@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import { kindNames } from "@/components/adapter/connection-columns";
 import { DestinationTile } from "@/components/dashboard/storage/explorer/explorer-cells";
@@ -11,21 +13,22 @@ import { compactCount } from "./database-model";
 import { RecordLink } from "./record-link";
 import { serverHref, type ServerRow } from "./server-model";
 
-const STATUS: Record<ExplorerServer["status"], { label: string; dot: string }> = {
-    ONLINE: { label: "Online", dot: "bg-success" },
-    DEGRADED: { label: "Missed a check", dot: "bg-warning" },
-    OFFLINE: { label: "Offline", dot: "bg-destructive" },
-};
+const localizedStatus = localized<Record<ExplorerServer["status"], { label: string; dot: string }>>((t) => ({
+    ONLINE: { label: t("common.online"), dot: "bg-success" },
+    DEGRADED: { label: t("explorer.missedACheck"), dot: "bg-warning" },
+    OFFLINE: { label: t("common.offline"), dot: "bg-destructive" },
+}));
 
 /** The version a server runs, and since when, or which newer backups of its engine it cannot take. */
 export function VersionLine({ row }: { row: Pick<ServerRow, "server" | "summary"> }) {
+    const t = useTranslations();
     const { server, summary } = row;
-    if (summary?.behind) return <span className="text-warning">behind {summary.behind.serverName}, {summary.behind.version}</span>;
-    if (!server.versionSince) return <>no change seen</>;
+    if (summary?.behind) return <span className="text-warning">{t("explorer.behind")} {summary.behind.serverName}, {summary.behind.version}</span>;
+    if (!server.versionSince) return <>{t("explorer.noChangeSeen")}</>;
     return (
         <>
-            since <DateDisplay date={server.versionSince} format="P" />
-            {server.previousVersion && `, ${server.previousVersion} before`}
+            {t("common.since")} <DateDisplay date={server.versionSince} format="P" />
+            {server.previousVersion && t("explorer.beforeServerColumns", { previousVersion: server.previousVersion })}
         </>
     );
 }
@@ -43,12 +46,13 @@ function CoverageBar({ covered, total }: { covered: number; total: number }) {
 
 /** The databases of a server with how many a job backs up, or the keys of a Redis or Valkey server. */
 export function DatabasesCell({ row, coverage }: { row: ServerRow; coverage: boolean }) {
+    const t = useTranslations();
     if (row.instance) {
         const total = row.instance.logical.length + row.instance.emptyLogical;
         return (
             <div className="min-w-0 text-sm">
-                <p className="tabular-nums">{compactCount(row.instance.keyCount ?? 0)} keys</p>
-                <p className="truncate text-xs text-muted-foreground">in {row.instance.logical.length} of {total} databases</p>
+                <p className="tabular-nums">{compactCount(row.instance.keyCount ?? 0)} {t("explorer.keys")}</p>
+                <p className="truncate text-xs text-muted-foreground">{t("common.in")} {row.instance.logical.length} {t("common.of")} {total} {t("common.databasesAssignmentTimeline")}</p>
             </div>
         );
     }
@@ -56,7 +60,7 @@ export function DatabasesCell({ row, coverage }: { row: ServerRow; coverage: boo
     return (
         <div className="min-w-0 text-sm">
             <p className="tabular-nums">
-                {row.covered.toLocaleString()} <span className="text-muted-foreground">of {row.databases.length.toLocaleString()} in a job</span>
+                {row.covered.toLocaleString()} <span className="text-muted-foreground">{t("common.of")} {row.databases.length.toLocaleString()} {t("explorer.inAJobServerColumns")}</span>
             </p>
             <CoverageBar covered={row.covered} total={row.databases.length} />
         </div>
@@ -65,7 +69,8 @@ export function DatabasesCell({ row, coverage }: { row: ServerRow; coverage: boo
 
 /** Whether a server answers, with the time of its last health check. */
 export function ServerStatus({ row }: { row: Pick<ServerRow, "server" | "summary"> }) {
-    const status = STATUS[row.server.status];
+    const t = useTranslations();
+    const status = localizedStatus(t)[row.server.status];
     const latency = row.summary?.latencyMs;
     return (
         <span className="flex items-center gap-2 text-sm whitespace-nowrap">
@@ -87,12 +92,12 @@ interface ColumnsInput {
 }
 
 /** The columns of the list of servers, with the engine only for its filter. */
-export function serverColumns({ coverage, backups, biggest, renderActions }: ColumnsInput): ColumnDef<ServerRow>[] {
+export function serverColumns({ coverage, backups, biggest, renderActions }: ColumnsInput, t = english): ColumnDef<ServerRow>[] {
     const columns: ColumnDef<ServerRow>[] = [
         {
             id: "server",
             accessorFn: (row) => row.server.name,
-            header: "Server",
+            header: t("common.server"),
             cell: ({ row }) => (
                 <div className="flex min-w-0 items-center gap-3">
                     <DestinationTile destination={{ adapterId: row.original.server.adapterId }} />
@@ -113,7 +118,7 @@ export function serverColumns({ coverage, backups, biggest, renderActions }: Col
         {
             id: "version",
             accessorFn: (row) => row.server.version ?? "",
-            header: "Version",
+            header: t("common.version"),
             cell: ({ row }) => (
                 <div className="min-w-0 text-sm">
                     <p className="truncate font-medium">{kindNames.get(row.original.server.adapterId) ?? row.original.server.adapterId} {row.original.server.version}</p>
@@ -124,16 +129,16 @@ export function serverColumns({ coverage, backups, biggest, renderActions }: Col
         {
             id: "databases",
             accessorFn: (row) => row.databases.length,
-            header: "Databases",
+            header: t("common.databases"),
             cell: ({ row }) => <DatabasesCell row={row.original} coverage={coverage} />,
         },
         {
             id: "size",
             accessorFn: (row) => row.size ?? -1,
-            header: "Stored",
+            header: t("common.stored"),
             cell: ({ row }) => {
                 const size = row.original.size;
-                if (size === null) return <span className="text-sm text-muted-foreground" title="The server does not tell the sizes to this login">-</span>;
+                if (size === null) return <span className="text-sm text-muted-foreground" title={t("explorer.theServerDoesNotTellTheServerColumns")}>-</span>;
                 return (
                     <div className="min-w-0">
                         <div className="text-sm tabular-nums">{formatBytes(size)}</div>
@@ -150,15 +155,15 @@ export function serverColumns({ coverage, backups, biggest, renderActions }: Col
         columns.push({
             id: "backups",
             accessorFn: (row) => row.summary?.keptBackups ?? -1,
-            header: "Backups",
+            header: t("nav.backups"),
             cell: ({ row }) => {
                 const kept = row.original.summary?.keptBackups ?? 0;
-                if (kept === 0) return <span className="text-sm text-muted-foreground">none kept</span>;
+                if (kept === 0) return <span className="text-sm text-muted-foreground">{t("explorer.noneKept")}</span>;
                 return (
                     <div className="min-w-0 text-sm">
-                        <p className="tabular-nums">{kept.toLocaleString()} kept</p>
+                        <p className="tabular-nums">{kept.toLocaleString()} {t("explorer.kept")}</p>
                         {row.original.summary?.lastBackupAt && (
-                            <p className="truncate text-xs text-muted-foreground">the last <RelativeTime date={row.original.summary.lastBackupAt} /></p>
+                            <p className="truncate text-xs text-muted-foreground">{t("common.theLast")} <RelativeTime date={row.original.summary.lastBackupAt} /></p>
                         )}
                     </div>
                 );
@@ -170,7 +175,7 @@ export function serverColumns({ coverage, backups, biggest, renderActions }: Col
         {
             id: "status",
             accessorFn: (row) => row.server.status,
-            header: "Status",
+            header: t("history.status"),
             cell: ({ row }) => <ServerStatus row={row.original} />,
         },
         { id: "actions", header: "", enableSorting: false, cell: ({ row }) => <div className="flex justify-end">{renderActions(row.original)}</div> },

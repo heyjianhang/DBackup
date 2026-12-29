@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { Building2, Clock, KeyRound, Lock, MousePointerClick, Unlink, Unplug } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { TENANT_COLUMN_ID, tenantFilterOptions, type NamedTenant } from "@/components/tenant/tenant-rows";
@@ -12,9 +14,17 @@ import { JobIcon } from "./explorer-cells";
 import { count } from "./explorer-format";
 import { providerValue, sharedJobKey, type ListRun } from "./shared-runs";
 
-const GROUPS: Record<ExplorerJobKind, string> = { job: "Jobs", deleted: "Deleted jobs", system: "Not from a job", none: "Not from a job" };
+const localizedGroups = localized<Record<ExplorerJobKind, string>>((t) => ({ job: t("nav.jobs"), deleted: t("backups.deletedJobs"), system: t("backups.notFromAJob"), none: t("backups.notFromAJob") }));
 /** The heading of what the databases another tenant's server gives to this one add to a filter. */
-const SHARED_GROUP = "Shared with you";
+const localizedSharedGroup = localized((t) => t("backups.sharedWithYouBackupFilterColumns"));
+const STARTER_LABELS = {
+    System: "common.systemSection",
+    "By hand": "backups.byHand",
+    "API keys": "common.apiKeys",
+    "Shared with you": "backups.sharedWithYou",
+    Other: "common.otherGroup",
+} as const;
+
 const STARTER_ICONS: Record<StartedByOption["group"], React.ComponentType<{ className?: string }> | null> = {
     System: Clock,
     "By hand": MousePointerClick,
@@ -22,7 +32,7 @@ const STARTER_ICONS: Record<StartedByOption["group"], React.ComponentType<{ clas
     "Shared with you": Building2,
     Other: null,
 };
-const UNAVAILABLE = "No backups with the other filters";
+const localizedUnavailable = localized((t) => t("backups.noBackupsWithTheOtherFilters"));
 
 function StateDot({ className }: { className: string }) {
     return (
@@ -32,16 +42,17 @@ function StateDot({ className }: { className: string }) {
     );
 }
 
-const STATES: { value: BackupState; label: string; lead: React.ReactNode }[] = [
-    { value: "missing", label: "A copy is missing", lead: <StateDot className="bg-warning" /> },
-    { value: "failed", label: "The check failed", lead: <StateDot className="bg-destructive" /> },
-    { value: "unreachable", label: "No copy answers right now", lead: <Unplug className="size-4 shrink-0 text-destructive" /> },
-    { value: "locked", label: "Locked", lead: <Lock className="size-4 shrink-0 text-muted-foreground" /> },
-    { value: "deleted", label: "Of a deleted job", lead: <Unlink className="size-4 shrink-0 text-muted-foreground" /> },
-];
+const localizedStates = localized<{ value: BackupState; label: string; lead: React.ReactNode }[]>((t) => [
+    { value: "missing", label: t("backups.aCopyIsMissing"), lead: <StateDot className="bg-warning" /> },
+    { value: "failed", label: t("common.theCheckFailed"), lead: <StateDot className="bg-destructive" /> },
+    { value: "unreachable", label: t("backups.noCopyAnswersRightNow"), lead: <Unplug className="size-4 shrink-0 text-destructive" /> },
+    { value: "locked", label: t("backups.locked"), lead: <Lock className="size-4 shrink-0 text-muted-foreground" /> },
+    { value: "deleted", label: t("backups.ofADeletedJob"), lead: <Unlink className="size-4 shrink-0 text-muted-foreground" /> },
+]);
 
 /** How many backups need a look, in the closed State filter: amber with a copy missing, red with a failed check or no copy that answers. */
 function NeedsLook({ warning, destructive }: BackupCounts["attention"]) {
+    const t = useTranslations();
     if (warning === 0 && destructive === 0) return null;
     return (
         <span className="flex items-center gap-2 text-xs font-semibold tabular-nums">
@@ -49,14 +60,14 @@ function NeedsLook({ warning, destructive }: BackupCounts["attention"]) {
                 <span className="flex items-center gap-1 text-warning">
                     <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
                     {warning}
-                    <span className="sr-only"> with a copy missing,</span>
+                    <span className="sr-only"> {t("backups.withACopyMissing")}</span>
                 </span>
             )}
             {destructive > 0 && (
                 <span className="flex items-center gap-1 text-destructive">
                     <span className="size-1.5 rounded-full bg-destructive" aria-hidden="true" />
                     {destructive}
-                    <span className="sr-only"> with a failed check or no copy that answers</span>
+                    <span className="sr-only"> {t("backups.withAFailedCheckOrNo")}</span>
                 </span>
             )}
         </span>
@@ -87,8 +98,8 @@ interface FilterColumnsInput {
  * nothing is picked it counts what needs a look. A shared database is a job of its own under
  * Shared with you, and its provider a destination, since the destinations of the provider stay its own.
  */
-export function backupFilterColumns({ jobs, destinations, starters, counts, shown, tenants = null, shared = null }: FilterColumnsInput): DataTableFilterableColumn<ListRun>[] {
-    const common = { note: "The numbers count the backups", resultLabel: count(shown, "backup"), unavailableLabel: UNAVAILABLE };
+export function backupFilterColumns({ jobs, destinations, starters, counts, shown, tenants = null, shared = null }: FilterColumnsInput, t = english): DataTableFilterableColumn<ListRun>[] {
+    const common = { note: t("backups.theNumbersCountTheBackups"), resultLabel: count(shown, "backup", undefined, t), unavailableLabel: localizedUnavailable(t) };
     const labelOf = (name: string, tenantId: string | undefined) => {
         const tenant = tenants?.nameOf(tenantId);
         return tenant ? `${name} · ${tenant}` : name;
@@ -96,12 +107,12 @@ export function backupFilterColumns({ jobs, destinations, starters, counts, show
     return [
         {
             id: "job",
-            title: "Job",
+            title: t("common.job"),
             ...common,
             options: jobs.map((job) => ({
                 value: job.key,
                 label: labelOf(job.name, job.tenantId),
-                group: GROUPS[job.kind],
+                group: localizedGroups(t)[job.kind],
                 lead: <JobIcon job={job} className="size-4 shrink-0" />,
                 count: counts.jobs.get(job.key) ?? 0,
             })).concat((shared?.databases ?? []).map((database) => {
@@ -109,7 +120,7 @@ export function backupFilterColumns({ jobs, destinations, starters, counts, show
                 return {
                     value: key,
                     label: database.databaseName,
-                    group: SHARED_GROUP,
+                    group: localizedSharedGroup(t),
                     lead: <AdapterIcon adapterId={database.adapterId} className="size-4 shrink-0" />,
                     count: counts.jobs.get(key) ?? 0,
                 };
@@ -117,33 +128,33 @@ export function backupFilterColumns({ jobs, destinations, starters, counts, show
         },
         {
             id: "at",
-            title: "Destination",
+            title: t("job.destination"),
             ...common,
             options: destinations.map((destination) => ({
                 value: destination.id,
                 label: labelOf(destination.name, destination.tenantId),
                 lead: <AdapterIcon adapterId={destination.adapterId} className="size-4 shrink-0" />,
                 count: counts.at.get(destination.id) ?? 0,
-                group: shared?.providers.length ? "Your destinations" : undefined,
+                group: shared?.providers.length ? t("backups.yourDestinations") : undefined,
             })).concat((shared?.providers ?? []).map((name) => ({
                 value: providerValue(name),
                 label: name,
-                group: SHARED_GROUP,
+                group: localizedSharedGroup(t),
                 lead: <Building2 className="size-4 shrink-0 text-muted-foreground" />,
                 count: counts.providers.get(name) ?? 0,
             }))),
         },
         {
             id: "startedBy",
-            title: "Started by",
-            heading: "Filter by who started it",
+            title: t("history.starter"),
+            heading: t("common.filterByWhoStartedIt"),
             ...common,
             options: starters.map((starter) => {
                 const Icon = STARTER_ICONS[starter.group];
                 return {
                     value: starter.value,
                     label: starter.label,
-                    group: starter.group,
+                    group: t(STARTER_LABELS[starter.group]),
                     lead: Icon ? <Icon className="size-4 shrink-0 text-muted-foreground" /> : undefined,
                     count: counts.by.get(starter.value) ?? 0,
                 };
@@ -151,16 +162,16 @@ export function backupFilterColumns({ jobs, destinations, starters, counts, show
         },
         {
             id: "state",
-            title: "State",
+            title: t("common.state"),
             ...common,
-            note: "Counted under the other filters",
+            note: t("backups.countedUnderTheOtherFilters"),
             hint: <NeedsLook {...counts.attention} />,
-            options: STATES.map((state) => ({ ...state, count: counts.states[state.value] })),
+            options: localizedStates(t).map((state) => ({ ...state, count: counts.states[state.value] })),
         },
         ...(tenants
             ? [{
                 id: TENANT_COLUMN_ID,
-                title: "Tenant",
+                title: t("nav.tenant"),
                 ...common,
                 options: tenantFilterOptions(tenants.all, tenants.of).map((option) => ({ ...option, count: counts.tenants.get(option.value) ?? 0 })),
             }]

@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type { AdapterDefinition } from "@/lib/adapters/definitions";
 import { PREFIXED_SSH_KEYS } from "@/lib/adapters/ssh-key-convention";
 import { transferConcurrencyRange } from "@/lib/adapters/transfer-concurrency";
@@ -61,7 +62,7 @@ function optionKeys(adapter: AdapterDefinition, role: StorageRole, claimed: Set<
  * The role changes what the form offers. Only a destination is checked for integrity and
  * uploads in parts, and only a source reads many files at once or from a shadow copy.
  */
-export function storageLayout(adapter: AdapterDefinition, config: Record<string, unknown>, role: StorageRole): SectionLayout[] {
+export function storageLayout(adapter: AdapterDefinition, config: Record<string, unknown>, role: StorageRole, t = english): SectionLayout[] {
     const shape = adapter.configSchema.shape as Record<string, unknown>;
     const hasMode = "connectionMode" in shape;
     const mode = hasMode ? config.connectionMode : "direct";
@@ -72,18 +73,18 @@ export function storageLayout(adapter: AdapterDefinition, config: Record<string,
 
     const connection: SectionLayout = {
         id: "connection",
-        label: "Connection",
+        label: t("common.connection"),
         keys: hasMode ? [NAME_KEY, "connectionMode"] : [NAME_KEY],
         expects: hasMode ? [NAME_KEY, "connectionMode"] : [NAME_KEY],
     };
     if (mode === "direct") {
         connection.description = oauth.length > 0
-            ? `The app DBackup signs in to ${adapter.name} with, and your permission for it.`
-            : "Where the storage is and how DBackup logs in.";
+            ? t("adapter.theAppDBackupSignsInTo", { name: adapter.name })
+            : t("adapter.whereTheStorageIsAndHow");
         connection.keys.push(...reach, ...login, ...oauth);
         connection.expects.push(...requiredKeys(adapter, reach), ...expectedLogin, ...oauth);
     } else {
-        connection.description = "What to call it and how DBackup reaches it.";
+        connection.description = t("adapter.whatToCallItAndHow");
     }
 
     const sections: SectionLayout[] = [connection];
@@ -94,15 +95,15 @@ export function storageLayout(adapter: AdapterDefinition, config: Record<string,
         sections.push(
             {
                 id: "ssh",
-                label: "SSH server",
-                description: isDocker ? "DBackup logs in here and reaches Docker through this machine." : "DBackup logs in here and reaches the storage through this machine.",
+                label: t("adapter.sSHServer"),
+                description: isDocker ? t("adapter.dBackupLogsInHereAndReachesStorageFormLayout") : t("adapter.dBackupLogsInHereAndReachesStorageFormLayoutAlt"),
                 keys: ["sshHost", "sshPort", SSH_LOGIN_KEY],
                 expects: ["sshHost", SSH_LOGIN_KEY],
             },
             {
                 id: "service",
                 label: isDocker ? "Docker" : adapter.name,
-                description: "As seen from the SSH server, not from DBackup.",
+                description: t("adapter.asSeenFromTheSSHServerStorageFormLayout"),
                 keys: reach,
                 expects: requiredKeys(adapter, reach),
             },
@@ -113,10 +114,10 @@ export function storageLayout(adapter: AdapterDefinition, config: Record<string,
     if (location.length > 0) {
         sections.push({
             id: "location",
-            label: "Location",
+            label: t("adapter.location"),
             description: role === STORAGE_ROLES.SOURCE
-                ? "The folder directory sources start from. Jobs pick their folders below it."
-                : "The folder backups go to. Every job writes into a folder of its own below it.",
+                ? t("adapter.theFolderDirectorySourcesStartFrom")
+                : t("adapter.theFolderBackupsGoToEvery"),
             keys: location,
             expects: requiredKeys(adapter, location),
         });
@@ -124,14 +125,14 @@ export function storageLayout(adapter: AdapterDefinition, config: Record<string,
 
     const options = optionKeys(adapter, role, new Set([...reach, ...location]));
     if (options.length > 0) {
-        sections.push({ id: "options", label: "Options", description: "Only needed when the defaults do not fit.", keys: options, expects: [] });
+        sections.push({ id: "options", label: t("adapter.options"), description: t("adapter.onlyNeededWhenTheDefaultsDo"), keys: options, expects: [] });
     }
 
     const speed = speedKeys(adapter, role);
     if (speed.length > 0) {
-        sections.push({ id: "speed", label: "Speed", description: "How much DBackup moves at once. The defaults suit most servers.", keys: speed, expects: [] });
+        sections.push({ id: "speed", label: t("adapter.speed"), description: t("adapter.howMuchDBackupMovesAtOnce"), keys: speed, expects: [] });
     }
 
-    sections.push({ id: "behavior", label: "Behavior", keys: [], expects: [] });
+    sections.push({ id: "behavior", label: t("common.behavior"), keys: [], expects: [] });
     return sections;
 }

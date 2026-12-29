@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ArrowLeft, ArrowRight, Check, Database, FolderOpen, KeyRound, Loader2, RotateCcw, X, XCircle } from "lucide-react";
 import { DIALOG_FOOTER, DialogHead, dialogNoteClass } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -17,12 +18,13 @@ interface StepInfo {
 
 /** The two steps of a backup with databases and folders: first the databases, then the files. */
 export function RestoreSteps({ step, onStep, databases, files }: { step: RestoreStep; onStep: (step: RestoreStep) => void; databases: StepInfo; files: StepInfo }) {
+    const t = useTranslations();
     const steps = [
-        { id: "databases" as const, number: 1, title: "Databases", icon: Database, ...databases },
-        { id: "files" as const, number: 2, title: "Files", icon: FolderOpen, ...files },
+        { id: "databases" as const, number: 1, title: t("common.databases"), icon: Database, ...databases },
+        { id: "files" as const, number: 2, title: t("restore.filesRestoreFrame"), icon: FolderOpen, ...files },
     ];
     return (
-        <nav aria-label="Restore steps" className="grid gap-2 sm:grid-cols-2 md:gap-3">
+        <nav aria-label={t("restore.restoreSteps")} className="grid gap-2 sm:grid-cols-2 md:gap-3">
             {steps.map((entry) => {
                 const active = entry.id === step;
                 return (
@@ -68,6 +70,7 @@ interface RestoreBarProps {
  * sentence, and the button that starts it, or the next step.
  */
 export function RestoreBar({ title, detail, blocker, onCancel, onBack, next, action }: RestoreBarProps) {
+    const t = useTranslations();
     const tone = action.tone ?? "warning";
     return (
         <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-xl border bg-raised px-4 py-3 shadow-lg md:bottom-4">
@@ -80,11 +83,11 @@ export function RestoreBar({ title, detail, blocker, onCancel, onBack, next, act
                 {onBack && (
                     <Button variant="outline" className="flex-1 sm:flex-none" onClick={onBack}>
                         <ArrowLeft />
-                        Back
+                        {t("common.back")}
                     </Button>
                 )}
                 <Button variant="outline" className="flex-1 sm:flex-none" onClick={onCancel} disabled={action.pending}>
-                    Cancel
+                    {t("common.cancel")}
                 </Button>
                 {next ? (
                     // Only the button that starts the restore is filled, in its tone. Moving on to a step is outline like the rest.
@@ -119,6 +122,7 @@ interface FailureProps {
  * with more rights for this one run. The choices stay below, so something else can be picked too.
  */
 export function RestoreFailureCard({ failure, onDismiss, adminUser, onAdminUser, adminPassword, onAdminPassword, restoring, onRetry }: FailureProps) {
+    const t = useTranslations();
     return (
         <div className="space-y-4">
             <div role="alert" className="relative flex items-start gap-3 overflow-hidden rounded-xl border border-destructive/30 bg-destructive/5 p-4 pl-5">
@@ -127,34 +131,34 @@ export function RestoreFailureCard({ failure, onDismiss, adminUser, onAdminUser,
                     <XCircle className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                    <p className="font-medium">The restore could not start</p>
-                    <p className="mt-0.5 text-sm break-words text-muted-foreground">{failure.error} Nothing was changed. Change the choices below and start again{failure.needsAdmin ? ", or try once with an admin login" : ""}.</p>
+                    <p className="font-medium">{t("restore.theRestoreCouldNotStart")}</p>
+                    <p className="mt-0.5 text-sm break-words text-muted-foreground">{failure.error} {t("restore.nothingWasChangedChangeTheChoices")}{failure.needsAdmin ? t("restore.orTryOnceWithAnAdmin") : ""}.</p>
                 </div>
-                <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Hide this message" onClick={onDismiss}>
+                <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label={t("restore.hideThisMessage")} onClick={onDismiss}>
                     <X />
                 </Button>
             </div>
             {failure.needsAdmin && (
                 <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
                     <DialogHead tone="warning" icon={KeyRound}>
-                        <h3 className="text-base font-semibold">An admin login for this restore</h3>
-                        <p className={dialogNoteClass("warning")}>Used once for this run and not saved</p>
+                        <h3 className="text-base font-semibold">{t("restore.anAdminLoginForThisRestore")}</h3>
+                        <p className={dialogNoteClass("warning")}>{t("restore.usedOnceForThisRunAnd")}</p>
                     </DialogHead>
                     <div className="grid gap-4 p-5 sm:grid-cols-2">
                         <div className="space-y-2">
-                            <Label htmlFor="restore-admin-user">User</Label>
+                            <Label htmlFor="restore-admin-user">{t("common.user")}</Label>
                             <Input id="restore-admin-user" value={adminUser} onChange={(event) => onAdminUser(event.target.value)} autoComplete="off" />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="restore-admin-password">Password</Label>
+                            <Label htmlFor="restore-admin-password">{t("common.password")}</Label>
                             <Input id="restore-admin-password" type="password" value={adminPassword} onChange={(event) => onAdminPassword(event.target.value)} autoComplete="off" />
                         </div>
                     </div>
                     <div className={cn(DIALOG_FOOTER, "flex flex-wrap items-center justify-between gap-3")}>
-                        <p className="text-xs text-muted-foreground">It creates the databases, the restore then runs as the login of the server.</p>
+                        <p className="text-xs text-muted-foreground">{t("restore.itCreatesTheDatabasesTheRestore")}</p>
                         <Button tone="warning" onClick={onRetry} disabled={restoring || !adminUser}>
                             {restoring ? <Loader2 className="animate-spin" /> : <RotateCcw />}
-                            Try again with this login
+                            {t("restore.tryAgainWithThisLogin")}
                         </Button>
                     </div>
                 </section>

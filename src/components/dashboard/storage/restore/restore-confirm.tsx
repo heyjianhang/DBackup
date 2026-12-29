@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import { Database, FolderOpen, RotateCcw } from "lucide-react";
 import type { AdapterOption } from "@/components/dashboard/jobs/job-form-schema";
@@ -7,9 +9,29 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog, DialogItemList, type DialogListItem } from "@/components/ui/confirm-dialog";
 import { Label } from "@/components/ui/label";
 import { formatBytes } from "@/lib/utils";
-import { customerNames, customerOverwrites, folderOutcome, plural, type DbRow, type FolderChoice } from "./restore-model";
+import { customerNames, customerOverwrites, folderOutcome, plural, restoreLabel, type FolderOutcome, type DbRow, type FolderChoice } from "./restore-model";
 
-const FOLDER_DETAIL = { replaces: "replaces files of the same name", emptied: "empties it first", empty: "an empty folder", unverified: "not checked", checking: "not checked yet" } as const;
+const localizedFolderDetail = localized((t) => ({ replaces: t("restore.sameName"), emptied: t("restore.clear"), empty: t("restore.empty"), unverified: t("restore.unknownText"), checking: t("restore.notCheckedYet") } as const));
+
+/** Keep unknown targets explicit even when some known overwrites are also listed. */
+export function restoreSummary(databases: DbRow[], folders: FolderOutcome[], dump: { name: string } | null, t = english): string {
+    const overwritten = databases.filter((row) => row.outcome === "overwrite").length;
+    const replaces = folders.filter((outcome) => outcome === "replaces").length;
+    const emptied = folders.filter((outcome) => outcome === "emptied").length;
+    const unknown = databases.some((row) => row.outcome === "unverified")
+        || folders.some((outcome) => outcome === "unverified" || outcome === "checking" || outcome === "incomplete")
+        || !!dump?.name;
+
+    const parts = [
+        overwritten && t("restore.overwrites", { targets: plural(overwritten, "database", t) }),
+        dump && !dump.name && t("restore.overwritesTheOriginalDatabase"),
+        replaces && t("restore.replaces", { targets: plural(replaces, "folder", t) }),
+        emptied && t("restore.empties", { targets: plural(emptied, "volume", t) }),
+    ].filter(Boolean);
+    if (unknown) parts.push(t("restore.notChecked"));
+    if (!parts.length) return t("restore.safe");
+    return t("restore.irreversible", { actions: parts.join(t.locale === "zh-CN" ? "，" : ", ") });
+}
 
 interface RestoreConfirmProps {
     open: boolean;
@@ -34,6 +56,7 @@ interface RestoreConfirmProps {
  * overwriting those.
  */
 export function RestoreConfirm({ open, onOpenChange, rows, singleDump, folders, targets, serverName, shapeOf, label, pending, onConfirm }: RestoreConfirmProps) {
+    const t = useTranslations();
     const [overwriteCustomers, setOverwriteCustomers] = useState(false);
     // Asked again every time the dialog opens.
     useEffect(() => {
@@ -43,40 +66,34 @@ export function RestoreConfirm({ open, onOpenChange, rows, singleDump, folders, 
     const held = customerOverwrites(rows);
     const customers = customerNames(held);
     const picked = folders.filter((folder) => folder.selected);
-    const overwrites = databases.filter((row) => row.outcome === "overwrite").length;
-    const replaces = picked.filter((folder) => {
-        const outcome = folderOutcome(folder, shapeOf(folder.targetConfigId).flat);
-        return outcome === "replaces" || outcome === "emptied";
-    }).length;
+    const outcomes = picked.map((folder) => folderOutcome(folder, shapeOf(folder.targetConfigId).flat));
+    const volumes = picked.filter((folder) => shapeOf(folder.targetConfigId).flat).length;
 
     const items: DialogListItem[] = [
         ...databases.map<DialogListItem>((row) => ({
-            name: row.source === row.target ? `${row.source}` : `${row.source} as ${row.target}`,
-            detail: row.outcome === "overwrite" ? `overwrites${row.thereSize !== null ? ` ${formatBytes(row.thereSize)}` : ""}` : row.outcome === "unverified" ? "not checked" : "new",
+            name: row.source === row.target ? `${row.source}` : t("restore.rename", { source: row.source, target: row.target }),
+            detail: row.outcome === "overwrite" ? t("restore.overwritesRestoreConfirm", { detail: row.thereSize !== null ? ` ${formatBytes(row.thereSize)}` : "" }) : row.outcome === "unverified" ? t("restore.unknownText") : t("restore.newText"),
             detailTone: row.outcome === "overwrite" ? "warning" : "muted",
-            ...(row.customer !== undefined ? { description: row.customer ? `${row.customer} holds it` : "A customer holds it" } : {}),
+            ...(row.customer !== undefined ? { description: row.customer ? t("restore.holdsIt", { customer: row.customer }) : t("restore.aCustomerHoldsIt") } : {}),
             icon: Database,
         })),
-        ...(singleDump ? [{ name: singleDump.name ? `The dump as ${singleDump.name}` : "The dump into its original database", detail: singleDump.name ? "" : "overwritten", detailTone: "warning" as const, icon: Database }] : []),
+        ...(singleDump ? [{ name: singleDump.name ? t("restore.theDumpAs", { name: singleDump.name }) : t("restore.theDumpIntoItsOriginalDatabase"), detail: singleDump.name ? "" : t("restore.overwrittenRestoreConfirm"), detailTone: "warning" as const, icon: Database }] : []),
         ...picked.map<DialogListItem>((folder) => {
             const outcome = folderOutcome(folder, shapeOf(folder.targetConfigId).flat);
-            const target = targets.find((entry) => entry.id === folder.targetConfigId)?.name ?? "a directory source";
+            const target = targets.find((entry) => entry.id === folder.targetConfigId)?.name ?? t("job.directory");
             return {
-                name: `${folder.label} to ${target}, ${folder.targetPath}`,
-                detail: outcome in FOLDER_DETAIL ? FOLDER_DETAIL[outcome as keyof typeof FOLDER_DETAIL] : "",
+                name: t("restore.path", { folder: folder.label, target, path: folder.targetPath }),
+                detail: outcome in localizedFolderDetail(t) ? localizedFolderDetail(t)[outcome as keyof ReturnType<typeof localizedFolderDetail>] : "",
                 detailTone: outcome === "replaces" || outcome === "emptied" ? "warning" : "muted",
                 icon: FolderOpen,
             };
         }),
     ];
 
-    const parts = [
-        overwrites > 0 ? `Overwrites ${plural(overwrites, "database")}` : null,
-        singleDump && !singleDump.name ? "Overwrites the original database" : null,
-        replaces > 0 ? `replaces files in ${plural(replaces, "folder")}` : null,
-    ].filter(Boolean);
-    const note = parts.length > 0 ? `${parts.join(", ")}, cannot be undone` : "Nothing there is overwritten";
-    const title = (databases.length > 0 || singleDump) && serverName ? `Restore into ${serverName}?` : `Restore ${plural(picked.length, "folder")}?`;
+    const note = restoreSummary(databases, outcomes, singleDump, t);
+    const title = (databases.length > 0 || singleDump) && serverName
+        ? t("restore.title", { server: serverName })
+        : restoreLabel(0, picked.length - volumes, volumes, t) + (t.locale === "zh-CN" ? "？" : "?");
 
     return (
         <ConfirmDialog
@@ -96,12 +113,12 @@ export function RestoreConfirm({ open, onOpenChange, rows, singleDump, folders, 
                 <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3">
                     <Checkbox id="restore-overwrite-customers" checked={overwriteCustomers} onCheckedChange={(on) => setOverwriteCustomers(on === true)} className="mt-0.5" />
                     <Label htmlFor="restore-overwrite-customers" className="block text-sm leading-snug font-normal">
-                        Overwrite {held.length === 1 ? "the database" : `the ${held.length} databases`} of {customers.length > 0 ? customers.join(", ") : held.length === 1 ? "a customer" : "customers"}.
-                        <span className="mt-0.5 block text-xs text-muted-foreground">{held.length === 1 ? "It is given to a customer, who loses what changed since the backup." : "They are given to customers, who lose what changed since the backup."} Their History shows nothing of it.</span>
+                        {t("restore.confirmCustomers", { databases: plural(held.length, "database", t), customers: customers.length > 0 ? customers.join(", ") : held.length === 1 ? t("restore.aCustomer") : t("restore.customers") })}
+                        <span className="mt-0.5 block text-xs text-muted-foreground">{held.length === 1 ? t("restore.itIsGivenToACustomer") : t("restore.theyAreGivenToCustomersWho")} {t("restore.theirHistoryShowsNothingOfIt")}</span>
                     </Label>
                 </div>
             )}
-            <p className="text-xs text-muted-foreground">It runs in the background. Its run shows in History with the log.</p>
+            <p className="text-xs text-muted-foreground">{t("restore.background")}</p>
         </ConfirmDialog>
     );
 }

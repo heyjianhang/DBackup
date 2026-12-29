@@ -1,5 +1,6 @@
 "use client"
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react"
 import { Check, CircleCheck, CircleX, Copy, Info, Loader2, TriangleAlert } from "lucide-react"
 import { useTheme } from "next-themes"
@@ -19,6 +20,7 @@ const CORNER_BUTTON =
  * icon of errors and warnings and reads the toast around it when clicked.
  */
 function CopyToast() {
+    const t = useTranslations();
   const [copied, setCopied] = useState(false)
 
   const copy = async (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -40,7 +42,7 @@ function CopyToast() {
     <button
       type="button"
       onClick={copy}
-      aria-label={copied ? "Message copied" : "Copy the message"}
+      aria-label={copied ? t("common.messageCopied") : t("common.copyTheMessage")}
       className={cn(CORNER_BUTTON, "right-9 text-muted-foreground hover:bg-muted hover:text-foreground")}
     >
       {copied ? <Check className="text-success" /> : <Copy />}

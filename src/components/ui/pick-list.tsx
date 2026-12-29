@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Check, ChevronsUpDown, Loader2, Pencil, Plus, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -46,6 +47,7 @@ interface PickRowProps {
 }
 
 function PickRow({ entry, icon, picked, onPick, onEdit }: PickRowProps) {
+    const t = useTranslations();
     const Glyph = entry.glyph ?? icon;
     return (
         <CommandItem value={entry.value ?? entry.name} keywords={entry.keywords} onSelect={() => onPick(entry.id)} className="group gap-3 px-2 py-2">
@@ -65,7 +67,7 @@ function PickRow({ entry, icon, picked, onPick, onEdit }: PickRowProps) {
             {picked && (
                 <>
                     <Check className="size-4 text-tone" aria-hidden="true" />
-                    <span className="sr-only">Picked</span>
+                    <span className="sr-only">{t("common.pickedNamingDetails")}</span>
                 </>
             )}
             {/* Shown on hover from md up, always on a phone, which has none. The row picks on a
@@ -81,10 +83,10 @@ function PickRow({ entry, icon, picked, onPick, onEdit }: PickRowProps) {
                         onEdit(entry.id);
                     }}
                     onKeyDown={(event) => event.stopPropagation()}
-                    aria-label={`Edit ${entry.name}`}
+                    aria-label={t("common.editConnectionForm", { noun: entry.name })}
                 >
                     <Pencil className="size-3" />
-                    Edit
+                    {t("common.edit")}
                 </Button>
             )}
         </CommandItem>
@@ -131,9 +133,11 @@ export function PickList({
     createLabel,
     onCreate,
     aside,
-    searchPlaceholder = "Search by name or description",
+    searchPlaceholder: searchPlaceholderProp,
     listClassName,
 }: PickListProps) {
+    const t = useTranslations();
+    const searchPlaceholder = searchPlaceholderProp ?? t("common.searchByNameOrDescription");
     return (
         <>
             <DialogHead tone="pick" icon={icon} className="px-3.5 py-3">

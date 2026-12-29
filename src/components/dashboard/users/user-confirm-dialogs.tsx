@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { LogOut, ShieldOff, Trash } from "lucide-react";
 import { toast } from "sonner";
@@ -27,31 +29,31 @@ interface Ask {
     done: string;
 }
 
-const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
+const count = (value: number, one: string, many: string, t = english) => t.count(value, one, many);
 
-function askFor(kind: Exclude<UserConfirmKind, "delete">, user: UserRow): Ask {
+function askFor(kind: Exclude<UserConfirmKind, "delete">, user: UserRow, t = english): Ask {
     switch (kind) {
         case "reset-2fa":
             return {
-                title: `Reset 2FA of ${user.name}?`,
-                note: "Their authenticator app and passkeys are removed",
-                description: "They sign in with the password alone until they set up a second factor and add passkeys again under Profile.",
-                confirm: "Reset 2FA",
+                title: t("users.reset2FAOf", { name: user.name }),
+                note: t("users.theirAuthenticatorAppAndPasskeysAre"),
+                description: t("users.theySignInWithThePassword"),
+                confirm: t("users.reset2FA"),
                 icon: ShieldOff,
                 run: () => resetUserTwoFactor(user.id),
-                done: `2FA of ${user.name} reset`,
+                done: t("users.2FAOfReset", { name: user.name }),
             };
         case "sign-out":
             return {
-                title: user.isYou ? "Sign out your other sessions?" : `Sign out ${user.name} everywhere?`,
-                note: user.isYou ? "This browser stays signed in" : "Every browser has to sign in again",
+                title: user.isYou ? t("users.signOutYourOtherSessions") : t("common.signOutEverywhereAuditDetails", { name: user.name }),
+                note: user.isYou ? t("common.thisBrowserStaysSignedIn") : t("common.everyBrowserHasToSignIn"),
                 description: user.isYou
-                    ? "Every other browser you signed in with has to sign in again."
-                    : `${count(user.sessions, "session ends", "sessions end")} at once. Their API keys keep working.`,
-                confirm: signOutLabel(user),
+                    ? t("users.everyOtherBrowserYouSignedIn")
+                    : t("users.atOnceTheirAPIKeysKeep", { count: count(user.sessions, "session ends", "sessions end", t) }),
+                confirm: signOutLabel(user, t),
                 icon: LogOut,
                 run: () => revokeUserSessions(user.id),
-                done: user.isYou ? "Your other sessions ended" : `${user.name} is signed out`,
+                done: user.isYou ? t("users.yourOtherSessionsEnded") : t("common.isSignedOut", { name: user.name }),
             };
     }
 }
@@ -75,26 +77,27 @@ export function UserConfirmDialog({ kind, onRestored, ...props }: UserConfirmDia
 }
 
 function UserDeleteDialog({ user, onClose, onDone, onRestored }: Omit<UserConfirmDialogProps, "kind">) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
     const trash = useTrash("user", onRestored);
     const until = useTrashUntil(trash.days);
-    const keys = user.apiKeys > 0 ? " and API keys" : "";
+    const keys = user.apiKeys > 0 ? t("users.andAPIKeys") : "";
 
     const remove = async (permanently: boolean) => {
         setPending(true);
         try {
             const result = await deleteUser(user.id, { permanently });
             if (result.success) {
-                if (permanently) toast.success(`${user.name} deleted`);
-                else toastMovedToTrash(`${user.name} moved to Recently deleted`, trash.days, () => trash.undo([user.id]));
+                if (permanently) toast.success(t("common.deleted", { name: user.name }));
+                else toastMovedToTrash(t("common.movedToRecentlyDeleted", { name: user.name }), trash.days, () => trash.undo([user.id]), t);
                 onDone();
                 return;
             }
-            toast.error(result.error || "That did not work.");
+            toast.error(result.error || t("common.thatDidNotWork"));
         } catch (error) {
             // Without the right to change users the action throws instead of answering.
             log.warn("Deleting a user failed", { userId: user.id }, wrapError(error));
-            toast.error("That did not work.");
+            toast.error(t("common.thatDidNotWork"));
         }
         setPending(false);
     };
@@ -103,19 +106,19 @@ function UserDeleteDialog({ user, onClose, onDone, onRestored }: Omit<UserConfir
         <TrashConfirmDialog
             onOpenChange={(open) => !open && onClose()}
             icon={Trash}
-            title={`Delete ${user.name}?`}
-            note="They cannot sign in while deleted"
+            title={t("common.deleteApiKeyConfirmDialogs", { name: user.name })}
+            note={t("users.theyCannotSignInWhileDeleted")}
             description={[
-                "Their sessions end at once",
-                user.apiKeys > 0 ? `and their ${count(user.apiKeys, "API key stops", "API keys stop")} working` : null,
-            ].filter(Boolean).join(" ") + ". The audit log keeps what they did."}
-            confirmLabel="Delete user"
+                t("users.theirSessionsEndAtOnce"),
+                user.apiKeys > 0 ? t("users.andTheirWorking", { count: count(user.apiKeys, "API key stops", "API keys stop", t) }) : null,
+            ].filter(Boolean).join(" ") + t("users.theAuditLogKeepsWhatThey")}
+            confirmLabel={t("users.deleteUser")}
             days={trash.days}
             canDeletePermanently={trash.canDeletePermanently}
             subject={user.name}
-            restoreLine={`Restore them until ${until} and they sign in as before, with their password, second factor, passkeys${keys}.`}
-            permanentLine={`For an account that has to be gone at once. It skips Recently deleted with the password, second factor, passkeys${keys}.`}
-            permanentNotice={`${user.name} is gone at once. DBackup keeps no copy of the account anywhere.`}
+            restoreLine={t("users.restoreThemUntilAndTheySign", { until, keys })}
+            permanentLine={t("users.forAnAccountThatHasTo", { keys })}
+            permanentNotice={t("users.isGoneAtOnceDBackupKeeps", { name: user.name })}
             isPending={pending}
             onConfirm={(permanently) => void remove(permanently)}
         />
@@ -123,8 +126,9 @@ function UserDeleteDialog({ user, onClose, onDone, onRestored }: Omit<UserConfir
 }
 
 function UserAskDialog({ kind, user, onClose, onDone }: Omit<UserConfirmDialogProps, "kind" | "onRestored"> & { kind: Exclude<UserConfirmKind, "delete"> }) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
-    const ask = askFor(kind, user);
+    const ask = askFor(kind, user, t);
 
     const confirm = async () => {
         setPending(true);
@@ -135,11 +139,11 @@ function UserAskDialog({ kind, user, onClose, onDone }: Omit<UserConfirmDialogPr
                 onDone();
                 return;
             }
-            toast.error(result.error || "That did not work.");
+            toast.error(result.error || t("common.thatDidNotWork"));
         } catch (error) {
             // Without the right to change users the actions throw instead of answering.
             log.warn("A user action failed", { kind, userId: user.id }, wrapError(error));
-            toast.error("That did not work.");
+            toast.error(t("common.thatDidNotWork"));
         }
         setPending(false);
     };

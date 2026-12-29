@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type { DatabaseOverview, ExplorerDatabase, ExplorerServer, ServerSummary, ServersOverview } from "@/services/databases/database-explorer-types";
 
 /**
@@ -68,11 +69,11 @@ export function serversSummary(rows: ServerRow[]) {
 const DAY_MS = 86_400_000;
 
 /** How long a version ran, in the unit that reads best: "10 days", "6.5 months", "2.1 years". */
-export function timeOn(since: string | null, until: string | null, now: number): string | null {
+export function timeOn(since: string | null, until: string | null, now: number, t = english): string | null {
     if (!since) return null;
     const days = Math.max(0, ((until ? Date.parse(until) : now) - Date.parse(since)) / DAY_MS);
-    if (days < 1) return "less than a day";
-    if (days < 60) return `${Math.round(days)} ${Math.round(days) === 1 ? "day" : "days"}`;
-    if (days < 730) return `${(days / 30.44).toFixed(1).replace(/\.0$/, "")} months`;
-    return `${(days / 365.25).toFixed(1).replace(/\.0$/, "")} years`;
+    if (days < 1) return t("explorer.lessThanADay");
+    if (days < 60) return `${Math.round(days)} ${t.unit(Math.round(days), "day", "days")}`;
+    if (days < 730) return t("explorer.months", { value: (days / 30.44).toFixed(1).replace(/\.0$/, "") });
+    return t("common.years", { value: (days / 365.25).toFixed(1).replace(/\.0$/, "") });
 }

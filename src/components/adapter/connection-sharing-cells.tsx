@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Building2, EyeOff, Globe, Share2 } from "lucide-react";
 import type { AdapterConfig } from "./types";
 import { Muted } from "./connection-cells";
@@ -26,8 +27,9 @@ export function providerOf(config: Pick<AdapterConfig, "provided" | "sharedServe
 
 /** Whose a connection is: Yours, or the tenant that shares it. */
 export function FromCell({ config }: { config: AdapterConfig }) {
+    const t = useTranslations();
     const provider = providerOf(config);
-    return provider ? <TenantNameChip name={provider} /> : <Muted>Yours</Muted>;
+    return provider ? <TenantNameChip name={provider} /> : <Muted>{t("common.yours")}</Muted>;
 }
 
 /**
@@ -35,49 +37,51 @@ export function FromCell({ config }: { config: AdapterConfig }) {
  * that lets this tenant name the recipients shows them, or says that none are named yet.
  */
 export function ProvidedAddressCell({ config }: { config: AdapterConfig }) {
+    const t = useTranslations();
     const terms = config.provided;
     if (terms?.ownRecipients) {
         const recipients = terms.recipients ?? [];
-        if (recipients.length === 0) return <span className="text-sm text-warning">No recipients yet</span>;
+        if (recipients.length === 0) return <span className="text-sm text-warning">{t("adapter.noRecipientsYet")}</span>;
         const text = recipients.join(", ");
         return (
             <span className="block max-w-96 min-w-0">
                 <span className="block truncate text-sm" title={text}>{text}</span>
-                <span className="block text-xs text-muted-foreground">Your recipients</span>
+                <span className="block text-xs text-muted-foreground">{t("adapter.yourRecipients")}</span>
             </span>
         );
     }
     return (
         <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
             <EyeOff className="size-3.5 shrink-0" aria-hidden="true" />
-            {config.type === "notification" ? `${terms?.providerName ?? "Its tenant"} decides` : "Address hidden"}
+            {config.type === "notification" ? t("adapter.decides", { value: terms?.providerName ?? t("adapter.itsTenant") }) : t("adapter.addressHidden")}
         </span>
     );
 }
 
 /** Who gets a connection this tenant shares: every tenant, the names of a few, or nobody. */
 export function SharedWithCell({ config }: { config: AdapterConfig }) {
+    const t = useTranslations();
     const share = config.share;
-    if (!share) return <Muted>Only this tenant</Muted>;
+    if (!share) return <Muted>{t("adapter.onlyThisTenant")}</Muted>;
     if (share.allTenants) {
         return (
             <span className="block min-w-0">
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-xs font-medium">
                     <Globe className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    All tenants
+                    {t("common.allTenants")}
                 </span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">{share.tenants.length} today, new ones too</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{share.tenants.length} {t("common.todayNewOnesToo")}</span>
             </span>
         );
     }
     // Tenants beyond the reach of the viewer show by no name and no number.
-    const names = [...share.tenants.map((tenant) => tenant.name), ...(share.beyond ? ["tenants beyond your reach"] : [])].join(", ");
+    const names = [...share.tenants.map((tenant) => tenant.name), ...(share.beyond ? [t("adapter.tenantsBeyondYourReachConnectionSharingCells")] : [])].join(", ");
     const count = share.tenants.length === 1 ? "1 tenant" : `${share.tenants.length} tenants`;
     return (
         <span className="block min-w-0">
             <span className="inline-flex items-center gap-1.5 text-sm font-medium">
                 <Share2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                {share.beyond ? (share.tenants.length > 0 ? `${count} and more` : "Beyond your reach") : count}
+                {share.beyond ? (share.tenants.length > 0 ? t("common.andMoreConnectionSharingCells", { count }) : t("adapter.beyondYourReach")) : count}
             </span>
             <span className="block max-w-56 truncate text-xs text-muted-foreground" title={names}>{names}</span>
         </span>

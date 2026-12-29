@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Pencil, Star, TriangleAlert } from "lucide-react";
 import { DetailStats, FactList, Section } from "@/components/adapter/connection-details-sections";
 import { describeSchedule } from "@/components/dashboard/jobs/job-schedule";
@@ -37,6 +38,7 @@ export function NamingDetails({ open, row, onClose, ...rest }: NamingDetailsProp
 }
 
 function Content({ row, jobs, timezone, onEdit, onDefault, groups }: Omit<NamingDetailsProps, "open" | "row" | "onClose"> & { row: NamingRow }) {
+    const t = useTranslations();
     const users = jobsOf(row, jobs);
     const picked = row.uses.filter((use) => use.how === "picked").length;
     const clashes = clashingJobs(row, jobs, timezone);
@@ -47,20 +49,20 @@ function Content({ row, jobs, timezone, onEdit, onDefault, groups }: Omit<Naming
             <TemplateSheetHead
                 kind="naming"
                 name={row.name}
-                description={[row.isDefault && "Default template", row.isSystem && "Built in", row.description].filter(Boolean).join(" · ") || "File names"}
+                description={[row.isDefault && t("common.defaultTemplate"), row.isSystem && t("common.builtIn"), row.description].filter(Boolean).join(" · ") || t("common.fileNames")}
                 groups={groups}
                 buttons={
                     <>
                         {onEdit && !row.isSystem && (
                             <Button variant="outline" size="sm" onClick={() => onEdit(row)}>
                                 <Pencil />
-                                Edit
+                                {t("common.edit")}
                             </Button>
                         )}
                         {onDefault && !row.isDefault && (
                             <Button variant="outline" size="sm" onClick={() => onDefault(row)}>
                                 <Star />
-                                Make default
+                                {t("templates.makeDefault")}
                             </Button>
                         )}
                     </>
@@ -69,32 +71,32 @@ function Content({ row, jobs, timezone, onEdit, onDefault, groups }: Omit<Naming
             <TemplateSheetBody>
                 <DetailStats
                     stats={[
-                        { label: "Jobs", value: users.length.toLocaleString(), extra: users.length === 0 ? "none uses it yet" : `${picked} picked, ${users.length - picked} by default` },
-                        { label: "Default", value: row.isDefault ? "Yes" : "No", extra: row.isDefault ? "for jobs without their own" : "only where it is picked" },
+                        { label: t("nav.jobs"), value: users.length.toLocaleString(), extra: users.length === 0 ? t("templates.noneUsesItYet") : t("templates.pickedByDefault", { picked, value: users.length - picked }) },
+                        { label: t("common.default"), value: row.isDefault ? "Yes" : "No", extra: row.isDefault ? t("templates.forJobsWithoutTheirOwn") : t("templates.onlyWhereItIsPicked") },
                         {
-                            label: "Names repeat",
+                            label: t("templates.namesRepeat"),
                             value: clashes.length.toLocaleString(),
                             className: clashes.length > 0 ? "text-warning" : undefined,
-                            extra: clashes.length > 0 ? "runs replace each other" : "every run gets its own",
+                            extra: clashes.length > 0 ? t("templates.runsReplaceEachOther") : t("templates.everyRunGetsItsOwn"),
                         },
                     ]}
                 />
 
-                <Section title="Pattern" aside={`times in ${timezone}`}>
+                <Section title={t("common.pattern")} aside={t("templates.timesIn", { timezone })}>
                     <div className="rounded-lg border bg-muted/30 p-3">
                         <TokenPattern pattern={row.pattern} className="text-sm" />
                     </div>
                     {patternUsesChain(row.pattern) && (
-                        <p className="text-xs text-muted-foreground">{"{chain}"} stays empty for a full backup and becomes inc-001 for the first incremental.</p>
+                        <p className="text-xs text-muted-foreground">{"{chain}"} {t("templates.staysEmptyForAFullBackup")}</p>
                     )}
                 </Section>
 
-                <Section title={users.length > 0 ? "The next files of its jobs" : "A file it names"}>
+                <Section title={users.length > 0 ? t("templates.theNextFilesOfItsJobs") : t("templates.aFileItNames")}>
                     <ul className="divide-y rounded-lg border">
                         {users.length === 0 ? (
                             <li className="px-3 py-2">
                                 <p className="truncate font-mono text-xs">{sampleFileOf(row.pattern, timezone)}</p>
-                                <p className="text-xs text-muted-foreground">for a job called Shop nightly, backed up now</p>
+                                <p className="text-xs text-muted-foreground">{t("templates.forAJobCalledShopNightlyNamingDetails")}</p>
                             </li>
                         ) : (
                             shown.map((job) => (
@@ -107,21 +109,21 @@ function Content({ row, jobs, timezone, onEdit, onDefault, groups }: Omit<Naming
                                 </li>
                             ))
                         )}
-                        {users.length > shown.length && <li className="px-3 py-2 text-xs text-muted-foreground">and {count(users.length - shown.length, "more job")}</li>}
+                        {users.length > shown.length && <li className="px-3 py-2 text-xs text-muted-foreground">{t("common.andDatabaseTimelineParts")} {count(users.length - shown.length, "more job", undefined, t)}</li>}
                     </ul>
                     {clashes.length > 0 && (
                         <div role="status" className="flex gap-2.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
                             <TriangleAlert className="mt-px size-4 shrink-0 text-warning" aria-hidden="true" />
                             <span>
-                                {listed(clashes.map((job) => job.name))} {clashes.length === 1 ? "runs" : "run"} more often than the pattern tells apart, so a later run replaces the backup of an earlier one at every destination.
+                                {t("templates.patternCollision", { names: listed(clashes.map((job) => job.name), t), suffix: clashes.length === 1 ? "s" : "" })}
                             </span>
                         </div>
                     )}
                 </Section>
 
-                <Section title={users.length > 0 ? `Used by ${count(users.length, "job")}` : "Used by"} aside={users.length > 0 ? "a change names their next files" : undefined}>
+                <Section title={users.length > 0 ? t("common.usedBy", { value: count(users.length, "job", undefined, t) }) : t("common.usedByConnectionColumns")} aside={users.length > 0 ? t("templates.aChangeNamesTheirNextFiles") : undefined}>
                     {users.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">{row.isDefault ? "Every job has a template of its own, so none follows the default." : "No job names its files with it yet."}</p>
+                        <p className="text-sm text-muted-foreground">{row.isDefault ? t("templates.everyJobHasATemplateOf") : t("templates.noJobNamesItsFilesWith")}</p>
                     ) : (
                         <UseList
                             entries={users.map((job) => ({
@@ -129,19 +131,19 @@ function Content({ row, jobs, timezone, onEdit, onDefault, groups }: Omit<Naming
                                 href: jobHref(job.id),
                                 tile: <JobRowTile job={job} />,
                                 name: job.name,
-                                detail: job.enabled ? describeSchedule(job.schedule).text : "Paused",
-                                aside: <Badge variant="outline" className="font-normal">{row.uses.find((use) => use.jobId === job.id)?.how === "picked" ? "Picked" : "Default"}</Badge>,
+                                detail: job.enabled ? describeSchedule(job.schedule, t).text : t("run.paused"),
+                                aside: <Badge variant="outline" className="font-normal">{row.uses.find((use) => use.jobId === job.id)?.how === "picked" ? t("common.pickedNamingDetails") : t("common.default")}</Badge>,
                             }))}
                         />
                     )}
                 </Section>
 
-                <Section title="Details">
+                <Section title={t("common.details")}>
                     <FactList
                         facts={[
-                            { label: "Built in", value: row.isSystem ? "Yes, it cannot be changed" : "No" },
-                            { label: "Changed", value: <DateDisplay date={row.updatedAt} format="P" /> },
-                            { label: "Created", value: <DateDisplay date={row.createdAt} format="P" /> },
+                            { label: t("common.builtIn"), value: row.isSystem ? t("templates.yesItCannotBeChanged") : "No" },
+                            { label: t("common.changedGroupColumns"), value: <DateDisplay date={row.updatedAt} format="P" /> },
+                            { label: t("common.createdExcludeColumns"), value: <DateDisplay date={row.createdAt} format="P" /> },
                         ]}
                     />
                 </Section>

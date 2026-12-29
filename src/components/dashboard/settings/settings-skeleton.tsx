@@ -1,10 +1,15 @@
+"use client";
+
+import { useTranslations } from "@/i18n/client";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
  * The Settings page while it loads: the parts on the left, the open part beside them, on a phone the
  * list. The profile is built the same way and takes it too, with its own `label`.
  */
-export function SettingsSkeleton({ label = "Loading the settings" }: { label?: string }) {
+export function SettingsSkeleton({ label: labelProp }: { label?: string }) {
+    const t = useTranslations();
+    const label = labelProp ?? t("settings.loadingTheSettings");
     return (
         <div className="flex min-w-0 overflow-clip rounded-xl border bg-card shadow-sm md:min-h-[calc(100svh-6.75rem)]" aria-busy="true">
             <span className="sr-only">{label}</span>

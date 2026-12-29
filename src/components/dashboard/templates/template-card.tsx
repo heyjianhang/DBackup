@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
 import { isPlainClick } from "@/components/ui/row-click";
 import { KindTile, type TemplateKind } from "./template-cells";
@@ -20,6 +21,7 @@ interface TemplateCardProps {
 
 /** A template on a phone: what it is, what it does and who uses it. */
 export function TemplateCard({ kind, name, sub, badges, what, usage, updatedAt, onOpen, actions }: TemplateCardProps) {
+    const t = useTranslations();
     return (
         <div
             onClick={(event) => isPlainClick(event) && onOpen()}
@@ -44,7 +46,7 @@ export function TemplateCard({ kind, name, sub, badges, what, usage, updatedAt, 
             <div className="flex min-w-0 items-center gap-3 border-t pt-3">
                 <div className="min-w-0 flex-1">{usage}</div>
                 <span className="shrink-0 text-xs text-muted-foreground">
-                    changed <RelativeTime date={updatedAt} />
+                    {t("common.changedPlatformGroupEditor")} <RelativeTime date={updatedAt} />
                 </span>
             </div>
         </div>

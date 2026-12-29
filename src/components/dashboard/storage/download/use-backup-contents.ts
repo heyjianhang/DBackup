@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyResolutionResult } from "@/components/common/encryption-key-resolution-dialog";
 import { keyOverrideBody, type KeyOverrideBody } from "@/hooks/use-encryption-key-recovery";
@@ -35,6 +36,7 @@ export function useBackupContents(params: {
     keyOverride?: KeyOverrideBody;
     interceptKeyRequest: InterceptKeyRequest;
 }): BackupContents & { retry: () => void } {
+    const t = useTranslations();
     const { open, destinationId, file, keyOverride } = params;
     const [contents, setContents] = useState<BackupContents>(EMPTY);
     // Held in a ref, so a parent handing a new function on every render does not load again.
@@ -58,7 +60,7 @@ export function useBackupContents(params: {
             }
             const data: AnalyzeResponse = await res.json().catch(() => ({}));
             if (!res.ok) {
-                setContents({ ...EMPTY, error: data.error ?? "This backup could not be read." });
+                setContents({ ...EMPTY, error: data.error ?? t("common.thisBackupCouldNotBeReadUseBackupContents") });
                 return;
             }
             const sizes = new Map((data.databaseDetails ?? []).map((detail) => [detail.name, detail.size ?? null]));
@@ -66,18 +68,18 @@ export function useBackupContents(params: {
             setContents({
                 loading: false,
                 error: null,
-                databases: names.map((name) => ({ id: name, name, detail: "Dump, decrypted and unpacked", size: sizes.get(name) ?? null })),
+                databases: names.map((name) => ({ id: name, name, detail: t("download.dumpDecryptedAndUnpacked"), size: sizes.get(name) ?? null })),
                 folders: (data.directories ?? []).map((folder) => ({
                     id: folder.jobSourceId,
                     name: folder.label,
-                    detail: [folder.origin?.path, `${folder.fileCount.toLocaleString()} files`].filter(Boolean).join(" · "),
+                    detail: [folder.origin?.path, t("download.files", { fileCount: folder.fileCount.toLocaleString() })].filter(Boolean).join(" · "),
                     size: folder.totalSize,
                 })),
             });
         } catch (e: unknown) {
-            setContents({ ...EMPTY, error: e instanceof Error ? e.message : "This backup could not be read." });
+            setContents({ ...EMPTY, error: e instanceof Error ? e.message : t("common.thisBackupCouldNotBeReadUseBackupContents") });
         }
-    }, [destinationId, file, keyOverride]);
+    }, [destinationId, file, keyOverride, t]);
 
     useEffect(() => {
         if (open) void load();

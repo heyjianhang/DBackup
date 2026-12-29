@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Building2, Check, Globe, Minus, Users } from "lucide-react";
 import { UserAvatar } from "@/components/dashboard/users/user-cells";
 import { platformSentences, tenantSentences, type SummaryLine } from "@/lib/auth/platform-group-summary";
@@ -37,31 +38,32 @@ interface SummaryPaneProps {
  * its scope, that it adds up with their own group there, and who is in it.
  */
 export function SummaryPane({ name, platform, tenant, scope, tenants, members, builtIn }: SummaryPaneProps) {
+    const t = useTranslations();
     const picked = tenants.filter((entry) => scope.tenantIds.includes(entry.id));
-    const where = scope.allTenants ? "In every tenant" : `In ${picked.length} ${picked.length === 1 ? "tenant" : "tenants"}`;
-    const whereNote = scope.allTenants ? `${tenants.length} today, new ones too` : picked.map((entry) => entry.name).join(", ");
+    const where = scope.allTenants ? t("platform.inEveryTenantPlatformGroupSummaryPane") : t("platform.in", { count: picked.length, value: t.unit(picked.length, "tenant", "tenants") });
+    const whereNote = scope.allTenants ? t("platform.todayNewOnesToo", { count: tenants.length }) : picked.map((entry) => entry.name).join(", ");
     const platformLines: SummaryLine[] = builtIn
         ? [
-              { text: "Creates, renames and deletes tenants", can: true },
-              { text: "Gives every platform group, this one too", can: true },
-              { text: "Changes the settings and the sign-in of the instance", can: true },
-              { text: "Shares databases, destinations and channels with tenants", can: true },
+              { text: t("platform.createsRenamesAndDeletesTenants"), can: true },
+              { text: t("platform.givesEveryPlatformGroupThisOne"), can: true },
+              { text: t("platform.changesTheSettingsAndTheSign"), can: true },
+              { text: t("platform.sharesDatabasesDestinationsAndChannelsWith"), can: true },
           ]
         : platformSentences(platform);
     const tenantLines: SummaryLine[] = builtIn
-        ? [{ text: "Everything, without being a member", can: true }, { text: "New tenants from the first minute", can: true }]
+        ? [{ text: t("platform.everythingWithoutBeingAMember"), can: true }, { text: t("platform.newTenantsFromTheFirstMinute"), can: true }]
         : tenantSentences([...tenant]);
 
     return (
         <div className="space-y-5 p-5">
             <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                What {builtIn ? "a platform admin" : `a member of ${name.trim() || "this group"}`} can do
+                {t("users.availableActions", { who: builtIn ? t("platform.aPlatformAdmin") : t("platform.aMemberOf", { value: name.trim() || t("platform.thisGroup") }) })}
             </h3>
 
             <section className="space-y-2">
                 <h4 className="flex items-center gap-2 text-sm font-semibold">
                     <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
-                    On the platform
+                    {t("platform.onThePlatform")}
                 </h4>
                 <Lines lines={platformLines} />
             </section>
@@ -79,16 +81,16 @@ export function SummaryPane({ name, platform, tenant, scope, tenants, members, b
                 <section className="space-y-1 border-t pt-4">
                     <h4 className="flex items-center gap-2 text-sm font-semibold">
                         <Users className="size-4 text-muted-foreground" aria-hidden="true" />
-                        Plus their own group
+                        {t("platform.plusTheirOwnGroup")}
                     </h4>
-                    <p className="text-xs text-muted-foreground">Where a member also has a group in a tenant, both add up. It never takes away what a group of a tenant gives.</p>
+                    <p className="text-xs text-muted-foreground">{t("platform.whereAMemberAlsoHasA")}</p>
                 </section>
             )}
 
             <section className="space-y-2 border-t pt-4">
-                <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Members {members.length > 0 && members.length}</h4>
+                <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("common.members")} {members.length > 0 && members.length}</h4>
                 {members.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">Nobody yet. Give it to people under Users, one platform group each.</p>
+                    <p className="text-xs text-muted-foreground">{t("platform.nobodyYetGiveItToPeople")}</p>
                 ) : (
                     <ul className="space-y-2">
                         {members.map((member) => (
@@ -102,7 +104,7 @@ export function SummaryPane({ name, platform, tenant, scope, tenants, members, b
                         ))}
                     </ul>
                 )}
-                {builtIn && <p className="text-xs text-muted-foreground">Given under Users, in the panel of an account, by a platform admin.</p>}
+                {builtIn && <p className="text-xs text-muted-foreground">{t("platform.givenUnderUsersInThePanel")}</p>}
             </section>
         </div>
     );

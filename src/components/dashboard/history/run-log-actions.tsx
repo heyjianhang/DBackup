@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Copy, Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -29,8 +30,9 @@ export function logText(run: RunDetail): string {
 
 /** Copy and Download of the log, the same on every tab of the page of a run. */
 export function LogActions({ run }: { run: RunDetail }) {
+    const t = useTranslations();
     const purged = run.logsPurgedAt !== null;
-    const copy = () => void copyToClipboard(logText(run)).then((copied) => (copied ? toast.success("The log is copied") : toast.error(COPY_FAILED)));
+    const copy = () => void copyToClipboard(logText(run)).then((copied) => (copied ? toast.success(t("history.theLogIsCopied")) : toast.error(COPY_FAILED)));
     const download = () => {
         const url = URL.createObjectURL(new Blob([logText(run)], { type: "text/plain" }));
         const link = document.createElement("a");
@@ -41,8 +43,8 @@ export function LogActions({ run }: { run: RunDetail }) {
     };
     return (
         <>
-            <Button variant="outline" size="icon" className="size-8" onClick={copy} disabled={purged} aria-label="Copy the log"><Copy /></Button>
-            <Button variant="outline" size="icon" className="size-8" onClick={download} disabled={purged} aria-label="Download the log"><Download /></Button>
+            <Button variant="outline" size="icon" className="size-8" onClick={copy} disabled={purged} aria-label={t("history.copyTheLog")}><Copy /></Button>
+            <Button variant="outline" size="icon" className="size-8" onClick={download} disabled={purged} aria-label={t("history.downloadTheLog")}><Download /></Button>
         </>
     );
 }

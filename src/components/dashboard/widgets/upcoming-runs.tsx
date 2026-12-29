@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { useTenantName, useTenantView } from "@/components/tenant/tenant-view";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -37,9 +39,9 @@ function groupByMinute(runs: UpcomingRun[], jobsById: Map<string, UpcomingJob>):
     return Array.from(groups.values());
 }
 
-function namesList(jobs: UpcomingJob[], label: (job: UpcomingJob) => string): string {
+function namesList(jobs: UpcomingJob[], label: (job: UpcomingJob) => string, t = english): string {
     const names = [...new Set(jobs.map(label))];
-    return names.length <= 4 ? names.join(", ") : `${names.slice(0, 4).join(", ")} and ${names.length - 4} more`;
+    return names.length <= 4 ? names.join(", ") : t("common.andMore", { shown: names.slice(0, 4).join(", "), value: names.length - 4 });
 }
 
 /** A time, with the weekday in front once the range reaches past tomorrow's early hours. */
@@ -59,13 +61,14 @@ function When({ at, withDay }: { at: string; withDay: boolean }) {
  * whose last outcome failed.
  */
 export function UpcomingRuns({ schedule, className }: { schedule: UpcomingSchedule; className?: string }) {
+    const t = useTranslations();
     const [range, setRange] = useState<Range>(12);
     // In All tenants the card holds the jobs of every tenant, so each names its tenant.
     const { allTenants } = useTenantView();
     const tenantName = useTenantName();
     const label = (job: UpcomingJob) => {
         const tenant = allTenants ? tenantName(job.tenantId) : null;
-        return tenant ? `${job.name} in ${tenant}` : job.name;
+        return tenant ? t("common.inRetentionColumns", { count: job.name, count2: tenant }) : job.name;
     };
 
     const start = Date.parse(schedule.windowStart);
@@ -78,7 +81,7 @@ export function UpcomingRuns({ schedule, className }: { schedule: UpcomingSchedu
     const conflicts = schedule.conflicts.filter((conflict) => Date.parse(conflict.from) < end);
     const groups = groupByMinute(runs, jobsById);
     const failingJobs = new Set(runs.filter((run) => jobsById.get(run.jobId)?.likelyToFail).map((run) => run.jobId)).size;
-    const slotsLabel = `${schedule.slots} slot${schedule.slots === 1 ? "" : "s"}`;
+    const slotsLabel = t("widgets.slot", { slots: schedule.slots, suffix: schedule.slots === 1 ? "" : "s" });
 
     // Positions follow the run times and the chosen range, the one kind of value here that cannot be a class.
     const position = (iso: string) => Math.min(100, Math.max(0, ((Date.parse(iso) - start) / span) * 100));
@@ -91,22 +94,22 @@ export function UpcomingRuns({ schedule, className }: { schedule: UpcomingSchedu
         <div className={cn("min-w-0 rounded-xl border bg-card p-4 text-card-foreground shadow-sm md:p-5", className)}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <div className="flex items-center gap-2">
-                    <h2 className="font-semibold">Next {range} hours</h2>
+                    <h2 className="font-semibold">{t("widgets.nextHours", { hours: range })}</h2>
                     <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground tabular-nums">
-                        {runs.length} run{runs.length === 1 ? "" : "s"} due
+                        {t("widgets.dueRuns", { count: runs.length, suffix: runs.length === 1 ? "" : "s" })}
                     </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     {conflicts.length > 0 && (
                         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                             <span className="size-2 rounded-full bg-warning" aria-hidden="true" />
-                            {conflicts.length} overlapping, {slotsLabel}
+                            {conflicts.length} {t("widgets.overlapping")} {slotsLabel}
                         </span>
                     )}
                     {failingJobs > 0 && (
                         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                             <span className="size-2 rounded-full bg-destructive" aria-hidden="true" />
-                            {failingJobs} likely to fail again
+                            {failingJobs} {t("widgets.likelyToFailAgain")}
                         </span>
                     )}
                     <Tabs value={String(range)} onValueChange={(value) => setRange(Number(value) as Range)}>
@@ -122,7 +125,7 @@ export function UpcomingRuns({ schedule, className }: { schedule: UpcomingSchedu
             </div>
 
             {runs.length === 0 ? (
-                <p className="mt-3 text-sm text-muted-foreground">Nothing is scheduled in the next {range} hours.</p>
+                <p className="mt-3 text-sm text-muted-foreground">{t("widgets.nothingIsScheduledInTheNext")} {range} {t("widgets.hours")}</p>
             ) : (
                 <>
                     <div className="relative mt-3 h-24" aria-hidden="true">
@@ -148,7 +151,7 @@ export function UpcomingRuns({ schedule, className }: { schedule: UpcomingSchedu
                                 style={{ left: `min(${position(conflict.from)}%, calc(100% - 15rem))` }}
                             >
                                 <When at={conflict.from} withDay={withDay} /> - <DateDisplay date={conflict.to} format="p" />
-                                <span className="text-muted-foreground">· {conflict.demand} runs want {slotsLabel}</span>
+                                <span className="text-muted-foreground">· {conflict.demand} {t("common.runsWant")} {slotsLabel}</span>
                             </span>
                         ))}
 
@@ -166,9 +169,9 @@ export function UpcomingRuns({ schedule, className }: { schedule: UpcomingSchedu
                                     </TooltipTrigger>
                                     <TooltipContent side="top">
                                         <span className="block font-medium">
-                                            <When at={group.at} withDay={withDay} />: {namesList(group.jobs, label)}
+                                            <When at={group.at} withDay={withDay} />: {namesList(group.jobs, label, t)}
                                         </span>
-                                        {failing && <span className="mt-0.5 block text-destructive">Its last run failed.</span>}
+                                        {failing && <span className="mt-0.5 block text-destructive">{t("widgets.itsLastRunFailed")}</span>}
                                     </TooltipContent>
                                 </Tooltip>
                             );
@@ -182,7 +185,7 @@ export function UpcomingRuns({ schedule, className }: { schedule: UpcomingSchedu
                                     className="absolute bottom-0 text-[11px] text-muted-foreground"
                                     style={{ left: `${quarter * 25}%` }}
                                 >
-                                    {hours === 0 ? "now" : `+${hours}h`}
+                                    {hours === 0 ? t("common.now") : `+${hours}h`}
                                 </span>
                             );
                         })}
@@ -193,8 +196,8 @@ export function UpcomingRuns({ schedule, className }: { schedule: UpcomingSchedu
                             const job = jobsById.get(run.jobId);
                             return (
                                 <li key={`${run.jobId}-${run.at}`}>
-                                    {job && label(job)} at <When at={run.at} withDay={withDay} />
-                                    {job?.likelyToFail && ", its last run failed"}
+                                    {job && label(job)} {t("common.atScheduleSummary")} <When at={run.at} withDay={withDay} />
+                                    {job?.likelyToFail && t("widgets.itsLastRunFailedUpcomingRuns")}
                                 </li>
                             );
                         })}

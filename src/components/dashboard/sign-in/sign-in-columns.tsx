@@ -1,5 +1,6 @@
 "use client";
 
+import { english } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { DataTableFilterableColumn } from "@/components/ui/data-table-types";
 import type { SsoProviderRow, SsoTenant } from "@/services/sso/sso-providers-types";
@@ -28,10 +29,10 @@ type Column = ColumnDef<SsoProviderRow>;
  * page reaches it and which tenant new people land in, and where people sign in and the last
  * sign-in start hidden. With one tenant it stays as it was, the domain hidden.
  */
-export function signInColumns({ onOpen, renderActions, multiTenant }: ColumnOptions): Column[] {
+export function signInColumns({ onOpen, renderActions, multiTenant }: ColumnOptions, t = english): Column[] {
     const provider: Column = {
         accessorKey: "name",
-        header: "Provider",
+        header: t("signin.provider"),
         meta: { pin: "start" },
         // The search finds a provider by its name, its ID, where it signs in, its domain or its tenant.
         filterFn: (row, _id, value: string) => {
@@ -43,60 +44,60 @@ export function signInColumns({ onOpen, renderActions, multiTenant }: ColumnOpti
     };
     const belongsTo: Column = {
         id: BELONGS_TO_COLUMN,
-        header: "Belongs to",
+        header: t("signin.belongsTo"),
         accessorFn: (row) => row.tenant?.name ?? "",
         filterFn: (row, _id, value: string[] | undefined) => !value || value.length === 0 || value.includes(belongsToValue(row.original)),
         cell: ({ row }) => <BelongsTo tenant={row.original.tenant} />,
     };
     const domain: Column = {
         id: "domain",
-        header: "Email domain",
+        header: t("signin.emailDomain"),
         meta: { defaultHidden: !multiTenant },
         accessorFn: (row) => row.domain ?? "",
         cell: ({ row }) => <DomainCell domain={row.original.domain} />,
     };
     const loginPage: Column = {
         id: "loginPage",
-        header: "Login page",
+        header: t("common.loginPage"),
         accessorFn: (row) => (row.tenant ? 1 : 0),
         cell: ({ row }) => <LoginPageCell provider={row.original} />,
     };
     const place: Column = {
         id: "place",
-        header: "Signs in at",
+        header: t("signin.signsInAt"),
         meta: { defaultHidden: multiTenant },
         accessorFn: (row) => row.host ?? "",
         cell: ({ row }) => <div className="max-w-56"><PlaceCell provider={row.original} /></div>,
     };
     const linked: Column = {
         id: "linked",
-        header: "Linked",
+        header: t("common.linked"),
         accessorFn: (row) => row.linked.length,
         cell: ({ row }) => <LinkedFaces people={row.original.linked} />,
     };
     const lastSignIn: Column = {
         id: "lastSignIn",
-        header: "Last sign-in",
+        header: t("common.lastSignIn"),
         meta: { defaultHidden: multiTenant },
         accessorFn: (row) => (row.lastSignIn ? Date.parse(row.lastSignIn.at) : 0),
         cell: ({ row }) => <div className="max-w-44"><LastSignInCell provider={row.original} /></div>,
     };
     const newPeople: Column = {
         id: "newPeople",
-        header: "New people",
+        header: t("signin.newPeople"),
         enableSorting: false,
         cell: ({ row }) => <div className="max-w-64"><NewPeopleCell provider={row.original} withTenant={multiTenant} /></div>,
     };
     const state: Column = {
         id: "state",
-        header: "State",
+        header: t("common.state"),
         accessorFn: (row) => (row.enabled ? 1 : 0),
         cell: ({ row }) => <ProviderStateBadge provider={row.original} />,
     };
     const actions: Column = {
         id: "actions",
-        header: () => <span className="sr-only">Actions</span>,
-        meta: { pin: "end", label: "Actions" },
+        header: () => <span className="sr-only">{t("common.actions")}</span>,
+        meta: { pin: "end", label: t("common.actions") },
         enableHiding: false,
         enableSorting: false,
         cell: ({ row }) => <div className="flex justify-end">{renderActions(row.original)}</div>,
@@ -107,14 +108,14 @@ export function signInColumns({ onOpen, renderActions, multiTenant }: ColumnOpti
 }
 
 /** The Belongs to filter: the platform and every tenant that brings a provider, with how many each brings. */
-export function belongsToFilter(providers: SsoProviderRow[], tenants: SsoTenant[]): DataTableFilterableColumn<SsoProviderRow> {
+export function belongsToFilter(providers: SsoProviderRow[], tenants: SsoTenant[], t = english): DataTableFilterableColumn<SsoProviderRow> {
     const count = (value: string) => providers.filter((provider) => belongsToValue(provider) === value).length;
     const own = tenants.filter((tenant) => providers.some((provider) => provider.tenant?.id === tenant.id));
     return {
         id: BELONGS_TO_COLUMN,
-        title: "Belongs to",
+        title: t("signin.belongsTo"),
         options: [
-            { value: PLATFORM_VALUE, label: "Platform", count: count(PLATFORM_VALUE) },
+            { value: PLATFORM_VALUE, label: t("common.platform"), count: count(PLATFORM_VALUE) },
             ...own.map((tenant) => ({ value: tenant.id, label: tenant.name, count: count(tenant.id) })),
         ],
     };

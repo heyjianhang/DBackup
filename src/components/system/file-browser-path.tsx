@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Fragment, useState } from "react";
 import { ChevronRight, HardDrive, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ interface FileBrowserPathProps {
  * path swaps the parts for a field, for someone who knows where to go.
  */
 export function FileBrowserPath({ path, segments = pathSegments(path), editing = false, onEditingChange, onGo }: FileBrowserPathProps) {
+    const t = useTranslations();
     const [draft, setDraft] = useState(path);
 
     if (editing && onEditingChange) {
@@ -41,7 +43,7 @@ export function FileBrowserPath({ path, segments = pathSegments(path), editing =
             >
                 <Input
                     autoFocus
-                    aria-label="Path"
+                    aria-label={t("common.path")}
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     className="h-8"
@@ -49,9 +51,9 @@ export function FileBrowserPath({ path, segments = pathSegments(path), editing =
                     autoComplete="off"
                 />
                 <Button type="submit" variant="outline" size="sm">
-                    Go
+                    {t("common.goToPath")}
                 </Button>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label="Stop typing a path" onClick={() => onEditingChange(false)}>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={t("system.stopTypingAPath")} onClick={() => onEditingChange(false)}>
                     <X />
                 </Button>
             </form>
@@ -60,8 +62,8 @@ export function FileBrowserPath({ path, segments = pathSegments(path), editing =
 
     return (
         <div className="flex min-w-0 items-center gap-2">
-            <nav aria-label="Path" className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
-                <Button type="button" variant="ghost" size="icon-sm" className="size-7 text-muted-foreground" aria-label="Go to /" onClick={() => onGo("/")}>
+            <nav aria-label={t("common.path")} className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
+                <Button type="button" variant="ghost" size="icon-sm" className="size-7 text-muted-foreground" aria-label={t("system.goTo")} onClick={() => onGo("/")}>
                     <HardDrive />
                 </Button>
                 {segments.map((segment, index) => {
@@ -95,7 +97,7 @@ export function FileBrowserPath({ path, segments = pathSegments(path), editing =
                     }}
                 >
                     <Pencil />
-                    Type a path
+                    {t("system.typeAPath")}
                 </Button>
             )}
         </div>

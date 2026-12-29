@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { Monitor, Moon, Sun } from "lucide-react";
@@ -7,14 +9,14 @@ import { PartFrame } from "@/components/dashboard/settings/settings-frame";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-const THEMES = [
-    { value: "light", label: "Light", icon: Sun },
-    { value: "dark", label: "Dark", icon: Moon },
-    { value: "system", label: "System", icon: Monitor },
-] as const;
+const localizedThemes = localized((t) => [
+    { value: "light", label: t("common.light"), icon: Sun },
+    { value: "dark", label: t("common.dark"), icon: Moon },
+    { value: "system", label: t("common.system"), icon: Monitor },
+] as const);
 
 /** A small picture of the app in a theme: the sidebar and a card on the page. */
-function ThemePicture({ theme }: { theme: (typeof THEMES)[number]["value"] }) {
+function ThemePicture({ theme }: { theme: (ReturnType<typeof localizedThemes>)[number]["value"] }) {
     const light = <span className="flex flex-1 gap-1.5 bg-[#f4f4f5] p-2"><span className="w-6 rounded-sm border border-[#e4e4e7] bg-white" /><span className="flex-1 rounded-sm border border-[#e4e4e7] bg-white" /></span>;
     const dark = <span className="flex flex-1 gap-1.5 bg-[#0f0f11] p-2"><span className="w-6 rounded-sm border border-[#2a2a2e] bg-[#1a1a1c]" /><span className="flex-1 rounded-sm border border-[#2a2a2e] bg-[#1a1a1c]" /></span>;
     return (
@@ -28,6 +30,7 @@ const subscribeNever = () => () => {};
 
 /** Light, dark or the theme of the system, which applies at once and stays in this browser. */
 export function AppearancePart() {
+    const t = useTranslations();
     const { theme, setTheme } = useTheme();
     // The theme is known only in the browser, so the cards wait for it rather than showing a wrong pick.
     const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
@@ -36,8 +39,8 @@ export function AppearancePart() {
         <PartFrame part="appearance">
             <div data-setting="profile.theme" className="rounded-lg">
                 {mounted ? (
-                    <div role="radiogroup" aria-label="Theme" className="grid max-w-xl gap-3 sm:grid-cols-3">
-                        {THEMES.map((option) => {
+                    <div role="radiogroup" aria-label={t("common.theme")} className="grid max-w-xl gap-3 sm:grid-cols-3">
+                        {localizedThemes(t).map((option) => {
                             const picked = theme === option.value;
                             return (
                                 <button
@@ -63,10 +66,10 @@ export function AppearancePart() {
                     </div>
                 ) : (
                     <div className="grid max-w-xl gap-3 sm:grid-cols-3">
-                        {THEMES.map((option) => <Skeleton key={option.value} className="h-32 rounded-xl" />)}
+                        {localizedThemes(t).map((option) => <Skeleton key={option.value} className="h-32 rounded-xl" />)}
                     </div>
                 )}
-                <p className="mt-3 text-xs text-muted-foreground">It applies at once and stays in this browser. The colors of the tasks follow it, see Colors.</p>
+                <p className="mt-3 text-xs text-muted-foreground">{t("profile.itAppliesAtOnceAndStays")}</p>
             </div>
         </PartFrame>
     );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CirclePause, Layers } from "lucide-react";
@@ -40,6 +41,7 @@ interface JobsTimelineProps {
  * more runs want a slot than the queue has. A run that ran opens its page, any other the job.
  */
 export function JobsTimeline({ jobs, allJobs, timeline, canViewHistory, onOpenJob }: JobsTimelineProps) {
+    const t = useTranslations();
     const router = useRouter();
     const clock = useTimelineClock();
     const [zoom, setZoom] = useState<TimelineZoom>("day");
@@ -71,14 +73,14 @@ export function JobsTimeline({ jobs, allJobs, timeline, canViewHistory, onOpenJo
     };
 
     const sub = zoom === "day" && offset === 0
-        ? "The last 6 hours and the next 24, with how long each run takes"
-        : `${zoom === "day" ? clock.dayAndTime(range.from) : clock.day(range.from)} to ${zoom === "day" ? clock.dayAndTime(range.to) : clock.day(range.to - 1)}`;
+        ? t("jobs.theLast6HoursAndThe")
+        : t("common.toAuditDetails", { time: zoom === "day" ? clock.dayAndTime(range.from) : clock.day(range.from), time2: zoom === "day" ? clock.dayAndTime(range.to) : clock.day(range.to - 1) });
 
     return (
         <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
                 <div className="min-w-0">
-                    <p className="font-semibold">Timeline</p>
+                    <p className="font-semibold">{t("common.timeline")}</p>
                     <p className="truncate text-sm text-muted-foreground">{sub}</p>
                 </div>
                 <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -98,13 +100,13 @@ export function JobsTimeline({ jobs, allJobs, timeline, canViewHistory, onOpenJo
                 error ? (
                     <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">
                         {error}{" "}
-                        <Button variant="link" className="h-auto p-0" onClick={reload}>Try again</Button>
+                        <Button variant="link" className="h-auto p-0" onClick={reload}>{t("common.tryAgain")}</Button>
                     </p>
                 ) : (
                     <div className="px-5 pb-4"><Skeleton className="h-48 w-full" /></div>
                 )
             ) : rows.length === 0 ? (
-                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">No jobs with these filters.</p>
+                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">{t("jobs.noJobsWithTheseFilters")}</p>
             ) : (
                 <div className="relative">
                     {/* The hour lines, the past a shade darker and the line of now, behind every row. */}
@@ -146,8 +148,8 @@ export function JobsTimeline({ jobs, allJobs, timeline, canViewHistory, onOpenJo
                                 <Layers className="size-4 text-muted-foreground" />
                             </span>
                             <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold">Every job</p>
-                                <p className="truncate text-xs text-muted-foreground">{data.slots === 1 ? "1 run" : `${data.slots} runs`} at a time, amber waits</p>
+                                <p className="truncate text-sm font-semibold">{t("common.everyJob")}</p>
+                                <p className="truncate text-xs text-muted-foreground">{data.slots === 1 ? t("jobs.1Run") : t("common.runsJobsTimeline", { slots: data.slots })} {t("jobs.atATimeAmberWaits")}</p>
                             </div>
                         </div>
                         <div className="relative h-10">
@@ -161,9 +163,9 @@ export function JobsTimeline({ jobs, allJobs, timeline, canViewHistory, onOpenJo
                                             <span tabIndex={0} className="absolute bottom-1.5 h-6 min-w-[2px] rounded-[2px] bg-warning outline-none focus-visible:ring-2 focus-visible:ring-ring/50" style={style} />
                                         </TooltipTrigger>
                                         <TooltipContent className="max-w-xs">
-                                            <TooltipHead tone="warning">Runs wait</TooltipHead>
+                                            <TooltipHead tone="warning">{t("jobs.runsWait")}</TooltipHead>
                                             <p className="text-muted-foreground">
-                                                From {clock.time(segment.from)} to {clock.time(segment.to)}, {segment.count} runs want {data.slots === 1 ? "the one slot" : `${data.slots} slots`} of the queue.
+                                                {t("common.from")} {clock.time(segment.from)} {t("common.toAssignmentOnDemandDialog")} {clock.time(segment.to)}, {segment.count} {t("common.runsWant")} {data.slots === 1 ? t("jobs.theOneSlot") : t("jobs.slots", { slots: data.slots })} {t("jobs.ofTheQueue")}
                                             </p>
                                         </TooltipContent>
                                     </Tooltip>
@@ -184,7 +186,7 @@ export function JobsTimeline({ jobs, allJobs, timeline, canViewHistory, onOpenJo
                                     className="flex min-w-0 items-center gap-2.5 rounded-md pr-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                                 >
                                     <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border bg-muted/50" aria-hidden="true">
-                                        <SourceIcon adapterId={sourceOf(job).adapterId} className="size-4" />
+                                        <SourceIcon adapterId={sourceOf(job, t).adapterId} className="size-4" />
                                     </span>
                                     <span className="min-w-0">
                                         <span className={cn("block truncate text-sm font-medium", paused && "text-muted-foreground")}>{job.name}<JobTenant job={job} /></span>
@@ -198,7 +200,7 @@ export function JobsTimeline({ jobs, allJobs, timeline, canViewHistory, onOpenJo
                                             style={{ left: `${Math.max(percentOf(now, range), 0)}%` }}
                                         >
                                             <CirclePause className="size-3.5 shrink-0" aria-hidden="true" />
-                                            Paused
+                                            {t("run.paused")}
                                         </span>
                                     )}
                                     {packBars(bars, (span / Math.max(width, 400)) * 3).map((group) => (
@@ -217,7 +219,7 @@ export function JobsTimeline({ jobs, allJobs, timeline, canViewHistory, onOpenJo
                                     ))}
                                     {later && next !== null && (
                                         <span className="absolute top-1/2 right-0 -translate-y-1/2 rounded-md bg-muted px-2 py-0.5 text-xs whitespace-nowrap text-muted-foreground">
-                                            Next run {clock.dayAndTime(next)}
+                                            {t("job.next")} {clock.dayAndTime(next)}
                                         </span>
                                     )}
                                 </div>
@@ -229,7 +231,7 @@ export function JobsTimeline({ jobs, allJobs, timeline, canViewHistory, onOpenJo
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t bg-page/60 px-5 py-2.5 text-xs text-muted-foreground">
                 <TimelineLegend />
-                <span className="ml-auto">Planned runs take as long as their last runs did</span>
+                <span className="ml-auto">{t("jobs.plannedRunsTakeAsLongAs")}</span>
             </div>
         </div>
     );

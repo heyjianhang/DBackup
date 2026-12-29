@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +26,7 @@ export function ParallelTransfersField({ adapterId, value, onChange }: {
     value: number | undefined;
     onChange: (value: number) => void;
 }) {
+    const t = useTranslations();
     const id = useId();
     const range = transferConcurrencyRange(adapterId);
     // Clamped for display, not just on input: a ceiling lowered in a later version leaves stored
@@ -34,7 +36,7 @@ export function ParallelTransfersField({ adapterId, value, onChange }: {
 
     return (
         <div className="grid gap-2">
-            <Label htmlFor={id}>Parallel transfers</Label>
+            <Label htmlFor={id}>{t("adapter.parallelTransfers")}</Label>
             <Input
                 id={id}
                 type="number"
@@ -50,8 +52,8 @@ export function ParallelTransfersField({ adapterId, value, onChange }: {
             />
             <p className="text-xs text-muted-foreground">
                 {range.max === range.default
-                    ? `Files read at the same time. This provider rate-limits concurrent transfers, so ${range.max} is both the default and the maximum.`
-                    : `Files read at the same time, 1 to ${range.max}, default ${range.default}. More helps over a high-latency link, too many can exhaust a server's connection limit.`}
+                    ? t("adapter.filesReadAtTheSameTime", { max: range.max })
+                    : t("adapter.filesReadAtTheSameTimeStorageSpeedFields", { max: range.max, default: range.default })}
             </p>
         </div>
     );
@@ -81,6 +83,7 @@ export function ParallelUploadFields({ adapterId, concurrency, partSizeMb, onCon
     onConcurrencyChange: (value: number) => void;
     onPartSizeChange: (value: number) => void;
 }) {
+    const t = useTranslations();
     const concurrencyId = useId();
     const partSizeId = useId();
     const range = s3UploadTuningRange(adapterId);
@@ -93,14 +96,14 @@ export function ParallelUploadFields({ adapterId, concurrency, partSizeMb, onCon
     return (
         <div className="grid gap-3">
             <div className="grid gap-0.5">
-                <p className="text-sm font-medium">Parallel upload parts</p>
+                <p className="text-sm font-medium">{t("adapter.parallelUploadParts")}</p>
                 <p className="text-xs text-muted-foreground">
-                    A backup is uploaded as several parts at once. More parts use more of a fast link, at the cost of memory while the upload runs.
+                    {t("adapter.aBackupIsUploadedAsSeveral")}
                 </p>
             </div>
             <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-2">
-                    <Label htmlFor={concurrencyId}>Parts at once</Label>
+                    <Label htmlFor={concurrencyId}>{t("adapter.partsAtOnce")}</Label>
                     <Input
                         id={concurrencyId}
                         type="number"
@@ -114,7 +117,7 @@ export function ParallelUploadFields({ adapterId, concurrency, partSizeMb, onCon
                     />
                 </div>
                 <div className="grid gap-2">
-                    <Label htmlFor={partSizeId}>Largest part (MB)</Label>
+                    <Label htmlFor={partSizeId}>{t("adapter.largestPartMB")}</Label>
                     <Input
                         id={partSizeId}
                         type="number"
@@ -129,10 +132,7 @@ export function ParallelUploadFields({ adapterId, concurrency, partSizeMb, onCon
                 </div>
             </div>
             <p className="text-xs text-muted-foreground">
-                Uses up to <span className="font-medium text-foreground">{formatBytes(s3UploadMemoryBudget(currentConcurrency, currentPartSize))}</span> of
-                memory per upload. Smaller backups use smaller parts on their own, so every connection still gets one. Defaults
-                are {range.concurrency.default} parts of {range.partSizeMb.default} MB, at most {range.concurrency.max} parts
-                of {range.partSizeMb.max} MB.
+                {t("adapter.usesUpTo")} <span className="font-medium text-foreground">{formatBytes(s3UploadMemoryBudget(currentConcurrency, currentPartSize))}</span> {t("adapter.ofMemoryPerUploadSmallerBackups")} {range.concurrency.default} {t("adapter.partsOf")} {range.partSizeMb.default} {t("adapter.mBAtMost")} {range.concurrency.max} {t("adapter.partsOf")} {range.partSizeMb.max} {t("adapter.mB")}
             </p>
         </div>
     );

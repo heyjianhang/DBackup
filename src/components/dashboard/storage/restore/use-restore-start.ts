@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useRef, useState, type MutableRefObject } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -38,6 +39,7 @@ interface Options {
  * to the Backups page. A start the server turns down keeps the page and says why.
  */
 export function useRestoreStart(options: Options) {
+    const t = useTranslations();
     const { file, destinationId, scope, sourceType, target, choices, classicName, folders, excludePatterns, keyOverrideRef } = options;
     const router = useRouter();
     const { autoRedirectOnJobStart } = useUserPreferences();
@@ -83,20 +85,20 @@ export function useRestoreStart(options: Options) {
             });
             const data: { success?: boolean; executionId?: string; error?: string } = await res.json().catch(() => ({}));
             if (res.ok && data.success) {
-                toast.success("Restore started in the background");
+                toast.success(t("restore.startText"));
                 router.push(autoRedirectOnJobStart && data.executionId
                     ? runHref(data.executionId, "restore")
                     : `/dashboard/backups?at=${encodeURIComponent(destinationId)}`);
                 return;
             }
-            const error = data.error || "The restore could not start";
+            const error = data.error || t("restore.theRestoreCouldNotStart");
             setFailure({ error, needsAdmin: /access denied|permission denied|user permissions\?/i.test(error) });
         } catch {
-            setFailure({ error: "The restore could not start, the request failed.", needsAdmin: false });
+            setFailure({ error: t("restore.theRestoreCouldNotStartThe"), needsAdmin: false });
         } finally {
             setRestoring(false);
         }
-    }, [file, scope, target, classicName, choices, folders, excludePatterns, adminUser, adminPassword, keyOverrideRef, destinationId, router, autoRedirectOnJobStart]);
+    }, [file, scope, target, classicName, choices, folders, excludePatterns, adminUser, adminPassword, keyOverrideRef, destinationId, router, autoRedirectOnJobStart, t]);
 
     return { restoring, failure, dismissFailure: () => setFailure(null), start, adminUser, setAdminUser, adminPassword, setAdminPassword };
 }

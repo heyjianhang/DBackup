@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { Globe, LogIn, PenLine, RotateCcw, type LucideIcon } from "lucide-react";
 import { updateRateLimitSettings } from "@/app/actions/settings/rate-limit-settings";
 import { Button } from "@/components/ui/button";
@@ -12,21 +14,24 @@ import { changesOf } from "./settings-values";
 type Kind = keyof RateLimitConfig;
 
 /** "5 per minute" or "100 per 30 seconds". */
-export function limitText(limit: { points: number; duration: number }): string {
-    return `${limit.points} per ${limit.duration === 60 ? "minute" : `${limit.duration} seconds`}`;
+export function limitText(limit: { points: number; duration: number }, t = english): string {
+    return limit.duration === 60
+        ? t("settings.perMinute", { points: limit.points })
+        : t("settings.per", { points: limit.points, detail: t("settings.seconds", { duration: limit.duration }) });
 }
 
-export const RATE_LIMIT_FIELDS = {
-    auth: { label: "Sign-ins", show: limitText },
-    api: { label: "Reads through the API", show: limitText },
-    mutation: { label: "Changes through the API", show: limitText },
-} as const;
+export const localizedRateLimitFields = localized((t) => ({
+    auth: { label: t("settings.signInRequests"), show: (item: Parameters<typeof limitText>[0]) => limitText(item, t) },
+    api: { label: t("settings.readsThroughTheAPI"), show: (item: Parameters<typeof limitText>[0]) => limitText(item, t) },
+    mutation: { label: t("settings.changesThroughTheAPI"), show: (item: Parameters<typeof limitText>[0]) => limitText(item, t) },
+} as const));
+export const RATE_LIMIT_FIELDS = localizedRateLimitFields(english);
 
-const LIMITS: { kind: Kind; icon: LucideIcon; text: string; maxPoints: number }[] = [
-    { kind: "auth", icon: LogIn, text: "Slows down guessing passwords on the login page.", maxPoints: 1000 },
-    { kind: "api", icon: Globe, text: "Every GET to /api, from the browser and from API keys.", maxPoints: 10000 },
-    { kind: "mutation", icon: PenLine, text: "Every POST, PUT and DELETE to /api.", maxPoints: 1000 },
-];
+const localizedLimits = localized<{ kind: Kind; icon: LucideIcon; text: string; maxPoints: number }[]>((t) => [
+    { kind: "auth", icon: LogIn, text: t("settings.slowsDownGuessingPasswordsOnThe"), maxPoints: 1000 },
+    { kind: "api", icon: Globe, text: t("settings.everyGETToApiFromThe"), maxPoints: 10000 },
+    { kind: "mutation", icon: PenLine, text: t("settings.everyPOSTPUTAndDELETETo"), maxPoints: 1000 },
+]);
 
 const DEFAULTS: RateLimitConfig = {
     auth: { ...RATE_LIMIT_DEFAULTS.auth },
@@ -36,6 +41,7 @@ const DEFAULTS: RateLimitConfig = {
 
 /** Each limit as a sentence with two numbers and its default beside it. */
 export function RateLimitsPart({ saved }: { saved: RateLimitConfig }) {
+    const t = useTranslations();
     const { readOnly } = useSettingsFrame();
     const form = usePartValues("rate-limits", saved);
     const save = usePartSave("rate-limits");
@@ -49,22 +55,22 @@ export function RateLimitsPart({ saved }: { saved: RateLimitConfig }) {
                 action={!readOnly && (
                     <Button variant="outline" size="sm" onClick={() => form.replace(DEFAULTS)} disabled={atDefaults}>
                         <RotateCcw />
-                        Reset to defaults
+                        {t("settings.resetToDefaults")}
                     </Button>
                 )}
             >
                 <fieldset disabled={readOnly} className="min-w-0 space-y-3">
-                    {LIMITS.map(({ kind, icon: Icon, text, maxPoints }) => (
+                    {localizedLimits(t).map(({ kind, icon: Icon, text, maxPoints }) => (
                         <div key={kind} data-setting={`rate.${kind}`} className="rounded-xl border p-4">
                             <div className="flex items-start gap-3">
                                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50" aria-hidden="true">
                                     <Icon className="size-4 text-muted-foreground" />
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-semibold">{RATE_LIMIT_FIELDS[kind].label}</p>
+                                    <p className="text-sm font-semibold">{localizedRateLimitFields(t)[kind].label}</p>
                                     <p className="text-xs text-muted-foreground">{text}</p>
                                 </div>
-                                <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">Default {limitText(DEFAULTS[kind])}</span>
+                                <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">{t("common.default")} {limitText(DEFAULTS[kind], t)}</span>
                             </div>
                             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
                                 <NumberStepper
@@ -72,34 +78,34 @@ export function RateLimitsPart({ saved }: { saved: RateLimitConfig }) {
                                     onValueChange={(points) => set(kind, { ...values[kind], points })}
                                     min={1}
                                     max={maxPoints}
-                                    aria-label={`${RATE_LIMIT_FIELDS[kind].label}, requests`}
-                                    decrementLabel="Fewer requests"
-                                    incrementLabel="More requests"
+                                    aria-label={t("settings.requests", { value: localizedRateLimitFields(t)[kind].label })}
+                                    decrementLabel={t("settings.fewerRequests")}
+                                    incrementLabel={t("settings.moreRequests")}
                                     disabled={readOnly}
                                 />
-                                <span>requests every</span>
+                                <span>{t("settings.requestsEvery")}</span>
                                 <NumberStepper
                                     value={values[kind].duration}
                                     onValueChange={(duration) => set(kind, { ...values[kind], duration })}
                                     min={10}
                                     max={3600}
                                     step={10}
-                                    aria-label={`${RATE_LIMIT_FIELDS[kind].label}, window in seconds`}
-                                    decrementLabel="A shorter window"
-                                    incrementLabel="A longer window"
+                                    aria-label={t("settings.windowInSeconds", { value: localizedRateLimitFields(t)[kind].label })}
+                                    decrementLabel={t("settings.aShorterWindow")}
+                                    incrementLabel={t("settings.aLongerWindow")}
                                     disabled={readOnly}
                                 />
-                                <span>seconds per address</span>
+                                <span>{t("settings.secondsPerAddress")}</span>
                             </div>
                         </div>
                     ))}
                 </fieldset>
                 <p className="text-xs text-muted-foreground">
-                    A change applies within 30 seconds. Over the limit DBackup answers 429 Too Many Requests until the window is over.
+                    {t("settings.aChangeAppliesWithin30Seconds")}
                 </p>
             </PartFrame>
             <SaveBar
-                changes={changesOf(form.base, values, RATE_LIMIT_FIELDS)}
+                changes={changesOf(form.base, values, localizedRateLimitFields(t), t)}
                 saving={save.saving}
                 onDiscard={form.discard}
                 onSave={() => save.run(() => updateRateLimitSettings(values), form.commit)}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { Info, TriangleAlert } from "lucide-react";
 import type { SharedRow } from "@/components/dashboard/shared/shared-model";
 import { Button } from "@/components/ui/button";
@@ -25,16 +27,17 @@ export interface SharedListSource {
     activeId: string | null;
 }
 
-const QUICK_LABELS: Record<QuickPick, string> = { all: "All", own: "Yours", shared: "Shared with you" };
+const localizedQuickLabels = localized<Record<QuickPick, string>>((t) => ({ all: t("history.all"), own: t("common.yours"), shared: t("backups.sharedWithYouBackupFilterColumns") }));
 
 /** All, Yours and Shared with you with their counts, after the filters of a list that holds shared backups. */
 export function BackupQuickFilter({ value, onChange, counts }: { value: QuickPick; onChange: (value: QuickPick) => void; counts: Record<QuickPick, number> }) {
+    const t = useTranslations();
     return (
         <QuickFilter
-            aria-label="Filter by whose backups they are"
+            aria-label={t("backups.filterByWhoseBackupsTheyAre")}
             value={value}
             onChange={onChange}
-            options={QUICK_PICKS.map((option) => ({ value: option, label: QUICK_LABELS[option], count: counts[option] }))}
+            options={QUICK_PICKS.map((option) => ({ value: option, label: localizedQuickLabels(t)[option], count: counts[option] }))}
         />
     );
 }
@@ -45,13 +48,14 @@ export function BackupQuickFilter({ value, onChange, counts }: { value: QuickPic
  * selection, since lock and delete stay with its provider.
  */
 export function SharedContextMenu({ run, source }: { run: SharedRun; source: SharedListSource }) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const { database } = run.shared;
     return (
         <BackupContextMenu
             tile={<SharedTile adapterId={database.adapterId} size="md" />}
             title={database.databaseName}
-            note={`${formatDate(run.createdAt, "Pp")} · from ${database.providerName}`}
+            note={t("backups.fromSharedListParts", { formatDate: formatDate(run.createdAt, "Pp"), providerName: database.providerName })}
             groups={source.groupsFor(run.shared)}
             bulk={null}
             foot={source.footFor(run.shared)}
@@ -64,13 +68,14 @@ export function SharedContextMenu({ run, source }: { run: SharedRun; source: Sha
  * backups are missing from it.
  */
 export function SharedListNote({ providers, error, onRetry }: { providers: string[]; error: string | null; onRetry: () => void }) {
+    const t = useTranslations();
     if (error) {
         return (
             <p className="flex items-start gap-1.5 px-4 pb-3 text-xs text-warning">
                 <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
                 <span>
                     {error}{" "}
-                    <Button variant="link" className="h-auto p-0 text-xs" onClick={onRetry}>Try again</Button>
+                    <Button variant="link" className="h-auto p-0 text-xs" onClick={onRetry}>{t("common.tryAgain")}</Button>
                 </span>
             </p>
         );
@@ -79,7 +84,7 @@ export function SharedListNote({ providers, error, onRetry }: { providers: strin
     return (
         <p className="flex items-start gap-1.5 px-4 pb-3 text-xs text-muted-foreground">
             <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            {providers.join(", ")} {providers.length === 1 ? "backs" : "back"} up the databases shared with you. Their backups lie in the archive of the provider, you download and restore your database alone.
+            {providers.join(", ")} {providers.length === 1 ? t("backups.backs") : t("backups.back")} {t("backups.upTheDatabasesSharedWithYou")}
         </p>
     );
 }

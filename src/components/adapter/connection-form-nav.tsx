@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Check, type LucideIcon } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,12 +19,13 @@ export interface NavEntry {
 
 /** Done, still to fill in, or how many fields need attention. Screen readers hear it as words. */
 function StatusMark({ status }: { status: SectionStatus | undefined }) {
+    const t = useTranslations();
     if (!status || status.kind === "none") return null;
     if (status.kind === "done") {
         return (
             <>
                 <Check className="size-3.5 text-success" strokeWidth={2.5} aria-hidden="true" />
-                <span className="sr-only">, done</span>
+                <span className="sr-only">{t("common.done")}</span>
             </>
         );
     }
@@ -31,7 +33,7 @@ function StatusMark({ status }: { status: SectionStatus | undefined }) {
         return (
             <>
                 <span className="inline-block size-2 shrink-0 rounded-full border-[1.5px] border-muted-foreground/60" aria-hidden="true" />
-                <span className="sr-only">, still to fill in</span>
+                <span className="sr-only">{t("adapter.stillToFillIn")}</span>
             </>
         );
     }
@@ -40,7 +42,7 @@ function StatusMark({ status }: { status: SectionStatus | undefined }) {
             <span className="rounded-full bg-destructive/12 px-1.5 text-[11px] leading-[1.125rem] font-semibold tabular-nums text-destructive" aria-hidden="true">
                 {status.count}
             </span>
-            <span className="sr-only">, {status.count === 1 ? "1 field needs attention" : `${status.count} fields need attention`}</span>
+            <span className="sr-only">, {status.count === 1 ? t("adapter.1FieldNeedsAttention") : t("adapter.fieldsNeedAttention", { count: status.count })}</span>
         </>
     );
 }
@@ -50,9 +52,10 @@ function StatusMark({ status }: { status: SectionStatus | undefined }) {
  * keys move through it and each entry controls its part.
  */
 export function SectionRail({ sections, statuses }: { sections: NavEntry[]; statuses: Record<string, SectionStatus> }) {
+    const t = useTranslations();
     return (
         <TabsList
-            aria-label="Parts of the form"
+            aria-label={t("adapter.partsOfTheForm")}
             className="hidden h-auto w-48 shrink-0 flex-col items-stretch justify-start gap-0.5 rounded-none border-r bg-page/60 p-2.5 md:flex"
         >
             {sections.map((section) => {
@@ -81,10 +84,11 @@ export function SectionSelect({
     value: string;
     onValueChange: (value: string) => void;
 }) {
+    const t = useTranslations();
     return (
         <div className="border-b px-5 py-3 md:hidden">
             <Select value={value} onValueChange={onValueChange}>
-                <SelectTrigger className="w-full" aria-label="Part of the form">
+                <SelectTrigger className="w-full" aria-label={t("adapter.partOfTheForm")}>
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

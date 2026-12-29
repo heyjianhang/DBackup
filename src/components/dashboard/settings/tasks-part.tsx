@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Play } from "lucide-react";
@@ -42,7 +43,14 @@ interface TasksPartProps {
 }
 
 /** Every system task with its schedule in words, its last run and its switch. A row opens its Edit dialog. */
-export function TasksPart({ tasks, integrity, openTaskId, onOpened, onOpenPart, isPlatformAdmin }: TasksPartProps) {
+export function TasksPart({ tasks: definitions, integrity, openTaskId, onOpened, onOpenPart, isPlatformAdmin }: TasksPartProps) {
+    const t = useTranslations();
+    const tasks = useMemo(() => definitions.map((task) => ({
+        ...task,
+        name: t.schema(task.name),
+        description: t.schema(task.description),
+        follows: task.follows && { ...task.follows, setting: t.schema(task.follows.setting) },
+    })), [definitions, t]);
     const router = useRouter();
     const { readOnly } = useSettingsFrame();
     const { autoRedirectOnJobStart } = useUserPreferences();
@@ -64,20 +72,20 @@ export function TasksPart({ tasks, integrity, openTaskId, onOpened, onOpenPart, 
         try {
             const result = await runSystemTaskAction(task.id);
             if (!result.success) {
-                toast.error(result.error || `${task.name} could not start.`);
+                toast.error(result.error || t("settings.couldNotStart", { name: task.name }));
                 return;
             }
             if (result.executionId && autoRedirectOnJobStart) {
                 router.push(runHref(result.executionId, "settings"));
                 return;
             }
-            toast.success(`${task.name} started`);
+            toast.success(t("common.started", { name: task.name }));
             router.refresh();
         } catch (error: unknown) {
             log.warn("Starting a system task failed", { taskId: task.id }, wrapError(error));
-            toast.error(`${task.name} could not start.`);
+            toast.error(t("settings.couldNotStart", { name: task.name }));
         }
-    }, [autoRedirectOnJobStart, router]);
+    }, [autoRedirectOnJobStart, router, t]);
 
     const switchTask = useCallback(async (task: SystemTaskRow, enabled: boolean) => {
         setSwitching(task.id);
@@ -90,11 +98,11 @@ export function TasksPart({ tasks, integrity, openTaskId, onOpened, onOpenPart, 
             router.refresh();
         } catch (error: unknown) {
             log.warn("Switching a system task failed", { taskId: task.id }, wrapError(error));
-            toast.error(`${task.name} could not be switched.`);
+            toast.error(t("settings.couldNotBeSwitched", { name: task.name }));
         } finally {
             setSwitching(null);
         }
-    }, [router]);
+    }, [router, t]);
 
     const handlersOf = useMemo(() => {
         const open: TaskHandlers = {
@@ -113,15 +121,15 @@ export function TasksPart({ tasks, integrity, openTaskId, onOpened, onOpenPart, 
             return (
                 <>
                     {handlers.onRun && (
-                        <Button variant="ghost" className="size-8 p-0" onClick={() => handlers.onRun?.(task)} disabled={task.running} aria-label={`Run ${task.name} now`}>
+                        <Button variant="ghost" className="size-8 p-0" onClick={() => handlers.onRun?.(task)} disabled={task.running} aria-label={t("common.runNow", { name: task.name })}>
                             <Play />
                         </Button>
                     )}
-                    <BackupRowMenu name={task.name} groups={taskActions(task, handlers)} />
+                    <BackupRowMenu name={task.name} groups={taskActions(task, handlers, t)} />
                 </>
             );
         },
-    }), [handlersOf, switching]);
+    }, t), [handlersOf, switching, t]);
 
     const shown = useMemo(() => tasks.filter(FILTERS[filter]), [tasks, filter]);
     const count = (key: TaskFilter) => tasks.filter(FILTERS[key]).length;
@@ -135,7 +143,7 @@ export function TasksPart({ tasks, integrity, openTaskId, onOpened, onOpenPart, 
                 columns={columns}
                 data={shown}
                 searchKey="name"
-                searchPlaceholder="Search tasks"
+                searchPlaceholder={t("settings.searchTasks")}
                 getRowId={(entry) => entry.id}
                 onRowClick={(entry) => handlersOf(entry).onEdit?.(entry)}
                 activeRowId={editing}
@@ -143,17 +151,17 @@ export function TasksPart({ tasks, integrity, openTaskId, onOpened, onOpenPart, 
                     <QuickFilter
                         value={filter}
                         onChange={setFilter}
-                        aria-label="Show the tasks"
+                        aria-label={t("settings.showTheTasks")}
                         options={[
-                            { value: "all", label: "All", count: tasks.length },
-                            { value: "on", label: "On", count: count("on") },
-                            { value: "off", label: "Off", count: count("off") },
-                            ...(problems > 0 || filter === "problem" ? [{ value: "problem" as const, label: "A problem", count: problems, dot: "bg-warning" }] : []),
+                            { value: "all", label: t("history.all"), count: tasks.length },
+                            { value: "on", label: t("common.onState"), count: count("on") },
+                            { value: "off", label: t("common.off"), count: count("off") },
+                            ...(problems > 0 || filter === "problem" ? [{ value: "problem" as const, label: t("settings.aProblem"), count: problems, dot: "bg-warning" }] : []),
                         ]}
                     />
                 }
                 renderRowMenu={(entry, bulk) => (
-                    <BackupContextMenu tile={<TaskTile taskId={entry.id} />} title={entry.name} note={scheduleWords(entry.schedule)} groups={taskActions(entry, handlersOf(entry))} bulk={bulk} />
+                    <BackupContextMenu tile={<TaskTile taskId={entry.id} />} title={entry.name} note={scheduleWords(entry.schedule, t)} groups={taskActions(entry, handlersOf(entry), t)} bulk={bulk} />
                 )}
             />
             <TaskDialog task={task} integrity={integrity} onOpenChange={(open) => !open && setEditing(null)} onRun={(entry) => void run(entry)} />
