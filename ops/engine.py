@@ -58,7 +58,14 @@ def probe(engine):
     version = run(engine, "info", "--format", field, timeout=8)
     provider = run(engine, "compose", "version", error="COMPOSE_UNAVAILABLE", timeout=10)
     if engine == "podman":
-        run(engine, "compose", "ls", "-q", error="COMPOSE_UNAVAILABLE")
+        # Native podman-compose uses the Podman CLI directly and has no "ls".
+        # Its version line may follow the version printed by Podman itself.
+        native = re.search(r"^podman-compose version v?\d+\.\d+\S*$", provider, re.MULTILINE)
+        if native:
+            provider = native.group()
+        else:
+            # Docker Compose still needs a working connection to the Podman API.
+            run(engine, "compose", "ls", "-q", error="COMPOSE_UNAVAILABLE")
     return dict(engine=engine, version=version, compose=provider.splitlines()[0] if provider else "Compose")
 
 

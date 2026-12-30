@@ -25,6 +25,7 @@ def exercise(engine, image, folder):
     volume = "dbackup-" + name + "-data"
     env = dict(os.environ, DBACKUP_HOME=str(folder / "instances"))
     root = folder / "instances" / name
+    archives = folder / "archives"
 
     def command(*args):
         result = subprocess.run([CLI, "--json", *args], env=env, cwd=folder, capture_output=True, text=True)
@@ -32,6 +33,16 @@ def exercise(engine, image, folder):
         if result.returncode or not data["ok"]:
             raise RuntimeError(data.get("error"))
         return data
+
+    def preview(*args):
+        data = command(*args, "--dry-run")
+        if not data["dry_run"] or data["instance"]["directory"] != str(root):
+            raise RuntimeError("预演目标与本次临时实例不一致。")
+        return data
+
+    def apply(*args):
+        preview(*args)
+        return command(*args, "--yes")
 
     port = free_port()
     flags = [
@@ -44,12 +55,11 @@ def exercise(engine, image, folder):
         "--port",
         str(port),
         "--backup-dir",
-        str(folder / "archives"),
+        str(archives),
     ]
     if engine == "podman":
         flags.extend(["--data-volume", volume])
-    preview = command(*flags, "--dry-run")
-    if preview["image_action"] != "reuse" or root.exists():
+    if preview(*flags)["image_action"] != "reuse" or root.exists():
         raise RuntimeError("请先导入待测镜像，并核对预演。")
     try:
         command(*flags, "--yes")
@@ -60,16 +70,15 @@ def exercise(engine, image, folder):
         with urlopen(f"http://127.0.0.1:{port}/api/health", timeout=15) as response:
             assert json.load(response)["status"] == "healthy"
         command("logs", "--limit", "5")
-        command("down", "--yes")
+        apply("down", name)
         assert command("ps")["container"]["state"] == "absent"
-        command("config", "--port", str(free_port()), "--yes")
-        command("up", "--yes")
+        apply("config", name, "--port", str(free_port()))
+        apply("up", name)
         assert command("doctor")["ready"]
         assert hashlib.sha256((root / ".env").read_bytes()).digest() == digest
-        print(engine, "通过安装、端口、目录、健康、改配、停启和密钥复用检查。")
     finally:
         if (root / "instance.json").is_file():
-            command("down", "--yes")
+            apply("down", name)
             if engine == "podman":
                 owner = subprocess.run(
                     [
@@ -85,6 +94,10 @@ def exercise(engine, image, folder):
                 )
                 if owner.returncode == 0 and owner.stdout.strip() == str(root):
                     subprocess.run([engine, "volume", "rm", volume], check=True, stdout=subprocess.DEVNULL)
+                # The container can own this 0700 mount under a subordinate UID.
+                # Remove the empty directory from its parent without traversing it.
+                if archives.is_dir():
+                    archives.rmdir()
 
 
 if __name__ == "__main__":
@@ -94,3 +107,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix=".dbackup-smoke-", dir=Path.home()) as tmp:
         exercise(args.engine, args.image, Path(tmp).resolve())
+    print(args.engine, "通过安装、端口、目录、健康、改配、停启、密钥复用和清理检查。")

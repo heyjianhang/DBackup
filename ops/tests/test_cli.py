@@ -204,6 +204,35 @@ class CommandTests(unittest.TestCase):
             with self.assertRaises(instance.Error):
                 engine.health(self.cfg)
 
+    def test_native_podman_compose_preview(self):
+        for output in ("podman version 5.7.0\npodman-compose version 1.5.0", "podman-compose version 1.5.0"):
+
+            def run(engine_name, *args, **kwargs):
+                self.assertEqual(engine_name, "podman")
+                if args[0] == "info":
+                    return "5.7.0"
+                if args == ("compose", "version"):
+                    return output
+                if args[:2] == ("compose", "ls"):
+                    self.fail("Native podman-compose does not implement ls")
+                return ""
+
+            with self.subTest(output=output), patch.object(engine, "run", side_effect=run) as calls:
+                result = self.invoke("setup", "office", "--engine", "podman", "--dry-run")
+                self.assertEqual(result["runtime"]["compose"], "podman-compose version 1.5.0")
+                self.assertTrue(any(c.args[-2:] == ("config", "--quiet") for c in calls.call_args_list))
+                self.assertFalse(self.root.exists())
+
+    def test_podman_with_docker_compose_requires_api(self):
+        failure = instance.Error("COMPOSE_UNAVAILABLE", "podman.socket unavailable")
+        with patch.object(
+            engine, "run", side_effect=["5.7.0", "Docker Compose version v2.39.4", failure]
+        ) as run:
+            with self.assertRaises(instance.Error) as exc:
+                engine.probe("podman")
+        self.assertEqual(exc.exception.code, "COMPOSE_UNAVAILABLE")
+        self.assertEqual(run.call_args.args, ("podman", "compose", "ls", "-q"))
+
     def test_podman_does_not_inherit_docker_context(self):
         with patch.dict(
             os.environ, DOCKER_HOST="tcp://example.com", DOCKER_CONTEXT="remote", COMPOSE_FILE="unexpected"

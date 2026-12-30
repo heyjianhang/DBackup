@@ -7,7 +7,7 @@
 准备 Python 3.9 及以上版本、系统时区数据，以及下列一组运行环境。Python 只使用标准库。
 
 - Docker 与 Docker Compose 插件，先确认 `docker info`、`docker compose version` 可用。
-- Podman 与 Compose 提供程序，先确认 `podman info`、`podman compose version`、`podman compose ls -q` 可用。建议使用独立的 Docker Compose v2 或更新版本作为提供程序。在 macOS 先启动自己的 Podman 虚拟机。Linux 普通用户可检查 `systemctl --user status podman.socket`。
+- Podman 与 Compose 提供程序，先确认 `podman info` 和 `podman compose version` 可用。使用原生 `podman-compose` 时，CLI 直接调用 Podman，已验证 1.5.0 版。使用 Docker Compose 插件作为提供程序时，另需确认 `podman compose ls -q` 可用，Linux 普通用户可检查 `systemctl --user status podman.socket`。在 macOS 先启动自己的 Podman 虚拟机。
 
 在源码或解压好的 CLI 目录运行以下命令。可以直接用 `./dbackup`，也可以通过符号链接安装。请保留安装目录，并将 `~/.local/bin` 加入 PATH。
 
@@ -42,6 +42,26 @@ dbackup --json setup staging --engine podman --access proxy \
 | `https` | 使用内置 HTTPS 和初始自签名证书。默认只监听本机，按需指定 `--bind` 和 `--url`。监听全部网卡时必须给出访问地址 |
 
 CLI 不修改系统代理、证书信任、防火墙和安全组。
+
+### 从 Git 部署到内网测试机
+
+在测试机上用同一个普通用户克隆仓库并运行 CLI。下例使用有写入权限的空目录 `/opt/dbackup` 和独立数据卷，网页仅在测试机本机监听。直接运行 `./dbackup` 无需安装 Make。
+
+```sh
+git clone --branch main https://github.com/heyjianhang/DBackup.git /opt/dbackup
+cd /opt/dbackup
+./dbackup --json doctor
+backup_dir="$HOME/.local/share/dbackup/instances/staging/backups"
+./dbackup setup staging --engine podman --access local --port 18082 \
+  --data-volume dbackup-staging-data --backup-dir "$backup_dir" --dry-run
+./dbackup setup staging --engine podman --access local --port 18082 \
+  --data-volume dbackup-staging-data --backup-dir "$backup_dir" --yes
+./dbackup doctor staging
+```
+
+在客户端运行 `ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:18082:127.0.0.1:18082 user@192.0.2.10`，将账号和地址替换为测试机的实际值。保持连接，打开 [DBackup](http://127.0.0.1:18082)，点“全新设置”创建首个管理员。若要保存本机副本，在后台创建指向 `/backups` 的本地目标并配置任务。
+
+已有实例使用 `./dbackup up staging --dry-run` 预演启动，确认后换成 `--yes`。拉取源码本身不会更新已运行的容器。
 
 ### 数据保存位置
 
@@ -87,7 +107,11 @@ make package
 docker save -o build/dbackup-image.tar "localhost/dbackup:$(cat ops/VERSION)"
 ```
 
-目标主机解压 CLI 包，运行 `docker load -i dbackup-image.tar` 或 `podman load -i dbackup-image.tar`，再执行 `./dbackup setup`，选择对应引擎。跨架构部署应先构建匹配架构的镜像。
+目标机可以用 Git 获取源码或解压 CLI 包。用 `docker load -i dbackup-image.tar` 或 `podman load -i dbackup-image.tar` 导入镜像，再运行 `./dbackup setup` 选择对应引擎。若构建机是 ARM64、目标机是 x86-64，在构建机上用以下命令代替 `make image`，再按上面的步骤导出。
+
+```sh
+docker buildx build --platform linux/amd64 --load -t "localhost/dbackup:$(cat ops/VERSION)" .
+```
 
 ## 自动化和测试
 

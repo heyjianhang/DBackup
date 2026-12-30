@@ -234,8 +234,12 @@ describe("the storage and channel clients", () => {
         await expect(wrapped.test!(marked({ host: "db.internal" }) as never)).resolves.toEqual({ success: false, message: expect.stringContaining("db.internal is 10.0.0.5") });
     });
 
-    it("fall back to the next checked address of a name when the first does not answer", async () => {
+    // The first address can time out instead of refusing the connection. Give each client its own test.
+    it("falls back to the next checked address for rsync when the first does not answer", async () => {
         await expect(pinRsyncHost(marked({ host: "multi.example.com", port }, loopback))).resolves.toEqual(expect.objectContaining({ [DIAL_ADDRESS]: "127.0.0.1" }));
+    });
+
+    it("falls back to the next checked address for PostgreSQL when the first does not answer", async () => {
         const pinned = await pinDatabaseHost(adapter("postgres"), marked({ host: "multi.example.com", port }, loopback));
         expect(pinned.env).toEqual({ PGHOSTADDR: "127.0.0.1" });
     });
