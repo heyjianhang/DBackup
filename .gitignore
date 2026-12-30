@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/ops/**/__pycache__/
+/.ruff_cache/
 
 # next.js
 /.next/
@@ -57,6 +59,7 @@ db-data/
 
 # persistent data (Docker mount point, root only)
 /data/
+/tmp/
 
 # Jetbrains
 .idea

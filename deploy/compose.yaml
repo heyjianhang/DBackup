@@ -1,0 +1,27 @@
+services:
+  dbackup:
+    image: "${DB_IMAGE:?}"
+    container_name: "${DB_PROJECT:?}"
+    restart: unless-stopped
+    labels:
+      io.dbackup.instance: "${DB_OWNER:?}"
+    ports:
+      - "${DB_BIND:?}:${DB_PORT:?}:3000"
+    environment:
+      ENCRYPTION_KEY: "${ENCRYPTION_KEY:?}"
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:?}"
+      BETTER_AUTH_URL: "${DB_URL:?}"
+      DISABLE_HTTPS: "${DB_HTTP:?}"
+      TRUSTED_PROXIES: "${DB_PROXIES:?}"
+      TZ: "${DB_TZ:?}"
+      PUID: "${DB_UID:?}"
+      PGID: "${DB_GID:?}"
+    volumes:
+      - "${DB_DATA:?}:/data${DB_LABEL:-}"
+      - "${DB_TMP:?}:/tmp${DB_LABEL:-}"
+
+volumes:
+  app-data:
+    name: "${DB_VOLUME:?}"
+    labels:
+      io.dbackup.instance: "${DB_OWNER:?}"

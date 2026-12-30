@@ -9,6 +9,15 @@ node_modules
 out
 
 # Production folders (should be volume mounted, not baked into image)
+/data/
+/tmp/
+/build/
+/ops/
+/deploy/
+/dbackup
+/Makefile
+**/instance.json
+**/snapshots/
 backups
 storage
 db/*.db
@@ -29,6 +38,7 @@ test-results
 
 # Environment variables, which may hold secrets. Only the example without values is kept.
 .env*
+**/.env
 !.env.example
 
 # Version control

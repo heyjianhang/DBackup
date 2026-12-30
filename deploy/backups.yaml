@@ -1,0 +1,13 @@
+services:
+  dbackup:
+    volumes:
+      - "${DB_BACKUPS:?}:/backups${DB_LABEL:-}"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if ! gosu "$$PUID:$$PGID" test -w /backups; then
+          test -z "$$(ls -A /backups)" || { echo "Backup directory is not writable" >&2; exit 1; }
+          chown "$$PUID:$$PGID" /backups
+        fi
+        exec /usr/local/bin/docker-entrypoint.sh
