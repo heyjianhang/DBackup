@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useId, useState } from "react";
 import { HexColorPicker } from "react-colorful";
 import { ChevronDown, CircleCheck, Palette, TriangleAlert } from "lucide-react";
@@ -28,12 +29,13 @@ const HEX = /^#[0-9a-f]{6}$/;
 
 /** How well a shade reads on the surface of its theme, as the WCAG ratio for text. */
 function ContrastLine({ label, color, surface }: { label: string; color: string; surface: string }) {
+    const t = useTranslations();
     const ratio = contrastRatio(color, surface);
     const readable = ratio >= 4.5;
     return (
         <p className={cn("flex items-center gap-1.5 text-xs", readable ? "text-foreground" : "text-warning")}>
             {readable ? <CircleCheck className="size-3.5 shrink-0 text-success" aria-hidden="true" /> : <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />}
-            {label} {readable ? "reads well" : "is hard to read"}, {ratio.toFixed(1)} to 1
+            {label} {readable ? t("profile.readsWell") : t("profile.isHardToRead")}, {ratio.toFixed(1)} {t("profile.to1")}
         </p>
     );
 }
@@ -51,6 +53,7 @@ interface ColorPickerProps {
  * picks one: a family, or an own color whose dark shade is worked out, with how well each reads.
  */
 export function ColorPicker({ task, value, onChange, theme }: ColorPickerProps) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     const [own, setOwn] = useState(value.startsWith("#") ? value : "");
     // The field to pick any color, open from the start for a color of the person's own.
@@ -78,7 +81,7 @@ export function ColorPicker({ task, value, onChange, theme }: ColorPickerProps) 
                 <button
                     type="button"
                     {...toneAttribute("pick")}
-                    aria-label={`Color of ${task}: ${colorName(value)}`}
+                    aria-label={t("profile.colorOf", { task, colorName: t.schema(colorName(value)) })}
                     className={cn(
                         "inline-flex h-8 items-center gap-2 rounded-md border bg-background px-2 text-xs outline-none transition-colors hover:bg-muted/50 focus-visible:border-tone-ring focus-visible:ring-2 focus-visible:ring-tone-ring/50",
                         open && "border-tone ring-2 ring-tone/25"
@@ -94,13 +97,13 @@ export function ColorPicker({ task, value, onChange, theme }: ColorPickerProps) 
             </PopoverTrigger>
             <PopoverContent tone="pick" align="end" className="w-80 overflow-hidden p-0">
                 <DialogHead tone="pick" icon={Palette} className="px-4 py-3">
-                    <p className="text-sm font-semibold">Color of {task}</p>
-                    <p className={dialogNoteClass("pick")}>Both themes, one pick</p>
+                    <p className="text-sm font-semibold">{t("profile.colorOfColorPicker")} {task}</p>
+                    <p className={dialogNoteClass("pick")}>{t("profile.bothThemesOnePick")}</p>
                 </DialogHead>
                 <div className="grid gap-3 p-4">
                     <div>
-                        <p className="mb-2 text-xs font-medium text-muted-foreground">Colors</p>
-                        <div role="radiogroup" aria-label={`Color of ${task}`} className="grid grid-cols-8 gap-2">
+                        <p className="mb-2 text-xs font-medium text-muted-foreground">{t("common.colors")}</p>
+                        <div role="radiogroup" aria-label={t("profile.colorOfColorPickerAlt", { task })} className="grid grid-cols-8 gap-2">
                             {COLOR_FAMILY_NAMES.map((family) => {
                                 const picked = value === family;
                                 return (
@@ -109,8 +112,8 @@ export function ColorPicker({ task, value, onChange, theme }: ColorPickerProps) 
                                         type="button"
                                         role="radio"
                                         aria-checked={picked}
-                                        aria-label={colorName(family)}
-                                        title={colorName(family)}
+                                        aria-label={t.schema(colorName(family))}
+                                        title={t.schema(colorName(family))}
                                         onClick={() => {
                                             setOwn("");
                                             onChange(family);
@@ -126,13 +129,13 @@ export function ColorPicker({ task, value, onChange, theme }: ColorPickerProps) 
                         </div>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor={ownId} className="text-xs text-muted-foreground">Your own</Label>
+                        <Label htmlFor={ownId} className="text-xs text-muted-foreground">{t("common.yourOwn")}</Label>
                         <div className="flex items-center gap-2">
                             <button
                                 type="button"
                                 aria-expanded={free}
-                                aria-label={free ? "Hide the color field" : "Pick any color"}
-                                title={free ? "Hide the color field" : "Pick any color"}
+                                aria-label={free ? t("profile.hideTheColorField") : t("profile.pickAnyColor")}
+                                title={free ? t("profile.hideTheColorField") : t("profile.pickAnyColor")}
                                 onClick={() => setFree((shown) => !shown)}
                                 className="size-9 shrink-0 rounded-md shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-raised"
                                 style={{ backgroundColor: current }}
@@ -156,8 +159,8 @@ export function ColorPicker({ task, value, onChange, theme }: ColorPickerProps) 
                         )}
                     </div>
                     <div className="grid gap-1">
-                        <ContrastLine label={`On white ${shades.light}`} color={shades.light} surface={THEME_SURFACES.light} />
-                        <ContrastLine label={`In the dark theme ${shades.dark}`} color={shades.dark} surface={THEME_SURFACES.dark} />
+                        <ContrastLine label={t("profile.onWhite", { light: shades.light })} color={shades.light} surface={THEME_SURFACES.light} />
+                        <ContrastLine label={t("profile.inTheDarkTheme", { dark: shades.dark })} color={shades.dark} surface={THEME_SURFACES.dark} />
                     </div>
                 </div>
             </PopoverContent>

@@ -66,7 +66,7 @@ describe("what the job reads", () => {
         );
 
         expect(groups.map((group) => group.volumes.map((entry) => entry.name))).toEqual([["immich_pgdata"], ["nextcloud_config", "nextcloud_html"], ["portainer_data"]]);
-        expect(groups.map(groupText)).toEqual(["Stops immich_postgres", "Stops nextcloud-cron-1 and nextcloud-app-1", "Read while in use, nothing stops"]);
+        expect(groups.map((group) => groupText(group))).toEqual(["Stops immich_postgres", "Stops nextcloud-cron-1 and nextcloud-app-1", "Read while in use, nothing stops"]);
         expect(planSummary(groups, () => 1024 ** 3, () => "3 GB")).toBe("4 volumes · 3 GB · 3 running containers stop, one group at a time");
     });
 
@@ -79,7 +79,7 @@ describe("what the job reads", () => {
             (name) => byName.get(name),
         );
 
-        expect(groups.map(groupText)).toEqual(["wiki-db-1 is stopped and stays stopped", "No container mounts it"]);
+        expect(groups.map((group) => groupText(group))).toEqual(["wiki-db-1 is stopped and stays stopped", "No container mounts it"]);
         expect(planSummary(groups, (name) => (name === "wiki_db" ? 88 : undefined), String)).toBe("2 volumes · no container stops");
     });
 });

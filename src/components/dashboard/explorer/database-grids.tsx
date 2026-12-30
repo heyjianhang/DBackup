@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,7 @@ export function RowsGrid({ columns, rows, sort, onSort }: {
     sort: RowSort | null;
     onSort: (column: string) => void;
 }) {
+    const t = useTranslations();
     return (
         <Grid
             head={columns.map((column) => {
@@ -56,7 +58,7 @@ export function RowsGrid({ columns, rows, sort, onSort }: {
                             onClick={() => onSort(column.name)}
                             className="flex items-center gap-1.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                         >
-                            {column.primaryKey && <span className="text-[10px] font-bold text-warning" title="Primary key">PK</span>}
+                            {column.primaryKey && <span className="text-[10px] font-bold text-warning" title={t("explorer.primaryKey")}>{t("explorer.pK")}</span>}
                             <span className="font-medium text-foreground">{column.name}</span>
                             <span className="text-xs font-normal text-muted-foreground">{column.dataType}</span>
                             <SortIcon className={cn("size-3 shrink-0", !sorted && "opacity-40")} aria-hidden="true" />
@@ -84,13 +86,14 @@ export function RowsGrid({ columns, rows, sort, onSort }: {
 
 /** The keys of a Redis database with their type and time to live. */
 export function RedisKeys({ rows }: { rows: Record<string, unknown>[] }) {
+    const t = useTranslations();
     return (
         <Grid
             head={(
                 <>
-                    <TableHead className={HEAD}>Key</TableHead>
-                    <TableHead className={cn(HEAD, "w-28")}>Type</TableHead>
-                    <TableHead className={cn(HEAD, "w-28 text-right")}>Time to live</TableHead>
+                    <TableHead className={HEAD}>{t("common.key")}</TableHead>
+                    <TableHead className={cn(HEAD, "w-28")}>{t("common.type")}</TableHead>
+                    <TableHead className={cn(HEAD, "w-28 text-right")}>{t("explorer.timeToLive")}</TableHead>
                 </>
             )}
         >
@@ -107,19 +110,20 @@ export function RedisKeys({ rows }: { rows: Record<string, unknown>[] }) {
 
 /** The columns of a table as the server describes them, or the fields found in the documents of a collection. */
 export function SchemaTable({ columns }: { columns: ColumnInfo[] }) {
+    const t = useTranslations();
     const [search, setSearch] = useState("");
     const term = search.trim().toLowerCase();
     const shown = term ? columns.filter((column) => column.name.toLowerCase().includes(term) || column.dataType.toLowerCase().includes(term)) : columns;
     return (
         <>
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search columns" aria-label="Search columns" className="h-8 max-w-64" />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("explorer.searchColumns")} aria-label={t("explorer.searchColumns")} className="h-8 max-w-64" />
             <Grid
                 head={(
                     <>
-                        <TableHead className={HEAD}>Column</TableHead>
-                        <TableHead className={HEAD}>Type</TableHead>
-                        <TableHead className={cn(HEAD, "w-24")}>Nullable</TableHead>
-                        <TableHead className={HEAD}>Default</TableHead>
+                        <TableHead className={HEAD}>{t("explorer.column")}</TableHead>
+                        <TableHead className={HEAD}>{t("common.type")}</TableHead>
+                        <TableHead className={cn(HEAD, "w-24")}>{t("explorer.nullable")}</TableHead>
+                        <TableHead className={HEAD}>{t("common.default")}</TableHead>
                     </>
                 )}
             >
@@ -128,17 +132,17 @@ export function SchemaTable({ columns }: { columns: ColumnInfo[] }) {
                         <TableCell className="font-mono text-xs">
                             <span className="inline-flex items-center gap-1.5">
                                 {column.name}
-                                {column.primaryKey && <span className="text-[10px] font-bold text-warning">PK</span>}
+                                {column.primaryKey && <span className="text-[10px] font-bold text-warning">{t("explorer.pK")}</span>}
                             </span>
                         </TableCell>
                         <TableCell className="font-mono text-xs text-muted-foreground">{column.dataType}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{column.nullable === undefined ? "-" : column.nullable ? "Yes" : "No"}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{column.nullable === undefined ? "-" : column.nullable ? t("explorer.yes") : t("explorer.no")}</TableCell>
                         <TableCell className="max-w-xs truncate font-mono text-xs text-muted-foreground">{column.defaultValue ?? "-"}</TableCell>
                     </TableRow>
                 ))}
                 {shown.length === 0 && (
                     <TableRow>
-                        <TableCell colSpan={4} className="py-6 text-center text-sm text-muted-foreground">No column matches the search.</TableCell>
+                        <TableCell colSpan={4} className="py-6 text-center text-sm text-muted-foreground">{t("explorer.noColumnMatchesTheSearch")}</TableCell>
                     </TableRow>
                 )}
             </Grid>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { removeAssignmentRule } from "@/app/actions/tenant/database-assignments";
@@ -24,6 +25,7 @@ interface RuleRemoveDialogProps {
  * backups of them made while the rule gave them, like after an assignment ended.
  */
 export function RuleRemoveDialog({ serverId, rule, data, onClose, onRemoved }: RuleRemoveDialogProps) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
     const losses = useMemo(() => ruleLosses(data, rule.id, new Date()), [data, rule.id]);
 
@@ -35,11 +37,11 @@ export function RuleRemoveDialog({ serverId, rule, data, onClose, onRemoved }: R
                 toast.error(result.error);
                 return;
             }
-            toast.success(`The rule ${rule.pattern} is removed`, { description: `${rule.tenantName} keeps the backups of its time and gets no new ones.` });
+            toast.success(t("explorer.theRuleIsRemoved", { pattern: rule.pattern }), { description: t("explorer.keepsTheBackupsOfItsTime", { tenantName: rule.tenantName }) });
             onRemoved();
         } catch (error: unknown) {
             log.warn("Removing a rule failed", { ruleId: rule.id }, wrapError(error));
-            toast.error("The rule could not be removed.");
+            toast.error(t("explorer.theRuleCouldNotBeRemoved"));
         } finally {
             setPending(false);
         }
@@ -50,10 +52,10 @@ export function RuleRemoveDialog({ serverId, rule, data, onClose, onRemoved }: R
             open
             onOpenChange={(open) => !open && onClose()}
             destructive
-            title={`Remove the rule ${rule.pattern}?`}
-            note="Cannot be undone"
-            description={`${rule.tenantName} loses the databases this rule gives it from now on and keeps the backups made while the rule gave them. A database assigned by name stays where it is.`}
-            confirmLabel="Remove rule"
+            title={t("explorer.removeTheRule", { pattern: rule.pattern })}
+            note={t("restore.undo")}
+            description={t("explorer.losesTheDatabasesThisRuleGives", { tenantName: rule.tenantName })}
+            confirmLabel={t("explorer.removeRule")}
             isPending={pending}
             onConfirm={() => void remove()}
         >
@@ -62,11 +64,11 @@ export function RuleRemoveDialog({ serverId, rule, data, onClose, onRemoved }: R
                     size="small"
                     items={losses.map((loss) => ({
                         name: loss.name,
-                        detail: loss.next ? `goes to ${loss.next.tenantName}, rule ${loss.next.pattern}` : "goes to nobody else",
+                        detail: loss.next ? t("explorer.goesToRule", { tenantName: loss.next.tenantName, pattern: loss.next.pattern }) : t("explorer.goesToNobodyElse"),
                     }))}
                 />
             ) : (
-                <p className="text-sm text-muted-foreground">It gives no database of the server now. Backups it gave before stay with {rule.tenantName}.</p>
+                <p className="text-sm text-muted-foreground">{t("explorer.itGivesNoDatabaseOfThe")} {rule.tenantName}.</p>
             )}
         </ConfirmDialog>
     );

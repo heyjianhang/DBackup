@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Globe } from "lucide-react";
 import { MemberFaces } from "@/components/dashboard/groups/group-cells";
 import { PlatformGroupTile } from "@/components/dashboard/platform/platform-group-cells";
@@ -14,24 +15,25 @@ import type { PlatformPeople } from "@/services/user/platform-people";
  * every instance with one tenant.
  */
 export function PlatformPeoplePart({ tenantName, className }: { tenantName: string | null; className?: string }) {
+    const t = useTranslations();
     const { model } = usePageModel<PlatformPeople>("/api/users/platform-people", "The people of the platform could not be loaded.");
     if (!model || model.groups.length === 0) return null;
     const people = new Set(model.groups.flatMap((group) => group.members.map((member) => member.id))).size;
 
     return (
-        <section className={cn("min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm", className)} aria-label="Through the platform">
+        <section className={cn("min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm", className)} aria-label={t("users.throughThePlatform")}>
             <div className="flex flex-col gap-1 border-b px-4 py-3 sm:flex-row sm:items-start sm:justify-between md:px-5">
                 <div className="min-w-0">
                     <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase">
                         <Globe className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                        Through the platform
+                        {t("users.throughThePlatform")}
                     </h2>
                     <p className="mt-0.5 text-sm text-muted-foreground">
-                        They open {tenantName ?? "this tenant"} without being members. Read only here, given under Platform, Users & Groups.
+                        {t("users.theyOpen")} {tenantName ?? t("users.thisTenant")} {t("users.withoutBeingMembersReadOnlyHere")}
                     </p>
                 </div>
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {people} {people === 1 ? "person" : "people"} of {model.home}
+                    {people} {t.unit(people, "person", "people")} {t("common.of")} {model.home}
                 </span>
             </div>
             <ul className="divide-y">
@@ -40,7 +42,7 @@ export function PlatformPeoplePart({ tenantName, className }: { tenantName: stri
                         <PlatformGroupTile group={group} />
                         <div className="min-w-0">
                             <p className="truncate text-sm font-medium">{group.name}</p>
-                            <p className="truncate text-xs text-muted-foreground">platform group</p>
+                            <p className="truncate text-xs text-muted-foreground">{t("common.platformGroup")}</p>
                         </div>
                         <MemberFaces members={group.members.map((member) => ({ ...member, isYou: false }))} className="col-start-2 md:col-start-auto" />
                         <p className="col-start-2 truncate text-sm md:col-start-auto" title={group.line}>{group.line}</p>

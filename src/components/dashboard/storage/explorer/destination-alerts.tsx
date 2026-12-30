@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Bell, Loader2, Pencil } from "lucide-react";
@@ -33,31 +35,32 @@ interface AlertLine {
     tone: "warning" | "destructive";
 }
 
-function linesOf(alerts: DestinationAlerts): AlertLine[] {
+function linesOf(alerts: DestinationAlerts, t = english): AlertLine[] {
     return [
         // The spike compares every measurement with the one before it, and a shrinking destination counts too.
-        { name: "Usage spike", rule: `A change of more than ${alerts.usageSpike.percent} % between two measurements`, ...alerts.usageSpike, tone: "warning" },
-        { name: "Storage limit", rule: alerts.storageLimit.bytes > 0 ? `Above ${formatBytes(alerts.storageLimit.bytes)}` : "No limit set", ...alerts.storageLimit, tone: "warning" },
-        { name: "Missing backup", rule: `Nothing new for ${alerts.missingBackup.hours} hours`, ...alerts.missingBackup, tone: "destructive" },
+        { name: t("backups.usageSpike"), rule: t("backups.aChangeOfMoreThanBetween", { percent: alerts.usageSpike.percent }), ...alerts.usageSpike, tone: "warning" },
+        { name: t("common.storageLimit"), rule: alerts.storageLimit.bytes > 0 ? t("backups.aboveDestinationAlerts", { size: formatBytes(alerts.storageLimit.bytes) }) : t("backups.noLimitSet"), ...alerts.storageLimit, tone: "warning" },
+        { name: t("common.missingBackup"), rule: t("backups.nothingNewForHours", { hours: alerts.missingBackup.hours }), ...alerts.missingBackup, tone: "destructive" },
     ];
 }
 
 /** The three alerts of a destination with what they watch and whether they fire, beside its storage history. */
 export function DestinationAlertsCard({ destination, onEdit }: { destination: ExplorerDestination; onEdit?: () => void }) {
-    const lines = linesOf(destination.alerts);
+    const t = useTranslations();
+    const lines = linesOf(destination.alerts, t);
     const on = lines.filter((line) => line.enabled).length;
     const active = lines.filter((line) => line.enabled && line.active).length;
     return (
         <section className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground shadow-sm md:p-5">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <h3 className="font-semibold">Alerts</h3>
-                    <p className="text-sm text-muted-foreground">{on === 0 ? "None on" : `${on} on, ${active === 0 ? "none" : active} active`}</p>
+                    <h3 className="font-semibold">{t("backups.alerts")}</h3>
+                    <p className="text-sm text-muted-foreground">{on === 0 ? t("common.noneOn") : t("backups.onActive", { on, detail: active === 0 ? "none" : active })}</p>
                 </div>
                 {onEdit && (
                     <Button variant="outline" size="sm" onClick={onEdit}>
                         <Pencil />
-                        Edit
+                        {t("common.edit")}
                     </Button>
                 )}
             </div>
@@ -77,7 +80,7 @@ export function DestinationAlertsCard({ destination, onEdit }: { destination: Ex
                             {line.enabled && (
                                 <span className={cn("size-1.5 rounded-full", line.active ? (line.tone === "destructive" ? "bg-destructive" : "bg-warning") : "bg-success")} aria-hidden="true" />
                             )}
-                            {!line.enabled ? "Off" : line.active ? "Active" : "All well"}
+                            {!line.enabled ? t("common.off") : line.active ? t("common.active") : t("backups.allWell")}
                         </span>
                     </li>
                 ))}
@@ -106,6 +109,7 @@ export function DestinationAlertsDialog({ destination, open, onOpenChange, onSav
 }
 
 function AlertsForm({ destination, onClose, onSaved }: { destination: ExplorerDestination; onClose: () => void; onSaved: () => void }) {
+    const t = useTranslations();
     const { usageSpike, storageLimit, missingBackup } = destination.alerts;
     const [spikeOn, setSpikeOn] = useState(usageSpike.enabled);
     const [percent, setPercent] = useState(usageSpike.percent);
@@ -127,10 +131,10 @@ function AlertsForm({ destination, onClose, onSaved }: { destination: ExplorerDe
                 missingBackupHours: hours,
             });
             if (!result.success) {
-                toast.error(result.error ?? "The alerts could not be saved");
+                toast.error(result.error ?? t("backups.theAlertsCouldNotBeSaved"));
                 return;
             }
-            toast.success(`Alerts of ${destination.name} saved`);
+            toast.success(t("backups.alertsOfSaved", { name: destination.name }));
             onSaved();
             onClose();
         } finally {
@@ -141,18 +145,18 @@ function AlertsForm({ destination, onClose, onSaved }: { destination: ExplorerDe
     return (
         <>
             <DialogHead tone="edit" icon={Bell}>
-                <DialogTitle className="text-base">Alerts of {destination.name}</DialogTitle>
-                <DialogDescription className="text-xs font-medium text-tone">A notification goes out when one fires</DialogDescription>
+                <DialogTitle className="text-base">{t("backups.alertsOf")} {destination.name}</DialogTitle>
+                <DialogDescription className="text-xs font-medium text-tone">{t("backups.aNotificationGoesOutWhenOne")}</DialogDescription>
             </DialogHead>
             <div className="divide-y px-5 py-1">
-                <Setting title="Usage spike" note="When its size grows or shrinks by more than" on={spikeOn} onToggle={setSpikeOn}>
-                    <NumberStepper value={percent} onValueChange={setPercent} min={1} max={1000} disabled={!spikeOn} aria-label="Change in percent" decrementLabel="Less" incrementLabel="More" />
-                    <span className="text-sm text-muted-foreground">% between two measurements</span>
+                <Setting title={t("backups.usageSpike")} note={t("backups.whenItsSizeGrowsOrShrinks")} on={spikeOn} onToggle={setSpikeOn}>
+                    <NumberStepper value={percent} onValueChange={setPercent} min={1} max={1000} disabled={!spikeOn} aria-label={t("backups.changeInPercent")} decrementLabel={t("common.less")} incrementLabel={t("common.morePasswordsPart")} />
+                    <span className="text-sm text-muted-foreground">{t("backups.betweenTwoMeasurements")}</span>
                 </Setting>
-                <Setting title="Storage limit" note="When it stores more than" on={limitOn} onToggle={setLimitOn}>
-                    <NumberStepper value={limit.value} onValueChange={(value) => setLimit({ ...limit, value })} min={1} max={100_000} disabled={!limitOn} aria-label="Limit" decrementLabel="Less" incrementLabel="More" />
+                <Setting title={t("common.storageLimit")} note={t("backups.whenItStoresMoreThan")} on={limitOn} onToggle={setLimitOn}>
+                    <NumberStepper value={limit.value} onValueChange={(value) => setLimit({ ...limit, value })} min={1} max={100_000} disabled={!limitOn} aria-label={t("backups.limit")} decrementLabel={t("common.less")} incrementLabel={t("common.morePasswordsPart")} />
                     <Select value={limit.unit} onValueChange={(unit) => setLimit({ ...limit, unit: unit as Unit })} disabled={!limitOn}>
-                        <SelectTrigger className="h-9 w-20" aria-label="Unit">
+                        <SelectTrigger className="h-9 w-20" aria-label={t("backups.unit")}>
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -160,16 +164,16 @@ function AlertsForm({ destination, onClose, onSaved }: { destination: ExplorerDe
                         </SelectContent>
                     </Select>
                 </Setting>
-                <Setting title="Missing backup" note="When nothing new arrives for" on={missingOn} onToggle={setMissingOn}>
-                    <NumberStepper value={hours} onValueChange={setHours} min={1} max={8760} disabled={!missingOn} aria-label="Hours" decrementLabel="Fewer hours" incrementLabel="More hours" />
-                    <span className="text-sm text-muted-foreground">hours</span>
+                <Setting title={t("common.missingBackup")} note={t("backups.whenNothingNewArrivesFor")} on={missingOn} onToggle={setMissingOn}>
+                    <NumberStepper value={hours} onValueChange={setHours} min={1} max={8760} disabled={!missingOn} aria-label={t("backups.hours")} decrementLabel={t("backups.fewerHours")} incrementLabel={t("backups.moreHours")} />
+                    <span className="text-sm text-muted-foreground">{t("common.hours")}</span>
                 </Setting>
             </div>
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
-                <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+                <Button variant="outline" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
                 <Button onClick={() => void save()} disabled={saving}>
                     {saving && <Loader2 className="animate-spin" />}
-                    Save alerts
+                    {t("backups.saveAlerts")}
                 </Button>
             </div>
         </>

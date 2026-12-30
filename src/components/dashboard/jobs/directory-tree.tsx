@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, ChevronDown, Folder, HardDrive } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -41,9 +42,10 @@ const PICKED_ROW = "bg-tone-control/5 hover:bg-tone-control/10 dark:bg-tone-cont
 
 /** Rows of the width of folder names, while a level loads. */
 function LoadingRows({ indent, count = 2 }: { indent: number; count?: number }) {
+    const t = useTranslations();
     return (
         <div className="space-y-2 py-2" style={{ paddingLeft: indent }} aria-busy="true">
-            <span className="sr-only">Loading the folders</span>
+            <span className="sr-only">{t("jobs.loadingTheFolders")}</span>
             {Array.from({ length: count }, (_, index) => <Skeleton key={index} className={cn("h-4", index % 2 ? "w-28" : "w-40")} />)}
         </div>
     );
@@ -78,6 +80,7 @@ export function DirectoryTree({
     rows,
     onRowsChange,
 }: DirectoryTreeProps) {
+    const t = useTranslations();
     const [nodesByKey, setNodesByKey] = useState<Map<string, TreeNodeInfo>>(new Map());
     const [childrenByKey, setChildrenByKey] = useState<Map<string, string[] | "loading">>(new Map());
     const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
@@ -88,12 +91,12 @@ export function DirectoryTree({
             const res = await fetch(`/api/adapters/${encodeURIComponent(configId)}/browse?path=${encodeURIComponent(parentKey)}`);
             const json = await res.json();
             if (!json.success) {
-                toast.error(json.error || "The folders could not be loaded.");
+                toast.error(json.error || t("jobs.theFoldersCouldNotBeLoaded"));
                 setChildrenByKey((prev) => new Map(prev).set(parentKey, []));
                 return [];
             }
             if (json.supported === false) {
-                toast.error("This connection cannot list its folders.");
+                toast.error(t("jobs.thisConnectionCannotListItsFolders"));
                 setChildrenByKey((prev) => new Map(prev).set(parentKey, []));
                 return [];
             }
@@ -106,11 +109,11 @@ export function DirectoryTree({
             setChildrenByKey((prev) => new Map(prev).set(parentKey, entries.map((e) => e.path)));
             return entries;
         } catch {
-            toast.error("The folders could not be loaded.");
+            toast.error(t("jobs.theFoldersCouldNotBeLoaded"));
             setChildrenByKey((prev) => new Map(prev).set(parentKey, []));
             return [];
         }
-    }, [configId]);
+    }, [configId, t]);
 
     // On mount: load the root level, then auto-expand down to every existing row's path (and to
     // each of its structural exclude entries) so an existing selection renders checked immediately.
@@ -254,7 +257,7 @@ export function DirectoryTree({
                         className="shrink-0 rounded p-0.5 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                         onClick={() => handleExpandToggle(key)}
                         aria-expanded={expanded}
-                        aria-label={`${expanded ? "Close" : "Open"} ${info.name}`}
+                        aria-label={`${expanded ? t("common.close") : t("common.open")} ${info.name}`}
                     >
                         {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                     </button>
@@ -262,7 +265,7 @@ export function DirectoryTree({
                         className="size-4.5"
                         checked={state === "indeterminate" ? "indeterminate" : state === "checked"}
                         onCheckedChange={() => toggleNode(key)}
-                        aria-label={`Back up ${info.name}`}
+                        aria-label={t("jobs.backUp", { name: info.name })}
                     />
                     <Folder className="size-4.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate text-sm">{info.name}</span>
@@ -274,7 +277,7 @@ export function DirectoryTree({
                         kids.map((childKey) => renderNode(childKey, depth + 1))
                     ) : (
                         <div style={{ paddingLeft: (depth + 1) * 24 + 8 }} className="py-1.5 text-xs text-muted-foreground">
-                            No subfolders
+                            {t("jobs.noSubfolders")}
                         </div>
                     )
                 )}
@@ -291,10 +294,10 @@ export function DirectoryTree({
                 className="size-4.5"
                 checked={rootState === "indeterminate" ? "indeterminate" : rootState === "checked"}
                 onCheckedChange={toggleRoot}
-                aria-label="Back up everything"
+                aria-label={t("jobs.backUpEverything")}
             />
             <HardDrive className="size-4.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="min-w-0 flex-1 text-sm font-medium">Back up everything at the root of this connection</span>
+            <span className="min-w-0 flex-1 text-sm font-medium">{t("jobs.backUpEverythingAtTheRoot")}</span>
         </div>
     );
 
@@ -315,7 +318,7 @@ export function DirectoryTree({
             <div>
                 {rootRow}
                 <div className="py-8 text-center text-sm text-muted-foreground">
-                    No folders at the root of this connection.
+                    {t("jobs.noFoldersAtTheRootOf")}
                 </div>
             </div>
         );

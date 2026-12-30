@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -13,7 +14,10 @@ import { platformTenantNames } from "@/services/user/groups-model";
 import { getTablePreferences, getViewMode } from "@/services/user/preference-service";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Users & Groups of the platform" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("platform.usersGroupsOfThePlatform") };
+}
 
 /**
  * Users & Groups under Platform: every account of the instance once with its tenants, its group in
@@ -23,6 +27,7 @@ export const metadata: Metadata = { title: "Users & Groups of the platform" };
  * tenant, or for someone of a platform group of some tenants the tenants it reaches.
  */
 export default async function PlatformUsersPage() {
+    const t = await getTranslations();
     const viewer = await getViewer();
     // The login lives on the root page, there is no /login.
     if (!viewer) redirect("/");
@@ -42,7 +47,7 @@ export default async function PlatformUsersPage() {
     return (
         <div className="space-y-4 md:space-y-6">
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">Users & Groups of the platform</h1>
+            <h1 className="sr-only">{t("platform.usersGroupsOfThePlatform")}</h1>
             <Suspense fallback={null}>
                 <TenantNamesProvider names={tenantNames}>
                     <PlatformUsersClient

@@ -1,10 +1,12 @@
+import { english, localized } from "@/i18n/translate";
 import type { TemplateChannelConnection } from "@/services/templates/notification-template-service";
 
 /** The runs a notification can go out after, in the order every list shows them. */
 export const OUTCOMES = ["SUCCESS", "PARTIAL", "FAILED"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
-export const OUTCOME_LABELS: Record<Outcome, string> = { SUCCESS: "Succeeded", PARTIAL: "Partial", FAILED: "Failed" };
+export const localizedOutcomeLabels = localized<Record<Outcome, string>>((t) => ({ SUCCESS: t("common.succeeded"), PARTIAL: t("run.partial"), FAILED: t("run.failed") }));
+export const OUTCOME_LABELS = localizedOutcomeLabels(english);
 
 /** The status color of each run, for its dot and its chip. */
 export const OUTCOME_DOTS: Record<Outcome, string> = { SUCCESS: "bg-success", PARTIAL: "bg-warning", FAILED: "bg-destructive" };
@@ -81,36 +83,36 @@ export function listenersOf(templates: NotificationTemplateItem[], direct: Templ
     return [...byChannel.values()].filter((listener) => OUTCOMES.some((outcome) => listener.messages[outcome] > 0));
 }
 
-function channels(count: number): string {
-    return count === 1 ? "1 channel hears" : `${count} channels hear`;
+function channels(count: number, t = english): string {
+    return count === 1 ? t("templates.1ChannelHears") : t("templates.channelsHear", { count });
 }
 
 /** What a run tells, led by the failed one, which matters most: "After a failed run 2 channels hear about it, after a successful one 1." */
-export function summaryOf(listeners: Listener[]): { text: string; silentFailure: boolean } {
+export function summaryOf(listeners: Listener[], t = english): { text: string; silentFailure: boolean } {
     const count = (outcome: Outcome) => listeners.filter((listener) => listener.messages[outcome] > 0).length;
     const failed = count("FAILED");
     const succeeded = count("SUCCESS");
-    if (failed === 0) return { text: "Nobody hears about a failed run.", silentFailure: true };
-    return { text: `After a failed run ${channels(failed)} about it, after a successful one ${succeeded === 0 ? "nobody" : succeeded}.`, silentFailure: false };
+    if (failed === 0) return { text: t("templates.nobodyHearsAboutAFailedRun"), silentFailure: true };
+    return { text: t("templates.afterAFailedRunAboutIt", { channels: channels(failed, t), detail: succeeded === 0 ? "nobody" : succeeded }), silentFailure: false };
 }
 
-const RUN_WORDS: Record<Outcome, string> = { SUCCESS: "successful", PARTIAL: "partial", FAILED: "failed" };
+const localizedRunWords = localized<Record<Outcome, string>>((t) => ({ SUCCESS: t("templates.successful"), PARTIAL: "partial", FAILED: "failed" }));
 const COUNT_WORDS = ["no", "one", "two", "three", "four", "five"];
 
 /** "a failed run", "partial and failed runs" or "every run". */
-export function runsPhrase(outcomes: Outcome[]): string {
-    if (outcomes.length === OUTCOMES.length) return "every run";
-    if (outcomes.length === 1) return `a ${RUN_WORDS[outcomes[0]]} run`;
-    return `${outcomes.map((outcome) => RUN_WORDS[outcome]).join(" and ")} runs`;
+export function runsPhrase(outcomes: Outcome[], t = english): string {
+    if (outcomes.length === OUTCOMES.length) return t("templates.everyRun");
+    if (outcomes.length === 1) return t("templates.aRun", { value: localizedRunWords(t)[outcomes[0]] });
+    return t("common.runsJobsTimeline", { slots: outcomes.map((outcome) => localizedRunWords(t)[outcome]).join(t("common.and")) });
 }
 
 /** Why a channel gets the same news more than once: "#ops is in Ops alerts and Team chat, so it gets two messages after a failed run." */
-export function repeatsOf(listeners: Listener[]): { configId: string; text: string }[] {
+export function repeatsOf(listeners: Listener[], t = english): { configId: string; text: string }[] {
     return listeners.flatMap((listener) => {
         const twice = OUTCOMES.filter((outcome) => listener.messages[outcome] > 1);
         if (twice.length === 0) return [];
         const most = Math.max(...twice.map((outcome) => listener.messages[outcome]));
-        const via = listener.via.length > 1 ? `${listener.via.slice(0, -1).join(", ")} and ${listener.via[listener.via.length - 1]}` : listener.via[0];
-        return [{ configId: listener.configId, text: `${listener.name} is in ${via}, so it gets ${COUNT_WORDS[most] ?? most} messages after ${runsPhrase(twice)}.` }];
+        const via = listener.via.length > 1 ? t("common.andConnectionDeleteDialog", { value: listener.via.slice(0, -1).join(", "), value2: listener.via[listener.via.length - 1] }) : listener.via[0];
+        return [{ configId: listener.configId, text: t("templates.isInSoItGetsMessages", { name: listener.name, via, value: COUNT_WORDS[most] ?? most, runsPhrase: runsPhrase(twice, t) }) }];
     });
 }

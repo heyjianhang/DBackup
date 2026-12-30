@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId } from "react";
 import { Lock, LogIn, Mail } from "lucide-react";
 import { SwitchList, SwitchRow } from "@/components/adapter/setting-switches";
@@ -26,29 +27,30 @@ interface LoginPageWayProps {
  * that applies picked, the other locked.
  */
 function LoginPageWay({ tenant, domain, name }: LoginPageWayProps) {
+    const t = useTranslations();
     const ways = [
         {
             key: "button",
             icon: LogIn,
-            title: "As a button",
+            title: t("signin.asAButton"),
             text: tenant
-                ? "Only the providers of the platform show as buttons"
+                ? t("signin.onlyTheProvidersOfThePlatform")
                 : domain
-                  ? `For everyone, and an email of ${domain} goes straight to it`
-                  : "For everyone who opens the login page",
+                  ? t("signin.forEveryoneAndAnEmailOf", { domain })
+                  : t("signin.forEveryoneWhoOpensTheLogin"),
             on: !tenant,
         },
         {
             key: "email",
             icon: Mail,
-            title: "By the email only",
-            text: tenant ? `${domain ?? "Its domain"} signs in with ${name}, under the email field` : "Only the providers of tenants leave out the button",
+            title: t("signin.byTheEmailOnly"),
+            text: tenant ? t("signin.signsInWithUnderTheEmail", { value: domain ?? t("signin.itsDomain"), name }) : t("signin.onlyTheProvidersOfTenantsLeave"),
             on: Boolean(tenant),
         },
     ];
     return (
         <div className="space-y-2">
-            <p className="text-sm leading-none font-medium">On the login page</p>
+            <p className="text-sm leading-none font-medium">{t("signin.onTheLoginPage")}</p>
             <ul className="grid gap-2">
                 {ways.map(({ key, icon: Icon, title, text, on }) => (
                     <li key={key} className={cn("flex items-start gap-3 rounded-lg border px-3 py-2.5", on ? "border-tone/30 bg-tone/12" : "text-muted-foreground")}>
@@ -57,7 +59,7 @@ function LoginPageWay({ tenant, domain, name }: LoginPageWayProps) {
                             <span className={cn("block text-sm font-medium", on && "text-foreground")}>{title}</span>
                             <span className="block text-xs text-muted-foreground">{text}</span>
                         </span>
-                        {on ? <span className="sr-only">Applies</span> : <Lock className="mt-0.5 size-3.5 shrink-0" aria-label="Does not apply" />}
+                        {on ? <span className="sr-only">{t("signin.applies")}</span> : <Lock className="mt-0.5 size-3.5 shrink-0" aria-label={t("signin.doesNotApply")} />}
                     </li>
                 ))}
             </ul>
@@ -80,10 +82,11 @@ interface WhoFieldsProps {
  * new people, as before there were tenants.
  */
 export function WhoFields({ values, set, model, adapterName, errorOf }: WhoFieldsProps) {
+    const t = useTranslations();
     const tenantFieldId = useId();
     const groupFieldId = useId();
     const multiTenant = model.tenants.length > 1;
-    const home = model.tenants.find((entry) => entry.id === HOME_TENANT_ID) ?? { id: HOME_TENANT_ID, name: "the home tenant" };
+    const home = model.tenants.find((entry) => entry.id === HOME_TENANT_ID) ?? { id: HOME_TENANT_ID, name: t("signin.theHomeTenant") };
     const tenant = values.tenantId ? model.tenants.find((entry) => entry.id === values.tenantId) ?? { id: values.tenantId, name: values.tenantId } : null;
     const landsIn = tenant ?? home;
     const groups = (model.manage?.groups ?? []).filter((group) => group.tenantId === landsIn.id);
@@ -94,15 +97,15 @@ export function WhoFields({ values, set, model, adapterName, errorOf }: WhoField
     return (
         <div className="space-y-4">
             <div>
-                <p className="text-sm font-semibold">Who signs in</p>
+                <p className="text-sm font-semibold">{t("signin.whoSignsIn")}</p>
                 <p className="text-xs text-muted-foreground">
-                    {multiTenant ? "Which tenant it belongs to, who reaches it and where new people land." : "Who reaches it and where new people land."}
+                    {multiTenant ? t("signin.whichTenantItBelongsToWho") : t("signin.whoReachesItAndWhereNew")}
                 </p>
             </div>
 
             {multiTenant && (
                 <div className="space-y-2">
-                    <Label htmlFor={tenantFieldId}>Belongs to</Label>
+                    <Label htmlFor={tenantFieldId}>{t("signin.belongsTo")}</Label>
                     <BelongsToPicker
                         id={tenantFieldId}
                         tenants={model.tenants}
@@ -116,32 +119,32 @@ export function WhoFields({ values, set, model, adapterName, errorOf }: WhoField
                     />
                     <p className="text-xs text-muted-foreground">
                         {tenant
-                            ? `Only people of ${tenant.name} sign in through it, with an email of its domain. Only platform admins change it.`
-                            : "Everyone sees it on the login page. New people land in the home tenant."}
+                            ? t("signin.onlyPeopleOfSignInThrough", { name: tenant.name })
+                            : t("signin.everyoneSeesItOnTheLogin")}
                     </p>
                 </div>
             )}
 
             <ProviderField
-                label="Email domain"
+                label={t("signin.emailDomain")}
                 value={values.domain}
                 onChange={(value) => set("domain", value)}
                 placeholder="example.com"
                 mono
                 aside={tenant ? undefined : <OptionalMark />}
                 error={errorOf("domain")}
-                description={`Someone who types an email of this domain on the login page goes straight to ${name}. A domain belongs to one provider.`}
+                description={t("signin.someoneWhoTypesAnEmailOf", { name })}
             />
 
             {multiTenant && <LoginPageWay tenant={tenant} domain={domain} name={name} />}
 
             <SwitchList>
                 <SwitchRow
-                    title="Add new people on their first sign-in"
+                    title={t("signin.addNewPeopleOnTheirFirst")}
                     description={
                         tenant
-                            ? `Without it only members of ${tenant.name} sign in through ${adapterName}.`
-                            : `Without it only people with an account in DBackup of the same email sign in through ${adapterName}.`
+                            ? t("signin.withoutItOnlyMembersOfSign", { name: tenant.name, adapterName })
+                            : t("signin.withoutItOnlyPeopleWithAn", { adapterName })
                     }
                     checked={values.allowProvisioning}
                     onCheckedChange={(checked) => set("allowProvisioning", checked)}
@@ -149,7 +152,7 @@ export function WhoFields({ values, set, model, adapterName, errorOf }: WhoField
             </SwitchList>
             {values.allowProvisioning && (
                 <div className="space-y-2">
-                    <Label htmlFor={groupFieldId}>{multiTenant ? `They land in ${landsIn.name} with the group` : "Group of new people"}</Label>
+                    <Label htmlFor={groupFieldId}>{multiTenant ? t("signin.theyLandInWithTheGroup", { name: landsIn.name }) : t("signin.groupOfNewPeople")}</Label>
                     {/* Only a platform admin changes providers, so every group of the tenant can be picked. */}
                     <GroupPicker id={groupFieldId} groups={groups} viewerPlatformAdmin allowNone={!tenant} value={values.groupId} onChange={(id) => set("groupId", id)} />
                     {errorOf("group") ? (
@@ -157,10 +160,10 @@ export function WhoFields({ values, set, model, adapterName, errorOf }: WhoField
                     ) : (
                         <p className={cn("text-xs", noGroup ? "text-warning" : "text-muted-foreground")}>
                             {noGroup
-                                ? "They sign in, but see and do nothing until someone picks a group."
+                                ? t("signin.theySignInButSeeAndSignInWhoFields")
                                 : tenant
-                                  ? `They sign in at once and reach no other tenant. An account of the domain that signs in through it for the first time joins ${tenant.name} too.`
-                                  : "They sign in at once and do what the group allows."}
+                                  ? t("signin.theySignInAtOnceAnd", { name: tenant.name })
+                                  : t("signin.theySignInAtOnceAndSignInWhoFields")}
                         </p>
                     )}
                 </div>

@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { Copy, Pencil, Star, StarOff, Trash } from "lucide-react";
 import type { BackupActionGroup } from "@/components/dashboard/storage/explorer/backup-actions";
 
@@ -27,15 +28,15 @@ interface ActionOptions {
  * Everything one template can do, as data, for the button at the end of its row, the right click
  * menu and its details. Actions the viewer may not take have no handler and are left out.
  */
-export function templateActions<T>(row: T, handlers: TemplateActionHandlers<T>, options: ActionOptions): BackupActionGroup[] {
+export function templateActions<T>(row: T, handlers: TemplateActionHandlers<T>, options: ActionOptions, t = english): BackupActionGroup[] {
     const { onEdit, onDefault, onUndefault, onDuplicate, onDelete } = handlers;
-    const { isDefault, editable = true, defaultLabel = "Make default", defaultTone = "neutral", inPanel = false } = options;
+    const { isDefault, editable = true, defaultLabel = t("templates.makeDefault"), defaultTone = "neutral", inPanel = false } = options;
     const manage = [
-        ...(onEdit && editable && !inPanel ? [{ id: "edit", label: "Edit", icon: Pencil, onSelect: () => onEdit(row), tone: "edit" as const }] : []),
+        ...(onEdit && editable && !inPanel ? [{ id: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => onEdit(row), tone: "edit" as const }] : []),
         ...(onDefault && !isDefault && !inPanel ? [{ id: "default", label: defaultLabel, icon: Star, onSelect: () => onDefault(row), tone: defaultTone }] : []),
-        ...(onUndefault && isDefault ? [{ id: "undefault", label: "Stop as default", icon: StarOff, onSelect: () => onUndefault(row), tone: "neutral" as const }] : []),
-        ...(onDuplicate ? [{ id: "duplicate", label: "Duplicate", icon: Copy, onSelect: () => onDuplicate(row), tone: "create" as const }] : []),
+        ...(onUndefault && isDefault ? [{ id: "undefault", label: t("templates.stopAsDefault"), icon: StarOff, onSelect: () => onUndefault(row), tone: "neutral" as const }] : []),
+        ...(onDuplicate ? [{ id: "duplicate", label: t("common.duplicate"), icon: Copy, onSelect: () => onDuplicate(row), tone: "create" as const }] : []),
     ];
-    const remove = onDelete ? [{ id: "delete", label: "Delete", icon: Trash, onSelect: () => onDelete(row), tone: "destructive" as const }] : [];
-    return [...(manage.length > 0 ? [{ label: "Manage", actions: manage }] : []), ...(remove.length > 0 ? [{ actions: remove }] : [])];
+    const remove = onDelete ? [{ id: "delete", label: t("common.delete"), icon: Trash, onSelect: () => onDelete(row), tone: "destructive" as const }] : [];
+    return [...(manage.length > 0 ? [{ label: t("common.manage"), actions: manage }] : []), ...(remove.length > 0 ? [{ actions: remove }] : [])];
 }

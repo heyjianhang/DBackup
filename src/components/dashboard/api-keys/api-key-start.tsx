@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Activity, ChevronRight, Download, Eye, LayoutDashboard, Lock, Play, Plus, RotateCcw, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { LevelStrip, TOTAL_PERMISSIONS } from "@/components/dashboard/groups/group-cells";
 import { Button } from "@/components/ui/button";
@@ -53,12 +54,13 @@ interface ApiKeyStartProps {
  * group of the viewer does not allow shows why and cannot be picked.
  */
 export function ApiKeyStart({ keys, viewerPermissions, onPick }: ApiKeyStartProps) {
+    const t = useTranslations();
     const viewer = new Set(viewerPermissions);
     return (
         <>
             <DialogHead tone="create" icon={Plus}>
-                <DialogTitle className="text-base">New API key</DialogTitle>
-                <DialogDescription className={dialogNoteClass("create")}>Pick the task it is for, every permission can change in the next step</DialogDescription>
+                <DialogTitle className="text-base">{t("common.newAPIKey")}</DialogTitle>
+                <DialogDescription className={dialogNoteClass("create")}>{t("apikeys.pickTheTaskItIsFor")}</DialogDescription>
             </DialogHead>
 
             <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-9rem)]">
@@ -66,14 +68,14 @@ export function ApiKeyStart({ keys, viewerPermissions, onPick }: ApiKeyStartProp
                     <button type="button" onClick={() => onPick({ kind: "custom" })} className={cn(CARD, "items-center border-dashed")}>
                         <Tile icon={SlidersHorizontal} />
                         <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium">Custom</span>
-                            <span className="block text-xs text-muted-foreground">Starts with no permission, you pick every one yourself</span>
+                            <span className="block text-sm font-medium">{t("common.custom")}</span>
+                            <span className="block text-xs text-muted-foreground">{t("common.startsWithNoPermissionYouPick")}</span>
                         </span>
                         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     </button>
 
                     <section className="space-y-2">
-                        <h3 className="text-xs font-medium text-muted-foreground">For a task</h3>
+                        <h3 className="text-xs font-medium text-muted-foreground">{t("apikeys.forATask")}</h3>
                         <div className="grid gap-2 sm:grid-cols-2">
                             {API_KEY_TEMPLATES.map((template) => {
                                 const missing = missingOf(template.permissions, viewer);
@@ -91,7 +93,7 @@ export function ApiKeyStart({ keys, viewerPermissions, onPick }: ApiKeyStartProp
                                                 <span className="flex items-baseline gap-2">
                                                     <span className="truncate text-sm font-medium">{template.label}</span>
                                                     <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-                                                        {template.permissions.length} of {TOTAL_PERMISSIONS}
+                                                        {template.permissions.length} {t("common.of")} {TOTAL_PERMISSIONS}
                                                     </span>
                                                 </span>
                                                 <span className="block text-xs text-muted-foreground">{template.description}</span>
@@ -99,7 +101,7 @@ export function ApiKeyStart({ keys, viewerPermissions, onPick }: ApiKeyStartProp
                                                 {missing.length > 0 && (
                                                     <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                                                         <Lock className="size-3 shrink-0" aria-hidden="true" />
-                                                        Your group may not {listWords(missing)}
+                                                        {t("apikeys.yourGroupMayNot")} {listWords(missing)}
                                                     </span>
                                                 )}
                                             </span>
@@ -113,17 +115,17 @@ export function ApiKeyStart({ keys, viewerPermissions, onPick }: ApiKeyStartProp
 
                     {keys.length > 0 && (
                         <section className="space-y-2">
-                            <h3 className="text-xs font-medium text-muted-foreground">Copy a key</h3>
+                            <h3 className="text-xs font-medium text-muted-foreground">{t("apikeys.copyAKey")}</h3>
                             <div className="space-y-1">
                                 {keys.map((key) => (
                                     <button key={key.id} type="button" onClick={() => onPick({ kind: "copy", key })} className={cn(CARD, "items-center border-transparent px-2 py-2")}>
                                         <KeyTile />
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate text-sm font-medium">{key.name}</span>
-                                            <span className="block truncate text-xs text-muted-foreground">{keyLine(key)}</span>
+                                            <span className="block truncate text-xs text-muted-foreground">{keyLine(key, t)}</span>
                                         </span>
                                         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                            {key.effective.length} of {TOTAL_PERMISSIONS}
+                                            {key.effective.length} {t("common.of")} {TOTAL_PERMISSIONS}
                                         </span>
                                         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                     </button>
@@ -135,9 +137,9 @@ export function ApiKeyStart({ keys, viewerPermissions, onPick }: ApiKeyStartProp
             </ScrollArea>
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-between gap-3")}>
-                <span className="text-xs text-muted-foreground">Step 1 of 2</span>
+                <span className="text-xs text-muted-foreground">{t("common.step1Of2")}</span>
                 <DialogClose asChild>
-                    <Button variant="outline" size="sm">Cancel</Button>
+                    <Button variant="outline" size="sm">{t("common.cancel")}</Button>
                 </DialogClose>
             </div>
         </>

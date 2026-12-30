@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type * as React from "react";
 import { ArrowLeftRight, BarChart3, Building2, Copy, Pencil, SearchCode, Share2, Trash } from "lucide-react";
 import type { Tone } from "@/components/ui/tone";
@@ -50,28 +51,28 @@ export function connectionActions({
     onShare,
     onDelete,
     busy = false,
-}: ConnectionActionHandlers): ConnectionActionGroup[] {
+}: ConnectionActionHandlers, t = english): ConnectionActionGroup[] {
     const inspect: ConnectionAction[] = [
-        ...(onExplore ? [{ id: "explore", label: "Explore databases", icon: SearchCode, onSelect: onExplore, tone: "neutral" as const }] : []),
-        ...(onHistory ? [{ id: "history", label: "Storage history", icon: BarChart3, onSelect: onHistory, tone: "neutral" as const }] : []),
+        ...(onExplore ? [{ id: "explore", label: t("adapter.exploreDatabases"), icon: SearchCode, onSelect: onExplore, tone: "neutral" as const }] : []),
+        ...(onHistory ? [{ id: "history", label: t("common.storageHistory"), icon: BarChart3, onSelect: onHistory, tone: "neutral" as const }] : []),
     ];
     const manage: ConnectionAction[] = [
         ...(openInTenant ? [{ id: "open-in-tenant", label: openInTenant.label, icon: Building2, onSelect: openInTenant.onSelect, tone: "neutral" as const }] : []),
-        ...(onEdit ? [{ id: "edit", label: "Edit", icon: Pencil, onSelect: onEdit, tone: "edit" as const }] : []),
-        ...(onShare ? [{ id: "share", label: "Share with tenants", icon: Share2, onSelect: onShare, tone: "edit" as const }] : []),
+        ...(onEdit ? [{ id: "edit", label: t("common.edit"), icon: Pencil, onSelect: onEdit, tone: "edit" as const }] : []),
+        ...(onShare ? [{ id: "share", label: t("adapter.shareWithTenants"), icon: Share2, onSelect: onShare, tone: "edit" as const }] : []),
         // Both add a new connection, a copy or the same one in the other role.
-        ...(onClone ? [{ id: "clone", label: "Clone", icon: Copy, onSelect: onClone, disabled: busy, tone: "create" as const }] : []),
+        ...(onClone ? [{ id: "clone", label: t("job.clone"), icon: Copy, onSelect: onClone, disabled: busy, tone: "create" as const }] : []),
         ...(counterpart
             ? [{ id: "counterpart", label: counterpart.label, icon: ArrowLeftRight, onSelect: counterpart.onSelect, disabled: busy, tone: "create" as const }]
             : []),
     ];
     const remove: ConnectionAction[] = onDelete
-        ? [{ id: "delete", label: "Delete", icon: Trash, onSelect: onDelete, tone: "destructive" as const }]
+        ? [{ id: "delete", label: t("common.delete"), icon: Trash, onSelect: onDelete, tone: "destructive" as const }]
         : [];
 
     return [
-        ...(inspect.length > 0 ? [{ label: "Inspect", actions: inspect }] : []),
-        ...(manage.length > 0 ? [{ label: "Manage", actions: manage }] : []),
+        ...(inspect.length > 0 ? [{ label: t("common.inspect"), actions: inspect }] : []),
+        ...(manage.length > 0 ? [{ label: t("common.manage"), actions: manage }] : []),
         ...(remove.length > 0 ? [{ actions: remove }] : []),
     ];
 }

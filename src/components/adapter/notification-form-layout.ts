@@ -1,3 +1,4 @@
+import { english, localized } from "@/i18n/translate";
 import type { AdapterDefinition } from "@/lib/adapters/definitions";
 import { credentialManagedKeys, loginRequired, requiredKeys } from "./connection-form-schema";
 import { LOGIN_KEY, NAME_KEY, type SectionLayout } from "./connection-form-layout";
@@ -15,18 +16,18 @@ export function notificationReachKeys(adapter: AdapterDefinition): string[] {
     return fieldsOf(adapter, NOTIFICATION_CONNECTION_KEYS);
 }
 
-const CONNECTION_DESCRIPTIONS: Record<string, string> = {
-    WEBHOOK: "The webhook DBackup sends its messages to.",
-    TOKEN: "The service DBackup sends its messages through, and the token it signs in with.",
-    SMTP: "The mail server DBackup sends through.",
-};
+const localizedConnectionDescriptions = localized<Record<string, string>>((t) => ({
+    WEBHOOK: t("adapter.theWebhookDBackupSendsItsMessages"),
+    TOKEN: t("adapter.theServiceDBackupSendsItsMessages"),
+    SMTP: t("adapter.theMailServerDBackupSendsThrough"),
+}));
 
 /**
  * The parts of the form for a notification channel: where the message goes, and what it
  * looks like and who gets it. A channel that has nothing to say about the message, like a
  * Teams webhook, has only the first part.
  */
-export function notificationLayout(adapter: AdapterDefinition): SectionLayout[] {
+export function notificationLayout(adapter: AdapterDefinition, t = english): SectionLayout[] {
     const reach = notificationReachKeys(adapter);
     const listed = fieldsOf(adapter, NOTIFICATION_CONFIG_KEYS);
     // Any key no list names goes to the message, so a field added to an adapter is never left out.
@@ -37,8 +38,8 @@ export function notificationLayout(adapter: AdapterDefinition): SectionLayout[] 
 
     const sections: SectionLayout[] = [{
         id: "connection",
-        label: "Connection",
-        description: (primary && CONNECTION_DESCRIPTIONS[primary]) ?? "Where DBackup sends its messages.",
+        label: t("common.connection"),
+        description: (primary && localizedConnectionDescriptions(t)[primary]) ?? t("adapter.whereDBackupSendsItsMessages"),
         keys: [NAME_KEY, ...reach, ...(primary ? [LOGIN_KEY] : [])],
         expects: [NAME_KEY, ...requiredKeys(adapter, reach), ...(loginRequired(adapter) ? [LOGIN_KEY] : [])],
     }];
@@ -46,8 +47,8 @@ export function notificationLayout(adapter: AdapterDefinition): SectionLayout[] 
     if (message.length > 0) {
         sections.push({
             id: "message",
-            label: "Message",
-            description: adapter.id === "email" ? "Who sends the mail and who gets it." : "How the message looks and who gets it.",
+            label: t("adapter.message"),
+            description: adapter.id === "email" ? t("adapter.whoSendsTheMailAndWho") : t("adapter.howTheMessageLooksAndWho"),
             keys: message,
             expects: requiredKeys(adapter, message),
         });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -81,10 +82,11 @@ type UrlCheck = { key: string; state: "checking" | "found" | "failed"; error?: s
 
 /** The fields of a provider, what happens to new people, and what to set up in the provider. */
 function Editor({ mode, adapterId, model, onBack, onClose, onSavingChange, onSaved }: EditorProps) {
+    const t = useTranslations();
     const provider = mode.kind === "edit" ? mode.provider : null;
-    const copy = adapterCopy(adapterId);
+    const copy = adapterCopy(adapterId, undefined, t);
     const inputs = useMemo(() => model.adapters.find((adapter) => adapter.id === adapterId)?.inputs ?? [], [model, adapterId]);
-    const [initial] = useState(() => initialValues(mode, adapterId, inputs, model));
+    const [initial] = useState(() => initialValues(mode, adapterId, inputs, model, t));
     const [values, setValues] = useState<SignInValues>(initial);
     const [problem, setProblem] = useState<SignInProblem | null>(null);
     const [check, setCheck] = useState<UrlCheck>(null);
@@ -115,10 +117,10 @@ function Editor({ mode, adapterId, model, onBack, onClose, onSavingChange, onSav
         try {
             const result = await checkSsoConnection({ adapterId, adapterConfig });
             if (latest.current !== key) return;
-            setCheck(result.success ? { key, state: "found" } : { key, state: "failed", error: result.error || "The provider could not be reached." });
+            setCheck(result.success ? { key, state: "found" } : { key, state: "failed", error: result.error || t("signin.theProviderCouldNotBeReached") });
         } catch (error) {
             log.warn("Checking the URL of a sign-in provider failed", { adapterId }, wrapError(error));
-            if (latest.current === key) setCheck({ key, state: "failed", error: "The provider could not be checked." });
+            if (latest.current === key) setCheck({ key, state: "failed", error: t("signin.theProviderCouldNotBeChecked") });
         }
     };
 
@@ -130,7 +132,7 @@ function Editor({ mode, adapterId, model, onBack, onClose, onSavingChange, onSav
     const unchanged = provider !== null && !changedFrom(initial, values);
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
-        const found = problemOf(values, mode, inputs, takenIds, others);
+        const found = problemOf(values, mode, inputs, takenIds, others, t);
         if (found) return setProblem(found);
         if (unchanged) return onClose();
 
@@ -151,16 +153,16 @@ function Editor({ mode, adapterId, model, onBack, onClose, onSavingChange, onSav
                 : await createSsoProvider({ ...fields, adapterId, providerId: values.providerId.trim(), clientSecret: values.clientSecret });
             busy(false);
             if (!result.success) {
-                toast.error(result.error || "The provider could not be saved.");
+                toast.error(result.error || t("signin.theProviderCouldNotBeSaved"));
                 return;
             }
-            toast.success(provider ? `${name} saved` : `${name} added`);
+            toast.success(provider ? t("common.saved", { trimmed: name }) : t("signin.added", { name }));
             onSaved();
             onClose();
         } catch (error) {
             // Without the right to change the settings the actions throw instead of answering.
             log.warn("Saving a sign-in provider failed", { adapterId }, wrapError(error));
-            toast.error("The provider could not be saved.");
+            toast.error(t("signin.theProviderCouldNotBeSaved"));
             busy(false);
         }
     };
@@ -175,28 +177,28 @@ function Editor({ mode, adapterId, model, onBack, onClose, onSavingChange, onSav
                 icon={provider ? Pencil : Plus}
                 action={onBack && (
                     <DialogBackButton onClick={onBack} disabled={saving}>
-                        Change provider
+                        {t("signin.changeProvider")}
                     </DialogBackButton>
                 )}
             >
-                <DialogTitle className="truncate text-base">{provider ? `Edit ${provider.name}` : "New sign-in provider"}</DialogTitle>
+                <DialogTitle className="truncate text-base">{provider ? t("common.editConnectionForm", { noun: provider.name }) : t("signin.newSignInProvider")}</DialogTitle>
                 <DialogDescription className={dialogNoteClass(tone)}>
-                    {provider ? "A change applies to the next sign-in" : `${copy.name}, the fields it needs and what to set up there`}
+                    {provider ? t("signin.aChangeAppliesToTheNext") : t("signin.theFieldsItNeedsAndWhat", { name: copy.name })}
                 </DialogDescription>
             </DialogHead>
 
             <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-9.5rem)]">
                 <div className="grid min-w-0 gap-6 p-5 md:grid-cols-2">
                     <div className="min-w-0 space-y-4">
-                        <ProviderField label="Name" value={values.name} onChange={(value) => set("name", value)} error={errorOf("name")} placeholder="Like Company login" />
+                        <ProviderField label={t("common.name")} value={values.name} onChange={(value) => set("name", value)} error={errorOf("name")} placeholder={t("signin.likeCompanyLogin")} />
                         {!provider && (
                             <ProviderField
-                                label="Provider ID"
+                                label={t("signin.providerID")}
                                 value={values.providerId}
                                 onChange={(value) => set("providerId", value.toLowerCase())}
                                 error={errorOf("providerId")}
                                 mono
-                                description="The end of the callback URL, it stays once the provider is saved."
+                                description={t("signin.theEndOfTheCallbackURL")}
                             />
                         )}
                         {inputs.map((input) => (
@@ -212,10 +214,10 @@ function Editor({ mode, adapterId, model, onBack, onClose, onSavingChange, onSav
                                 placeholder={input.placeholder}
                                 aside={input.name === firstUrl && adapterId !== GENERIC_ADAPTER ? <FoundMark state={check?.state ?? null} /> : !input.required ? <OptionalMark /> : undefined}
                                 error={errorOf(`config.${input.name}`) ?? (input.name === firstUrl && check?.state === "failed" ? check.error : null)}
-                                description={input.name === firstUrl && check?.state === "found" ? "Its OpenID configuration was read, the endpoints come from there." : input.description}
+                                description={input.name === firstUrl && check?.state === "found" ? t("signin.itsOpenIDConfigurationWasReadThe") : input.description}
                             />
                         ))}
-                        <ProviderField label="Client ID" value={values.clientId} onChange={(value) => set("clientId", value)} error={errorOf("clientId")} mono />
+                        <ProviderField label={t("common.clientID")} value={values.clientId} onChange={(value) => set("clientId", value)} error={errorOf("clientId")} mono />
                         {provider ? (
                             <SavedSecretField
                                 replacing={values.replaceSecret}
@@ -225,7 +227,7 @@ function Editor({ mode, adapterId, model, onBack, onClose, onSavingChange, onSav
                                 error={errorOf("clientSecret")}
                             />
                         ) : (
-                            <ProviderField label="Client secret" value={values.clientSecret} onChange={(value) => set("clientSecret", value)} error={errorOf("clientSecret")} secret />
+                            <ProviderField label={t("common.clientSecret")} value={values.clientSecret} onChange={(value) => set("clientSecret", value)} error={errorOf("clientSecret")} secret />
                         )}
                     </div>
 
@@ -238,13 +240,13 @@ function Editor({ mode, adapterId, model, onBack, onClose, onSavingChange, onSav
 
             <div className={cn(DIALOG_FOOTER, "flex flex-col gap-2 sm:flex-row sm:items-center")}>
                 <span className="min-w-0 truncate text-xs text-muted-foreground sm:mr-auto">
-                    {provider ? (unchanged ? "No changes yet" : "") : `Step 2 of 2 · ${copy.name}`}
+                    {provider ? (unchanged ? t("common.noChangesYet") : "") : t("common.step2Of2", { summary: copy.name })}
                 </span>
                 <div className="flex shrink-0 items-center justify-end gap-2">
-                    <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>
+                    <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
                     <Button type="submit" disabled={saving || unchanged}>
                         {saving && <Loader2 className="animate-spin" />}
-                        {provider ? "Save changes" : "Create provider"}
+                        {provider ? t("jobs.save") : t("signin.createProvider")}
                     </Button>
                 </div>
             </div>

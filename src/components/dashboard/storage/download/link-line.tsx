@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { CircleCheck, Clock, Link2, Loader2, RefreshCw } from "lucide-react";
 import { Notice } from "@/components/dashboard/storage/restore/restore-parts";
 import { Button } from "@/components/ui/button";
@@ -31,11 +32,12 @@ interface LinkLineProps {
  * works for one download, so the line says when it was fetched and asks for a new one then.
  */
 export function LinkLine({ link, canDownload, holder, plural = false, onCreate, blocked }: LinkLineProps) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     if (!canDownload) {
         return (
-            <Notice tone="warning" title="The link needs the Download permission">
-                {capital(holder)} fetch{plural ? "" : "es"} the backup with a download link, which only a user who may download backups can make.
+            <Notice tone="warning" title={t("download.theLinkNeedsTheDownloadPermission")}>
+                {t("download.commandFetches", { holder: capital(holder), suffix: plural ? "" : "es" })}
             </Notice>
         );
     }
@@ -63,20 +65,20 @@ export function LinkLine({ link, canDownload, holder, plural = false, onCreate, 
     );
 
     if (link.fetched) {
-        const where = link.fetched.from ? ` from ${link.fetched.from}` : "";
-        return line("warning", CircleCheck, `Fetched at ${formatDate(new Date(link.fetched.at), "p")}${where}`,
-            `A link works for one download, so running ${plural ? "them" : "it"} again needs a new one.`, make("New link", RefreshCw));
+        const where = link.fetched.from ? t("common.fromAuditStrip", { ipAddress: link.fetched.from }) : "";
+        return line("warning", CircleCheck, t("download.fetchedAt", { formatDate: formatDate(new Date(link.fetched.at), "p"), where }),
+            t("download.aLinkWorksForOneDownload", { inflection: plural ? "them" : "it" }), make(t("download.newLink"), RefreshCw));
     }
     if (link.expired) {
-        return line("warning", Clock, `The link in ${holder} ran out`, "Nobody fetched it within five minutes. A new one takes a click.", make("New link", RefreshCw));
+        return line("warning", Clock, t("download.theLinkInRanOut", { holder }), t("download.nobodyFetchedItWithinFiveMinutes"), make(t("download.newLink"), RefreshCw));
     }
     if (link.url) {
-        return line("success", CircleCheck, `The link is in ${holder}`, (
+        return line("success", CircleCheck, t("download.theLinkIsIn", { holder }), (
             <>
-                It works for one download and runs out in <span className="tabular-nums">{minutes(link.secondsLeft)}</span>. Nobody has fetched it yet.
+                {t("download.itWorksForOneDownloadAnd")} <span className="tabular-nums">{minutes(link.secondsLeft)}</span>{t("download.nobodyHasFetchedItYet")}
             </>
-        ), make("New link", RefreshCw));
+        ), make(t("download.newLink"), RefreshCw));
     }
-    return line("muted", Link2, `${capital(holder)} need${plural ? "" : "s"} a download link`,
-        blocked ?? `It works for one download within five minutes, so make it right before you run ${plural ? "them" : "it"}.`, make("Make the link", Link2));
+    return line("muted", Link2, t("download.needADownloadLink", { capital: capital(holder), suffix: plural ? "" : "s" }),
+        blocked ?? t("download.itWorksForOneDownloadWithin", { inflection: plural ? "them" : "it" }), make(t("download.makeTheLink"), Link2));
 }

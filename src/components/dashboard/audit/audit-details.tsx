@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowUpRight, ChevronRight, ListFilter, LogOut, MapPin, ShieldAlert } from "lucide-react";
@@ -23,7 +24,7 @@ import { logger } from "@/lib/logging/logger";
 import { cn } from "@/lib/utils";
 import type { AuditDetails as AuditDetailsModel, AuditRow } from "@/services/audit/audit-types";
 import { ActorFace, DeletedTag, GLYPHS, marked, NewPlaceBadge, Sentence } from "./audit-cells";
-import { ChangeRows, EntryLines, METHOD_WORDS } from "./audit-details-parts";
+import { localizedMethodWords, ChangeRows, EntryLines } from "./audit-details-parts";
 
 const log = logger.child({ component: "audit-details" });
 
@@ -53,6 +54,7 @@ export function AuditDetails(props: AuditDetailsProps) {
 }
 
 function Content({ row, onRecord, canSignOut, viewerPlatformAdmin }: AuditDetailsProps & { row: AuditRow }) {
+    const t = useTranslations();
     const { model } = usePageModel<AuditDetailsModel>(`/api/audit/${encodeURIComponent(row.id)}`, "The entry could not be loaded.");
     const details = model?.id === row.id ? model : null;
     const { formatDate } = useDateFormatter();
@@ -102,13 +104,13 @@ function Content({ row, onRecord, canSignOut, viewerPlatformAdmin }: AuditDetail
                     {row.resourceId && !isSignIn && (
                         <Button variant="outline" size="sm" onClick={() => onRecord(row)}>
                             <ListFilter />
-                            Every entry of this record
+                            {t("audit.everyEntryOfThisRecord")}
                         </Button>
                     )}
                     {isSignIn && canSignOut && userId && (viewerPlatformAdmin || !row.actor.superAdmin) && (
                         <Button variant="ghost-destructive" size="sm" onClick={() => setAsking(true)}>
                             <LogOut />
-                            Sign out everywhere
+                            {t("common.signOutEverywhere")}
                         </Button>
                     )}
                 </div>
@@ -118,8 +120,8 @@ function Content({ row, onRecord, canSignOut, viewerPlatformAdmin }: AuditDetail
                 <div className="space-y-6 p-5">
                     {row.newPlace && details && (
                         <Notice tone="warning" icon={MapPin}>
-                            The first sign-in of {row.actor.name} from this network in the {details.keptDays} days the log keeps.
-                            {details.usualNetworks.length > 0 && ` Before, they signed in from ${listWords(details.usualNetworks)}.`}
+                            {t("history.networkFirstLogin", { name: row.actor.name, days: details.keptDays })}
+                            {details.usualNetworks.length > 0 && t("audit.beforeTheySignedInFrom", { listWords: listWords(details.usualNetworks) })}
                         </Notice>
                     )}
 
@@ -128,24 +130,24 @@ function Content({ row, onRecord, canSignOut, viewerPlatformAdmin }: AuditDetail
                     ) : (
                         <>
                             {details.changes.length > 0 && (
-                                <Section title="What changed" aside={`${details.changes.length} ${details.changes.length === 1 ? "change" : "changes"}`}>
+                                <Section title={t("audit.whatChanged")} aside={`${details.changes.length} ${t.unit(details.changes.length, "change", "changes")}`}>
                                     <ChangeRows rows={details.changes} />
                                 </Section>
                             )}
 
                             {(isSignIn || failed) && (
-                                <Section title="Where from">
+                                <Section title={t("audit.whereFrom")}>
                                     <FactList
                                         columns={1}
                                         facts={[
-                                            { label: "Address", value: row.ipAddress ?? "not known" },
-                                            { label: "Browser", value: <span title={details.browser ?? undefined}>{row.device ?? "not known"}</span> },
+                                            { label: t("common.address"), value: row.ipAddress ?? t("audit.notKnown") },
+                                            { label: t("audit.browser"), value: <span title={details.browser ?? undefined}>{row.device ?? t("audit.notKnown")}</span> },
                                             ...(isSignIn && details.session
                                                 ? [{
-                                                      label: "Session",
+                                                      label: t("audit.session"),
                                                       value: details.session.endedAt
-                                                          ? `${details.session.signedOut ? "signed out" : "until the next sign-in"} at ${time(details.session.endedAt)}`
-                                                          : "no sign-out or new sign-in since",
+                                                          ? t("common.at", { detail: details.session.signedOut ? t("audit.signedOut") : t("audit.untilTheNextSignIn"), time: time(details.session.endedAt) })
+                                                          : t("audit.noSignOutOrNewSign"),
                                                   }]
                                                 : []),
                                         ]}
@@ -153,14 +155,14 @@ function Content({ row, onRecord, canSignOut, viewerPlatformAdmin }: AuditDetail
                                     {failed && (
                                         <p className="flex items-center gap-2 text-xs text-muted-foreground">
                                             <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
-                                            Settings, Rate limits decides how many tries an address gets before it has to wait.
+                                            {t("audit.settingsRateLimitsDecidesHowMany")}
                                         </p>
                                     )}
                                 </Section>
                             )}
 
                             {!isSignIn && !failed && (
-                                <Section title="Who">
+                                <Section title={t("audit.who")}>
                                     <div className="flex min-w-0 items-center gap-3">
                                         <ActorFace actor={row.actor} size="md" />
                                         <div className="min-w-0">
@@ -171,8 +173,8 @@ function Content({ row, onRecord, canSignOut, viewerPlatformAdmin }: AuditDetail
                                             </div>
                                             <div className="truncate text-xs text-muted-foreground">
                                                 {details.signIn
-                                                    ? `Signed in at ${time(details.signIn.at)}${details.signIn.method && METHOD_WORDS[details.signIn.method] ? ` with ${METHOD_WORDS[details.signIn.method]}` : ""}${details.signIn.device ? `, ${details.signIn.device}` : ""}${details.signIn.ipAddress ? `, ${details.signIn.ipAddress}` : ""}`
-                                                    : row.actor.kind === "key" ? "Through the API, with the permissions of the key" : [row.device, row.ipAddress].filter(Boolean).join(", ") || "Where from is not known"}
+                                                    ? t("audit.signedInAt", { time: time(details.signIn.at), detail: details.signIn.method && localizedMethodWords(t)[details.signIn.method] ? t("audit.with", { value: localizedMethodWords(t)[details.signIn.method] }) : "", detail3: details.signIn.device ? `, ${details.signIn.device}` : "", detail4: details.signIn.ipAddress ? `, ${details.signIn.ipAddress}` : "" })
+                                                    : row.actor.kind === "key" ? t("audit.throughTheAPIWithThePermissions") : [row.device, row.ipAddress].filter(Boolean).join(", ") || t("audit.whereFromIsNotKnown")}
                                             </div>
                                         </div>
                                     </div>
@@ -180,9 +182,9 @@ function Content({ row, onRecord, canSignOut, viewerPlatformAdmin }: AuditDetail
                             )}
 
                             {isSignIn && details.session && (
-                                <Section title="In this session" aside={details.session.endedAt ? `${time(row.at)} to ${time(details.session.endedAt)}` : `since ${time(row.at)}`}>
+                                <Section title={t("audit.inThisSession")} aside={details.session.endedAt ? t("common.toAuditDetails", { time: time(row.at), time2: time(details.session.endedAt) }) : t("audit.since", { time: time(row.at) })}>
                                     {details.session.lines.length === 0 ? (
-                                        <p className="text-sm text-muted-foreground">Nothing in the log.</p>
+                                        <p className="text-sm text-muted-foreground">{t("audit.nothingInTheLog")}</p>
                                     ) : (
                                         <EntryLines lines={details.session.lines} withWho={false} time={time} />
                                     )}
@@ -190,22 +192,22 @@ function Content({ row, onRecord, canSignOut, viewerPlatformAdmin }: AuditDetail
                             )}
 
                             {details.earlier.length > 0 && (
-                                <Section title="Earlier entries of this record" aside={`the audit log keeps ${details.keptDays} days`}>
+                                <Section title={t("audit.earlierEntriesOfThisRecord")} aside={t("common.theAuditLogKeepsDays", { keptDays: details.keptDays })}>
                                     <EntryLines lines={details.earlier} />
                                 </Section>
                             )}
 
                             {details.stored && (
                                 <Section
-                                    title="Stored details"
+                                    title={t("audit.storedDetails")}
                                     aside={
                                         <button type="button" onClick={() => setShowStored((current) => !current)} className="inline-flex items-center gap-1 rounded-sm font-medium text-foreground outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring/50">
                                             <ChevronRight className={cn("size-3.5 transition-transform", showStored && "rotate-90")} aria-hidden="true" />
-                                            {showStored ? "Hide" : "Show"}
+                                            {showStored ? t("common.hide") : t("common.show")}
                                         </button>
                                     }
                                 >
-                                    {showStored ? <CodeBlock name="details.json" code={details.stored} language="json" /> : <p className="text-sm text-muted-foreground">What the entry holds, as it was written.</p>}
+                                    {showStored ? <CodeBlock name="details.json" code={details.stored} language="json" /> : <p className="text-sm text-muted-foreground">{t("audit.whatTheEntryHoldsAsIt")}</p>}
                                 </Section>
                             )}
                         </>
@@ -217,21 +219,21 @@ function Content({ row, onRecord, canSignOut, viewerPlatformAdmin }: AuditDetail
                 <ConfirmDialog
                     open
                     onOpenChange={(next) => !next && setAsking(false)}
-                    title={`Sign out ${row.actor.name} everywhere?`}
-                    note="Every browser has to sign in again"
-                    description="Their sessions end at once, the one from this sign-in included. Their API keys keep working."
+                    title={t("common.signOutEverywhereAuditDetails", { name: row.actor.name })}
+                    note={t("common.everyBrowserHasToSignIn")}
+                    description={t("audit.theirSessionsEndAtOnceThe")}
                     icon={LogOut}
-                    confirmLabel="Sign out everywhere"
+                    confirmLabel={t("common.signOutEverywhere")}
                     destructive
                     onConfirm={async () => {
                         try {
                             const result = await revokeUserSessions(userId);
-                            if (result.success) toast.success(`${row.actor.name} is signed out`);
-                            else toast.error(result.error || "That did not work.");
+                            if (result.success) toast.success(t("common.isSignedOut", { name: row.actor.name }));
+                            else toast.error(result.error || t("common.thatDidNotWork"));
                         } catch (error) {
                             // Without the right to change users the action throws instead of answering.
                             log.warn("Signing a user out failed", { userId }, wrapError(error));
-                            toast.error("That did not work.");
+                            toast.error(t("common.thatDidNotWork"));
                         }
                         setAsking(false);
                     }}

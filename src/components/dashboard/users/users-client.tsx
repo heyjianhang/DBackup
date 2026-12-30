@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Download, KeyRound, Link2, Lock, LogIn, Plus, ScrollText, User, Users, type LucideIcon } from "lucide-react";
@@ -34,13 +36,13 @@ const LIST_VIEWS: ViewMode[] = ["table", "cards"];
 
 const listView = (view: ViewMode | null) => (view === "cards" ? "cards" : "table");
 
-const LABELS: Record<UsersPageTab, string> = {
-    users: "Users",
-    groups: "Groups",
-    apikeys: "API keys",
+const localizedLabels = localized<Record<UsersPageTab, string>>((t) => ({
+    users: t("common.users"),
+    groups: t("common.groups"),
+    apikeys: t("common.apiKeys"),
     sso: "SSO",
-    audit: "Audit log",
-};
+    audit: t("users.auditLog"),
+}));
 
 const ICONS: Record<UsersPageTab, LucideIcon> = {
     users: User,
@@ -84,6 +86,7 @@ interface UsersClientProps {
  * open one, and a phone gets cards.
  */
 export function UsersClient(props: UsersClientProps) {
+    const t = useTranslations();
     const { canReadUsers, canManageUsers, canReadGroups, canManageGroups, canReadApiKeys, canManageApiKeys, canOpenRuns, canReadAudit, canReadSignIn, canManageSignIn, viewerPlatformAdmin, attention, layouts } = props;
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -106,15 +109,15 @@ export function UsersClient(props: UsersClientProps) {
     const openNewKey = useCallback(() => apiKeys.current?.openCreate(), []);
     const invite = useNewInTenant({
         canCreate: canManageUsers,
-        title: "Invite",
-        description: "An invitation adds someone to one tenant. Pick the tenant they join.",
+        title: t("users.invite"),
+        description: t("users.anInvitationAddsSomeoneToOne"),
         href: "/dashboard/users?tab=users&new=1",
         onCreate: openInvite,
     });
     const newKey = useNewInTenant({
         canCreate: canManageApiKeys && mayAddKeys,
-        title: "New API key",
-        description: "A key acts in one tenant. Pick the tenant it works in.",
+        title: t("common.newAPIKey"),
+        description: t("users.aKeyActsInOneTenant"),
         href: "/dashboard/users?tab=apikeys&new=1",
         onCreate: openNewKey,
     });
@@ -141,9 +144,9 @@ export function UsersClient(props: UsersClientProps) {
             .then((result) => result.success)
             .catch(() => false)
             .then((saved) => {
-                if (!saved) toast.error("Your view could not be saved.");
+                if (!saved) toast.error(t("common.yourViewCouldNotBeSaved"));
             });
-    }, []);
+    }, [t]);
 
     const changeGroupView = useCallback((next: ViewMode) => {
         setGroupView(listView(next));
@@ -170,23 +173,23 @@ export function UsersClient(props: UsersClientProps) {
         <Tabs value={active} onValueChange={setTab} className="w-full gap-4 md:gap-0">
             <PageHead>
                 <PageTabs
-                    tabs={tabs.map((tab) => ({ value: tab, label: LABELS[tab], icon: ICONS[tab], attention: attention[tab] }))}
+                    tabs={tabs.map((tab) => ({ value: tab, label: localizedLabels(t)[tab], icon: ICONS[tab], attention: attention[tab] }))}
                     value={active}
                     onValueChange={setTab}
-                    label="Users and groups list"
+                    label={t("users.usersAndGroupsList")}
                 />
 
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                     {active === "users" && canManageUsers && (
                         <>
                             {/* A link for someone to join with. Outline beside the one main action of the list, its icon in the tone of its dialog. */}
-                            <Button variant="outline" tone="create" onClick={invite.start} aria-label="Invite">
+                            <Button variant="outline" tone="create" onClick={invite.start} aria-label={t("users.invite")}>
                                 <Link2 className="text-tone" />
-                                <span className="hidden sm:inline">Invite</span>
+                                <span className="hidden sm:inline">{t("users.invite")}</span>
                             </Button>
-                            <Button tone="create" onClick={() => users.current?.openCreate()} aria-label="New user">
+                            <Button tone="create" onClick={() => users.current?.openCreate()} aria-label={t("common.newUser")}>
                                 <Plus />
-                                <span className="hidden sm:inline">New user</span>
+                                <span className="hidden sm:inline">{t("common.newUser")}</span>
                             </Button>
                         </>
                     )}
@@ -197,9 +200,9 @@ export function UsersClient(props: UsersClientProps) {
                                 <ViewSwitch value={groupView} onChange={changeGroupView} views={LIST_VIEWS} />
                             </div>
                             {canManageGroups && (
-                                <Button tone="create" onClick={() => groups.current?.openCreate()} aria-label="New group">
+                                <Button tone="create" onClick={() => groups.current?.openCreate()} aria-label={t("common.newGroup")}>
                                     <Plus />
-                                    <span className="hidden sm:inline">New group</span>
+                                    <span className="hidden sm:inline">{t("common.newGroup")}</span>
                                 </Button>
                             )}
                         </>
@@ -209,9 +212,9 @@ export function UsersClient(props: UsersClientProps) {
                             <div className="hidden md:block">
                                 <ViewSwitch value={auditView} onChange={changeAuditView} views={AUDIT_VIEWS} />
                             </div>
-                            <Button variant="outline" onClick={() => audit.current?.exportCsv()} aria-label="Export CSV">
+                            <Button variant="outline" onClick={() => audit.current?.exportCsv()} aria-label={t("users.exportCSV")}>
                                 <Download />
-                                <span className="hidden sm:inline">Export CSV</span>
+                                <span className="hidden sm:inline">{t("users.exportCSV")}</span>
                             </Button>
                         </>
                     )}
@@ -221,9 +224,9 @@ export function UsersClient(props: UsersClientProps) {
                                 <ViewSwitch value={signInView} onChange={changeSignInView} views={LIST_VIEWS} />
                             </div>
                             {canManageSignIn && (
-                                <Button tone="create" onClick={() => signIn.current?.openCreate()} aria-label="New provider">
+                                <Button tone="create" onClick={() => signIn.current?.openCreate()} aria-label={t("common.newProvider")}>
                                     <Plus />
-                                    <span className="hidden sm:inline">New provider</span>
+                                    <span className="hidden sm:inline">{t("common.newProvider")}</span>
                                 </Button>
                             )}
                         </>
@@ -234,9 +237,9 @@ export function UsersClient(props: UsersClientProps) {
                                 <ViewSwitch value={keyView} onChange={changeKeyView} views={LIST_VIEWS} />
                             </div>
                             {newKey.available && (
-                                <Button tone="create" onClick={newKey.start} aria-label="New API key">
+                                <Button tone="create" onClick={newKey.start} aria-label={t("common.newAPIKey")}>
                                     <Plus />
-                                    <span className="hidden sm:inline">New API key</span>
+                                    <span className="hidden sm:inline">{t("common.newAPIKey")}</span>
                                 </Button>
                             )}
                             {!allTenants && canManageApiKeys && !mayAddKeys && (
@@ -244,12 +247,12 @@ export function UsersClient(props: UsersClientProps) {
                                     <TooltipTrigger asChild>
                                         <span tabIndex={0} className="inline-flex h-9 items-center gap-2 rounded-md border border-dashed px-3 text-sm text-muted-foreground">
                                             <Lock className="size-4" aria-hidden="true" />
-                                            <span className="hidden sm:inline">API keys are off</span>
+                                            <span className="hidden sm:inline">{t("users.aPIKeysAreOff")}</span>
                                         </span>
                                     </TooltipTrigger>
                                     <TooltipContent className="max-w-72">
-                                        <p className="font-medium">Set by {platformName ?? "the platform"}</p>
-                                        No key of this tenant works, and nobody makes a new one, until {platformName ?? "the platform"} turns them on again.
+                                        <p className="font-medium">{t("common.setBy")} {platformName ?? t("common.thePlatform")}</p>
+                                        {t("users.noKeyOfThisTenantWorks")} {platformName ?? t("common.thePlatform")} {t("users.turnsThemOnAgain")}
                                     </TooltipContent>
                                 </Tooltip>
                             )}

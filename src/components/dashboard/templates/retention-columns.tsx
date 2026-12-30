@@ -1,9 +1,11 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
-import { describeConfig, RETENTION_MODES, RETENTION_TIERS } from "@/components/templates/retention-words";
+import { localizedRetentionModes, localizedRetentionTiers, describeConfig } from "@/components/templates/retention-words";
 import type { DataTableFilterableColumn } from "@/components/ui/data-table";
 import { DateDisplay } from "@/components/utils/date-display";
 import type { RetentionConfiguration, RetentionMode } from "@/lib/core/retention";
@@ -16,9 +18,10 @@ const SHADES = ["bg-foreground/70", "bg-foreground/55", "bg-foreground/40", "bg-
 
 /** The tiers of a smart policy as parts of one bar, each as long as it keeps backups. */
 export function TierBar({ config, className }: { config: RetentionConfiguration; className?: string }) {
+    const t = useTranslations();
     const smart = config.mode === "SMART" ? config.smart : undefined;
     if (!smart) return null;
-    const tiers = RETENTION_TIERS.map((tier, index) => ({ key: tier.key, count: smart[tier.key] ?? 0, shade: SHADES[index] })).filter((tier) => tier.count > 0);
+    const tiers = localizedRetentionTiers(t).map((tier, index) => ({ key: tier.key, count: smart[tier.key] ?? 0, shade: SHADES[index] })).filter((tier) => tier.count > 0);
     const total = tiers.reduce((sum, tier) => sum + tier.count, 0);
     if (total === 0) return null;
     return (
@@ -32,14 +35,14 @@ export function TierBar({ config, className }: { config: RetentionConfiguration;
 }
 
 /** The destinations a policy reaches, and in how many jobs. */
-export function reachOf(row: RetentionRow): string {
+export function reachOf(row: RetentionRow, t = english): string {
     const jobs = new Set(row.uses.map((use) => use.jobId)).size;
-    return `${count(row.uses.length, "destination")} in ${count(jobs, "job")}`;
+    return t("common.inRetentionColumns", { count: count(row.uses.length, "destination", undefined, t), count2: count(jobs, "job", undefined, t) });
 }
 
 /** "Smart rotation · For copies that leave the house". */
-export function policySub(row: RetentionRow): string {
-    return [RETENTION_MODES[row.config.mode], row.description].filter(Boolean).join(" · ");
+export function policySub(row: RetentionRow, t = english): string {
+    return [localizedRetentionModes(t)[row.config.mode], row.description].filter(Boolean).join(" · ");
 }
 
 const destinationsOf = (row: RetentionRow) => [...new Set(row.uses.map((use) => use.destinationId))];
@@ -50,17 +53,17 @@ interface ColumnOptions {
 }
 
 /** The columns of the retention policies. Name and actions stay put, the rest can move and hide. */
-export function retentionColumns({ onOpen, renderActions }: ColumnOptions): ColumnDef<RetentionRow>[] {
+export function retentionColumns({ onOpen, renderActions }: ColumnOptions, t = english): ColumnDef<RetentionRow>[] {
     return [
         {
             accessorKey: "name",
-            header: "Policy",
+            header: t("templates.policy"),
             meta: { pin: "start" },
             cell: ({ row, table }) => (
                 <NameCell
                     kind="retention"
                     name={row.original.name}
-                    sub={policySub(row.original)}
+                    sub={policySub(row.original, t)}
                     badges={row.original.isSystem ? <BuiltInBadge /> : undefined}
                     compact={table.options.meta?.density === "compact"}
                     onOpen={() => onOpen(row.original)}
@@ -69,19 +72,19 @@ export function retentionColumns({ onOpen, renderActions }: ColumnOptions): Colu
         },
         {
             id: "mode",
-            header: "Keeps",
+            header: t("common.keeps"),
             accessorFn: (row) => row.config.mode,
             filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
             cell: ({ row }) => (
                 <div className="min-w-0">
-                    <span className="text-sm whitespace-nowrap">{describeConfig(row.original.config)}</span>
+                    <span className="text-sm whitespace-nowrap">{describeConfig(row.original.config, t)}</span>
                     <TierBar config={row.original.config} />
                 </div>
             ),
         },
         {
             id: "usedBy",
-            header: "Used by",
+            header: t("common.usedByConnectionColumns"),
             // A policy counts once for each destination in the numbers of the filter.
             accessorFn: destinationsOf,
             getUniqueValues: destinationsOf,
@@ -89,39 +92,39 @@ export function retentionColumns({ onOpen, renderActions }: ColumnOptions): Colu
             cell: ({ row }) => (
                 <div className="min-w-0 max-w-72">
                     <DestinationStack uses={row.original.uses} />
-                    {row.original.uses.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{reachOf(row.original)}</p>}
+                    {row.original.uses.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{reachOf(row.original, t)}</p>}
                 </div>
             ),
         },
         {
             id: "default",
-            header: "Default",
+            header: t("common.default"),
             cell: ({ row }) => {
                 if (!row.original.isDefault) return null;
                 const follow = row.original.uses.filter((use) => use.how === "default").length;
                 return (
                     <div className="min-w-0">
                         <DefaultBadge />
-                        <p className="mt-1 text-xs whitespace-nowrap text-muted-foreground">{follow === 1 ? "1 destination follows it" : `${follow.toLocaleString()} destinations follow it`}</p>
+                        <p className="mt-1 text-xs whitespace-nowrap text-muted-foreground">{follow === 1 ? t("templates.1DestinationFollowsIt") : t("templates.destinationsFollowIt", { follow: follow.toLocaleString() })}</p>
                     </div>
                 );
             },
         },
         {
             id: "changed",
-            header: "Changed",
+            header: t("common.changedGroupColumns"),
             cell: ({ row }) => <RelativeTime date={row.original.updatedAt} className="text-sm whitespace-nowrap text-muted-foreground" />,
         },
         {
             id: "created",
-            header: "Created",
+            header: t("common.createdExcludeColumns"),
             meta: { defaultHidden: true },
             cell: ({ row }) => <span className="text-sm whitespace-nowrap"><DateDisplay date={row.original.createdAt} format="P" /></span>,
         },
         {
             id: "actions",
-            header: () => <span className="sr-only">Actions</span>,
-            meta: { pin: "end", label: "Actions" },
+            header: () => <span className="sr-only">{t("common.actions")}</span>,
+            meta: { pin: "end", label: t("common.actions") },
             enableHiding: false,
             cell: ({ row }) => <div className="flex justify-end">{renderActions(row.original)}</div>,
         },
@@ -131,19 +134,19 @@ export function retentionColumns({ onOpen, renderActions }: ColumnOptions): Colu
 const MODE_ORDER: RetentionMode[] = ["NONE", "SIMPLE", "SMART"];
 
 /** The Keeps and Used by filters, with only the values some policy has. */
-export function retentionFilters(rows: RetentionRow[]): DataTableFilterableColumn<RetentionRow>[] {
-    const shared = { note: "The numbers count the policies", unavailableLabel: "No policies with the other filters" };
+export function retentionFilters(rows: RetentionRow[], t = english): DataTableFilterableColumn<RetentionRow>[] {
+    const shared = { note: t("templates.theNumbersCountThePolicies"), unavailableLabel: t("templates.noPoliciesWithTheOtherFilters") };
     const destinations = new Map(rows.flatMap((row) => row.uses.map((use) => [use.destinationId, use] as const)));
     return [
         {
             id: "mode",
-            title: "Keeps",
+            title: t("common.keeps"),
             ...shared,
-            options: MODE_ORDER.filter((mode) => rows.some((row) => row.config.mode === mode)).map((mode) => ({ value: mode, label: RETENTION_MODES[mode] })),
+            options: MODE_ORDER.filter((mode) => rows.some((row) => row.config.mode === mode)).map((mode) => ({ value: mode, label: localizedRetentionModes(t)[mode] })),
         },
         {
             id: "usedBy",
-            title: "Used by",
+            title: t("common.usedByConnectionColumns"),
             ...shared,
             contentClassName: "w-72",
             options: [...destinations.values()]

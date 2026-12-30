@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import { Trash } from "lucide-react";
@@ -49,11 +51,11 @@ type Quick = "all" | "no-factor" | "no-group";
 /** Sees nothing: no group in the tenant, or in All tenants no tenant at all, and nothing on the platform. */
 const placeless = (user: UserRow) => (user.tenants ? user.tenants.length === 0 : !user.group) && !onPlatform(user);
 
-const QUICK: { value: Quick; label: string; keep: (user: UserRow) => boolean }[] = [
-    { value: "all", label: "All", keep: () => true },
-    { value: "no-factor", label: "No second factor", keep: (user) => user.secondFactor === "none" },
-    { value: "no-group", label: "No group", keep: placeless },
-];
+const localizedQuick = localized<{ value: Quick; label: string; keep: (user: UserRow) => boolean }[]>((t) => [
+    { value: "all", label: t("history.all"), keep: () => true },
+    { value: "no-factor", label: t("users.noSecondFactor"), keep: (user) => user.secondFactor === "none" },
+    { value: "no-group", label: t("common.noGroup"), keep: placeless },
+]);
 
 interface UsersTabProps {
     ref?: Ref<UsersTabHandle>;
@@ -76,6 +78,7 @@ interface UsersTabProps {
  * its group.
  */
 export function UsersTab({ ref, cards, canManage, initialLayout, source = "/api/users", withInvitations = true, platformRole = false }: UsersTabProps) {
+    const t = useTranslations();
     const router = useRouter();
     const { model, isLoading, refresh } = usePageModel<UsersModel>(source, "The users could not be loaded.");
     const layout = useTableLayout(USERS_TABLE_ID, initialLayout);
@@ -116,12 +119,12 @@ export function UsersTab({ ref, cards, canManage, initialLayout, source = "/api/
     // Outside the dashboard, like in a test, the platform admin flag of the list decides as before.
     const managesAccounts = permissions?.includes(PERMISSIONS.PLATFORM.ACCOUNTS_WRITE) ?? false;
     const managesTenants = permissions?.includes(PERMISSIONS.PLATFORM.TENANTS_WRITE) ?? viewerPlatformAdmin;
-    const lockOf = useCallback((user: UserRow) => accountLock(user, viewerPlatformAdmin, managesAccounts), [viewerPlatformAdmin, managesAccounts]);
+    const lockOf = useCallback((user: UserRow) => accountLock(user, viewerPlatformAdmin, managesAccounts, t), [viewerPlatformAdmin, managesAccounts, t]);
     const groups = useMemo(() => model?.groups ?? [], [model]);
     // Edit has nothing left to change when the account and the group are both closed to the viewer.
     const closed = useCallback(
-        (user: UserRow) => lockOf(user) !== null && groupLock(user, groups, { platformAdmin: viewerPlatformAdmin, permissions }) !== null,
-        [lockOf, groups, viewerPlatformAdmin, permissions]
+        (user: UserRow) => lockOf(user) !== null && groupLock(user, groups, { platformAdmin: viewerPlatformAdmin, permissions }, t) !== null,
+        [lockOf, groups, viewerPlatformAdmin, permissions, t]
     );
 
     const handlers = useMemo<UserActionHandlers>(() => canManage ? {
@@ -152,13 +155,13 @@ export function UsersTab({ ref, cards, canManage, initialLayout, source = "/api/
     // A link like the search in the header opens one with `?open=`.
     useOpenFromLink(model?.users, open);
     const columns = useMemo(
-        () => userColumns({ onOpen: open, tenantNameOf, renderActions: (user) => <BackupRowMenu name={user.name} groups={userActions(user, handlersFor(user))} /> }),
-        [open, handlersFor, tenantNameOf]
+        () => userColumns({ onOpen: open, tenantNameOf, renderActions: (user) => <BackupRowMenu name={user.name} groups={userActions(user, handlersFor(user), undefined, t)} /> }, t),
+        [open, handlersFor, tenantNameOf, t]
     );
 
     const users = useMemo(() => model?.users ?? [], [model]);
-    const rows = useMemo(() => users.filter(QUICK.find((option) => option.value === quick)?.keep ?? (() => true)), [users, quick]);
-    const filters = useMemo(() => userFilters(users, tenantNameOf), [users, tenantNameOf]);
+    const rows = useMemo(() => users.filter(localizedQuick(t).find((option) => option.value === quick)?.keep ?? (() => true)), [users, quick, t]);
+    const filters = useMemo(() => userFilters(users, tenantNameOf, t), [users, tenantNameOf, t]);
     const trash = useTrash("user", afterChange);
     const bulkActions = useMemo<BulkAction<UserRow>[]>(() => canManage ? [{
         id: "delete",
@@ -169,18 +172,18 @@ export function UsersTab({ ref, cards, canManage, initialLayout, source = "/api/
         itemDetail: (user) => user.email,
         ineligible: lockOf,
         confirm: {
-            title: (selected) => `Delete ${selected.length} user${selected.length === 1 ? "" : "s"}?`,
-            description: () => "Their sessions end at once and their API keys stop working. The last platform admin and the last account are kept.",
-            confirmLabel: "Delete",
+            title: (selected) => t("users.deleteUserUsersTab", { count: selected.length, suffix: selected.length === 1 ? "" : "s" }),
+            description: () => t("users.theirSessionsEndAtOnceAnd"),
+            confirmLabel: t("common.delete"),
         },
         trash: {
             ...trash,
             permanentLine: (selected) => (selected.length === 1
-                ? "For an account that has to be gone at once. It skips Recently deleted with the password, second factor, passkeys and API keys."
-                : "For accounts that have to be gone at once. They skip Recently deleted with their passwords, second factors, passkeys and API keys."),
+                ? t("users.forAnAccountThatHasToUsersTab")
+                : t("users.forAccountsThatHaveToBe")),
         },
         run: (selected, { permanently }) => unwrapBulkAction(bulkDeleteUsers(selected.map((user) => user.id), { permanently })),
-    }] : [], [canManage, lockOf, trash]);
+    }] : [], [canManage, lockOf, trash, t]);
 
     const shown = details ? users.find((user) => user.id === details.id) ?? null : null;
     const shownHandlers = shown ? handlersFor(shown) : {};
@@ -195,7 +198,7 @@ export function UsersTab({ ref, cards, canManage, initialLayout, source = "/api/
 
             {!model ? (
                 <div className={cn("space-y-3 rounded-xl border bg-card p-4 shadow-sm", JOIN_END)} aria-busy="true">
-                    <span className="sr-only">Loading users</span>
+                    <span className="sr-only">{t("users.loadingUsers")}</span>
                     <div className="flex gap-2">
                         <Skeleton className="h-8 w-60" />
                         <Skeleton className="h-8 w-24" />
@@ -208,16 +211,16 @@ export function UsersTab({ ref, cards, canManage, initialLayout, source = "/api/
                     columns={columns}
                     data={rows}
                     searchKey="name"
-                    searchPlaceholder="Search users"
+                    searchPlaceholder={t("users.searchUsers")}
                     filterableColumns={filters}
                     toolbarExtra={
                         <QuickFilter
-                            aria-label="Filter by what needs a look"
+                            aria-label={t("users.filterByWhatNeedsALook")}
                             value={quick}
                             onChange={setQuick}
-                            options={QUICK.map((option) => ({
+                            options={localizedQuick(t).map((option) => ({
                                 value: option.value,
-                                label: option.value === "no-group" && allTenants ? "No tenant" : option.label,
+                                label: option.value === "no-group" && allTenants ? t("common.noTenant") : option.label,
                                 count: users.filter(option.keep).length,
                                 ...(option.value === "no-group" && users.some(placeless) ? { dot: "bg-warning" } : {}),
                             }))}
@@ -235,14 +238,14 @@ export function UsersTab({ ref, cards, canManage, initialLayout, source = "/api/
                     activeRowId={details?.open ? details.id : null}
                     view={cards ? "cards" : "table"}
                     renderCard={(row) => (
-                        <UserCard user={row.original} onOpen={open} actions={<BackupRowMenu name={row.original.name} groups={userActions(row.original, handlersFor(row.original))} />} />
+                        <UserCard user={row.original} onOpen={open} actions={<BackupRowMenu name={row.original.name} groups={userActions(row.original, handlersFor(row.original), undefined, t)} />} />
                     )}
                     renderRowMenu={(user, bulk) => (
                         <BackupContextMenu
                             tile={<UserAvatar user={user} size="sm" />}
                             title={user.name}
                             note={user.email}
-                            groups={userActions(user, handlersFor(user))}
+                            groups={userActions(user, handlersFor(user), undefined, t)}
                             bulk={bulk}
                         />
                     )}
@@ -259,7 +262,7 @@ export function UsersTab({ ref, cards, canManage, initialLayout, source = "/api/
                 onResetTwoFactor={shownHandlers.onResetTwoFactor}
                 onSignOut={shownHandlers.onSignOut}
                 lock={shown && canManage ? lockOf(shown) : null}
-                groupsMenu={shown ? userActions(shown, shownHandlers, true) : []}
+                groupsMenu={shown ? userActions(shown, shownHandlers, true, t) : []}
                 onChanged={afterChange}
                 canManageTenants={allTenants && managesTenants}
                 managedTenants={model?.managedTenants ?? null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import Link from "next/link";
 import { Columns3, GripVertical, Pin } from "lucide-react";
@@ -46,6 +47,7 @@ export function DataTableColumnSettings({
     onReset,
     showDensity = true,
 }: DataTableColumnSettingsProps) {
+    const t = useTranslations();
     const [dragId, setDragId] = React.useState<string | null>(null);
     const [overId, setOverId] = React.useState<string | null>(null);
     const grips = React.useRef(new Map<string, HTMLButtonElement>());
@@ -71,7 +73,7 @@ export function DataTableColumnSettings({
             <PopoverTrigger asChild>
                 <Button variant="outline" size="sm" className="h-8">
                     <Columns3 />
-                    Columns
+                    {t("common.columns")}
                     <span className="text-xs font-normal text-muted-foreground tabular-nums">
                         {visible}/{columns.length + pinned.length}
                     </span>
@@ -80,8 +82,8 @@ export function DataTableColumnSettings({
             <PopoverContent align="end" className="w-76 p-2">
                 <div className="flex items-start justify-between gap-2 px-2 pt-1.5 pb-2.5">
                     <div>
-                        <p className="text-sm font-semibold">Columns</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">Drag to reorder. Saved to your account.</p>
+                        <p className="text-sm font-semibold">{t("common.columns")}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{t("common.dragToReorderSavedToYour")}</p>
                     </div>
                     <Button
                         variant="ghost"
@@ -89,9 +91,9 @@ export function DataTableColumnSettings({
                         className="h-7 px-2 text-xs"
                         onClick={onReset}
                         disabled={!isCustomized}
-                        title="Back to the default columns, and to the row height and rows per page of your profile"
+                        title={t("common.backToTheDefaultColumnsAnd")}
                     >
-                        Reset
+                        {t("common.reset")}
                     </Button>
                 </div>
                 <div className="-mx-2 border-t" />
@@ -100,7 +102,7 @@ export function DataTableColumnSettings({
                         <li key={label} className="flex h-8 items-center gap-2.5 px-2 text-sm text-muted-foreground">
                             <Pin className="size-3.5" aria-hidden="true" />
                             {label}
-                            <span className="ml-auto text-xs">Always first</span>
+                            <span className="ml-auto text-xs">{t("common.alwaysFirst")}</span>
                         </li>
                     ))}
                     {columns.map((column, index) => {
@@ -137,7 +139,7 @@ export function DataTableColumnSettings({
                                         if (node) grips.current.set(column.id, node);
                                         else grips.current.delete(column.id);
                                     }}
-                                    aria-label={`Move ${column.label}`}
+                                    aria-label={t("common.moveGroupMoveDialog", { name: column.label })}
                                     aria-describedby={hintId}
                                     onKeyDown={(event) => moveWithKeys(event, column.id, index)}
                                     className="flex size-7 cursor-grab items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing"
@@ -152,16 +154,16 @@ export function DataTableColumnSettings({
                         );
                     })}
                 </ul>
-                <span id={hintId} className="sr-only">Use the arrow keys to move the column up or down.</span>
+                <span id={hintId} className="sr-only">{t("common.useTheArrowKeysToMove")}</span>
                 {showDensity && (
                     <>
                         <div className="-mx-2 border-t" />
                         <div className="flex items-center justify-between gap-2 px-2 pt-2.5 pb-1">
-                            <span className="text-xs text-muted-foreground">Row height</span>
+                            <span className="text-xs text-muted-foreground">{t("common.rowHeight")}</span>
                             <Tabs value={density} onValueChange={(value) => onDensityChange(value as TableDensity)}>
                                 <TabsList className="h-7">
-                                    <TabsTrigger value="comfortable" className="px-2 text-xs">Comfortable</TabsTrigger>
-                                    <TabsTrigger value="compact" className="px-2 text-xs">Compact</TabsTrigger>
+                                    <TabsTrigger value="comfortable" className="px-2 text-xs">{t("common.comfortable")}</TabsTrigger>
+                                    <TabsTrigger value="compact" className="px-2 text-xs">{t("common.compact")}</TabsTrigger>
                                 </TabsList>
                             </Tabs>
                         </div>
@@ -172,7 +174,7 @@ export function DataTableColumnSettings({
                     href="/dashboard/profile?part=tables"
                     className="block rounded-sm px-2 pt-2 pb-1 text-xs text-muted-foreground outline-none hover:text-foreground hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                    Rows per page and row height of every table in your profile
+                    {t("common.rowsPerPageAndRowHeight")}
                 </Link>
             </PopoverContent>
         </Popover>

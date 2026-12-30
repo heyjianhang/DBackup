@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type * as React from "react";
 import { ArrowRight, ArrowUpRight, Building2, CalendarClock, Database, Server } from "lucide-react";
 import type { BackupAction, BackupActionGroup } from "@/components/dashboard/storage/explorer/backup-actions";
@@ -22,29 +23,29 @@ interface OpenInput {
 }
 
 /** Open, which in All tenants names the tenant the page opens in. */
-function openAction(icon: React.ComponentType<{ className?: string }>, tenantName: string | null, onOpen: () => void): BackupAction {
+function openAction(icon: React.ComponentType<{ className?: string }>, tenantName: string | null, onOpen: () => void, t = english): BackupAction {
     return tenantName
-        ? { id: "open-in-tenant", label: `Open in ${tenantName}`, icon: Building2, onSelect: onOpen, tone: "neutral" }
-        : { id: "open", label: "Open", icon, onSelect: onOpen, tone: "neutral" };
+        ? { id: "open-in-tenant", label: t("common.openIn", { tenantNameOf: tenantName }), icon: Building2, onSelect: onOpen, tone: "neutral" }
+        : { id: "open", label: t("common.open"), icon, onSelect: onOpen, tone: "neutral" };
 }
 
-function backupsAction(jobIds: string[], { coverage, canOpenBackups, go }: OpenInput): BackupAction[] {
+function backupsAction(jobIds: string[], { coverage, canOpenBackups, go }: OpenInput, t = english): BackupAction[] {
     return coverage && canOpenBackups && jobIds.length > 0
-        ? [{ id: "backups", label: "Open backups", icon: ArrowRight, onSelect: () => go(backupsHref(jobIds)), tone: "neutral" }]
+        ? [{ id: "backups", label: t("history.backups"), icon: ArrowRight, onSelect: () => go(backupsHref(jobIds)), tone: "neutral" }]
         : [];
 }
 
 /** What a database offers: its page, its backups and the job that backs it up. */
-export function databaseActions(database: Pick<ExplorerDatabase, "jobIds">, input: OpenInput): BackupActionGroup[] {
+export function databaseActions(database: Pick<ExplorerDatabase, "jobIds">, input: OpenInput, t = english): BackupActionGroup[] {
     const { jobIds } = database;
     return [{
         actions: [
-            openAction(Database, input.tenantName, input.onOpen),
-            ...backupsAction(jobIds, input),
+            openAction(Database, input.tenantName, input.onOpen, t),
+            ...backupsAction(jobIds, input, t),
             ...(input.coverage
                 ? [{
                     id: "jobs",
-                    label: jobIds.length === 0 ? "Open jobs" : "Open job",
+                    label: jobIds.length === 0 ? t("explorer.openJobs") : t("history.job"),
                     icon: CalendarClock,
                     onSelect: () => input.go(jobIds.length > 0 ? `/dashboard/jobs?job=${encodeURIComponent(jobIds[0])}` : "/dashboard/jobs"),
                     tone: "neutral" as const,
@@ -55,12 +56,12 @@ export function databaseActions(database: Pick<ExplorerDatabase, "jobIds">, inpu
 }
 
 /** What a server offers: its page, the backups of its jobs and the connections. */
-export function serverActions(jobIds: string[], input: OpenInput): BackupActionGroup[] {
+export function serverActions(jobIds: string[], input: OpenInput, t = english): BackupActionGroup[] {
     return [{
         actions: [
-            openAction(Server, input.tenantName, input.onOpen),
-            ...backupsAction(jobIds, input),
-            { id: "connection", label: "Open connection", icon: ArrowUpRight, onSelect: () => input.go("/dashboard/connections"), tone: "neutral" },
+            openAction(Server, input.tenantName, input.onOpen, t),
+            ...backupsAction(jobIds, input, t),
+            { id: "connection", label: t("common.openConnection"), icon: ArrowUpRight, onSelect: () => input.go("/dashboard/connections"), tone: "neutral" },
         ],
     }];
 }

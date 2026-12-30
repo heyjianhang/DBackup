@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { createContext, useContext, useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, LockKeyhole, Pencil } from "lucide-react";
@@ -33,7 +34,8 @@ export const SettingsFrameContext = createContext<SettingsFrameContextValue>({ r
 
 /** The title and the line of a part, from the page it sits on, the Settings page by default. */
 function useDescribe(): (part: string) => { label: string; description: string } {
-    return useSettingsFrame().describe ?? ((part) => partOf(part as SettingsPartId));
+    const t = useTranslations();
+    return useSettingsFrame().describe ?? ((part) => partOf(part as SettingsPartId, t));
 }
 
 export function useSettingsFrame(): SettingsFrameContextValue {
@@ -51,6 +53,7 @@ interface PartFrameProps {
 
 /** The open part: its title and line on top, a note for a viewer who may only read, then its body. */
 export function PartFrame({ part, action, flush = false, children }: PartFrameProps) {
+    const t = useTranslations();
     const { readOnly, readOnlyNote } = useSettingsFrame();
     const { label, description } = useDescribe()(part);
     return (
@@ -65,7 +68,7 @@ export function PartFrame({ part, action, flush = false, children }: PartFramePr
             {readOnly && (
                 <p className="mx-4 mt-4 flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm md:mx-6">
                     <LockKeyhole className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    {readOnlyNote ?? "You may look at the settings. Changing them needs a group that may change the settings."}
+                    {readOnlyNote ?? t("settings.youMayLookAtTheSettings")}
                 </p>
             )}
             {flush ? children : <div className="max-w-3xl space-y-6 px-4 py-5 md:px-6">{children}</div>}
@@ -115,24 +118,25 @@ interface SaveBarProps {
  * tile and Save changes take the tone of editing while the bar itself stays neutral.
  */
 export function SaveBar({ changes, saving, onDiscard, onSave }: SaveBarProps) {
+    const t = useTranslations();
     if (changes.length === 0) return null;
-    const detail = changes.map((change) => `${change.label} ${change.from} to ${change.to}`).join(" · ");
+    const detail = changes.map((change) => t("common.toSettingsFrame", { label: change.label, from: change.from, to: change.to })).join(" · ");
     return (
         <div className="sticky bottom-3 z-20 mx-3 mb-3 flex flex-wrap items-center gap-3 rounded-xl border bg-raised px-4 py-3 shadow-lg md:bottom-4 md:mx-4 md:mb-4">
             <span {...toneAttribute("edit")} className="hidden size-8 shrink-0 items-center justify-center rounded-lg bg-tone/12 text-tone sm:flex" aria-hidden="true">
                 <Pencil className="size-4" />
             </span>
             <div className="min-w-0 flex-1" role="status">
-                <p className="text-sm font-semibold">{changes.length === 1 ? "1 change" : `${changes.length} changes`}</p>
+                <p className="text-sm font-semibold">{changes.length === 1 ? t("settings.1Change") : t("settings.changes", { count: changes.length })}</p>
                 <p className="truncate text-xs text-muted-foreground" title={detail}>{detail}</p>
             </div>
             <div className="flex w-full gap-2 sm:w-auto">
                 <Button variant="outline" className="flex-1 sm:flex-none" onClick={onDiscard} disabled={saving}>
-                    Discard
+                    {t("settings.discard")}
                 </Button>
                 <Button tone="edit" className="flex-1 sm:flex-none" onClick={onSave} disabled={saving}>
                     {saving && <Loader2 className="animate-spin" />}
-                    Save changes
+                    {t("jobs.save")}
                 </Button>
             </div>
         </div>
@@ -183,6 +187,7 @@ export function usePartValues<T extends object>(part: string, saved: T) {
  * a field kept, so the field can show it.
  */
 export function usePartSave(part: string) {
+    const t = useTranslations();
     const router = useRouter();
     const describe = useDescribe();
     const [saving, setSaving] = useState(false);
@@ -199,12 +204,12 @@ export function usePartSave(part: string) {
                 return;
             }
             onSaved();
-            toast.success(`${describe(part).label} saved`);
+            toast.success(t("common.saved", { trimmed: describe(part).label }));
             router.refresh();
         } catch (error: unknown) {
             // Without the right to change the settings the actions throw instead of answering.
             log.warn("Saving settings failed", { part }, wrapError(error));
-            toast.error("The settings could not be saved.");
+            toast.error(t("settings.theSettingsCouldNotBeSaved"));
         } finally {
             setSaving(false);
         }

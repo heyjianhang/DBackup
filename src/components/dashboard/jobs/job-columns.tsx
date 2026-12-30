@@ -1,5 +1,6 @@
 "use client";
 
+import { english } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import { RunBars } from "@/components/dashboard/widgets/run-bars";
 import { DateDisplay } from "@/components/utils/date-display";
@@ -19,11 +20,11 @@ const Muted = ({ children }: { children: React.ReactNode }) => <span className="
  * The columns of the job table. Name and actions stay put, everything in between can be moved
  * and switched off in the Columns menu, and some start switched off.
  */
-export function jobColumns({ renderActions, onOpen }: ColumnOptions): ColumnDef<JobListItem>[] {
+export function jobColumns({ renderActions, onOpen }: ColumnOptions, t = english): ColumnDef<JobListItem>[] {
     return [
         {
             accessorKey: "name",
-            header: "Job",
+            header: t("common.job"),
             meta: { pin: "start" },
             cell: ({ row, table }) => (
                 <JobNameCell job={row.original} compact={table.options.meta?.density === "compact"} onOpen={onOpen ? () => onOpen(row.original) : undefined} />
@@ -31,22 +32,22 @@ export function jobColumns({ renderActions, onOpen }: ColumnOptions): ColumnDef<
         },
         {
             id: "lastRun",
-            header: "Last run",
+            header: t("common.lastRun"),
             cell: ({ row }) => <LastRunCell job={row.original} />,
         },
         {
             id: "runs",
-            header: "Last 12 runs",
+            header: t("jobs.last12Runs"),
             cell: ({ row }) => <RunBars runs={row.original.overview.runs} />,
         },
         {
             id: "flow",
-            header: "What goes where",
+            header: t("jobs.whatGoesWhere"),
             cell: ({ row }) => <FlowCell job={row.original} />,
         },
         {
             id: "next",
-            header: "Next run",
+            header: t("job.next"),
             cell: ({ row }) => (
                 <span className="text-sm tabular-nums">
                     <NextRun job={row.original} />
@@ -55,35 +56,35 @@ export function jobColumns({ renderActions, onOpen }: ColumnOptions): ColumnDef<
         },
         {
             id: "retention",
-            header: "Keeps",
+            header: t("common.keeps"),
             meta: { defaultHidden: true },
             cell: ({ row }) => {
-                const labels = [...new Set(row.original.destinations.map(retentionLabel))];
+                const labels = [...new Set(row.original.destinations.map((item) => retentionLabel(item, t)))];
                 return labels.length > 0 ? <span className="block max-w-56 truncate text-sm">{labels.join(", ")}</span> : <Muted>-</Muted>;
             },
         },
         {
             id: "notifications",
-            header: "Notifies",
+            header: t("jobs.notifies"),
             meta: { defaultHidden: true },
             cell: ({ row }) => {
                 const names = [
                     ...row.original.notificationTemplates.map((entry) => entry.template.name),
                     ...(row.original.notificationTemplates.length === 0 ? row.original.notifications.map((channel) => channel.name) : []),
                 ];
-                return names.length > 0 ? <span className="block max-w-56 truncate text-sm">{names.join(", ")}</span> : <Muted>Nobody</Muted>;
+                return names.length > 0 ? <span className="block max-w-56 truncate text-sm">{names.join(", ")}</span> : <Muted>{t("jobs.nobody")}</Muted>;
             },
         },
         {
             accessorKey: "createdAt",
-            header: "Added",
+            header: t("common.added"),
             meta: { defaultHidden: true },
             cell: ({ row }) => <span className="text-sm"><DateDisplay date={row.original.createdAt} format="P" /></span>,
         },
         {
             id: "actions",
-            header: () => <span className="sr-only">Actions</span>,
-            meta: { pin: "end", label: "Actions" },
+            header: () => <span className="sr-only">{t("common.actions")}</span>,
+            meta: { pin: "end", label: t("common.actions") },
             enableHiding: false,
             cell: ({ row }) => <div className="flex justify-end">{renderActions(row.original)}</div>,
         },

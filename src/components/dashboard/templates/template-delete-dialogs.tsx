@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { Trash } from "lucide-react";
 import { toast } from "sonner";
@@ -40,14 +42,14 @@ function Holders({ entries }: { entries: UseEntry[] }) {
     );
 }
 
-function jobEntries(jobIds: string[], jobs: Map<string, TemplateJob>, detail: (job: TemplateJob | undefined) => string): UseEntry[] {
+function jobEntries(jobIds: string[], jobs: Map<string, TemplateJob>, detail: (job: TemplateJob | undefined) => string, t = english): UseEntry[] {
     return jobIds.map((jobId) => {
         const job = jobs.get(jobId);
-        return { key: jobId, href: jobHref(jobId), tile: <JobRowTile job={job} />, name: job?.name ?? "A job", detail: detail(job) };
+        return { key: jobId, href: jobHref(jobId), tile: <JobRowTile job={job} />, name: job?.name ?? t("templates.aJobTemplateDeleteDialogs"), detail: detail(job) };
     });
 }
 
-const whenOf = (job: TemplateJob | undefined) => (!job ? "" : job.enabled ? describeSchedule(job.schedule).text : "Paused");
+const whenOf = (job: TemplateJob | undefined, t = english) => (!job ? "" : job.enabled ? describeSchedule(job.schedule, t).text : t("run.paused"));
 
 interface DeleteFrameProps {
     kind: TemplateKind;
@@ -65,6 +67,7 @@ interface DeleteFrameProps {
 
 /** A delete that names what depends on the template, and keeps its button off while something must change first. */
 function DeleteFrame({ kind, name, run, onClose, onDeleted, blocked, note, description, confirmLabel, children }: DeleteFrameProps) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
 
     const remove = async () => {
@@ -72,15 +75,15 @@ function DeleteFrame({ kind, name, run, onClose, onDeleted, blocked, note, descr
         try {
             const result = await run();
             if (result.success) {
-                toast.success(`${name} deleted`);
+                toast.success(t("common.deleted", { name }));
                 onDeleted();
                 return;
             }
-            toast.error(result.error || "It could not be deleted.");
+            toast.error(result.error || t("common.itCouldNotBeDeleted"));
         } catch (error: unknown) {
             // Without the right to write templates the action throws instead of answering.
             log.warn("A template could not be deleted", { kind }, wrapError(error));
-            toast.error("It could not be deleted.");
+            toast.error(t("common.itCouldNotBeDeleted"));
         } finally {
             setPending(false);
         }
@@ -93,8 +96,8 @@ function DeleteFrame({ kind, name, run, onClose, onDeleted, blocked, note, descr
             onOpenChange={(open) => !open && onClose()}
             icon={Trash}
             destructive
-            title={`Delete ${name}?`}
-            note={blocked?.note ?? note ?? "Cannot be undone"}
+            title={t("common.deleteApiKeyConfirmDialogs", { name })}
+            note={blocked?.note ?? note ?? t("restore.undo")}
             description={blocked?.description ?? description}
             confirmLabel={confirmLabel}
             isPending={pending}
@@ -107,17 +110,18 @@ function DeleteFrame({ kind, name, run, onClose, onDeleted, blocked, note, descr
 }
 
 export function RetentionDeleteDialog({ row, jobs, onClose, onDeleted }: DeleteProps<RetentionRow>) {
+    const t = useTranslations();
     const picked = row.uses.filter((use) => use.how === "picked");
     const holders = picked.length + row.prefills.length;
     const blocked = row.isSystem
-        ? { note: "Built in", description: "It ships with DBackup. It can be edited, but not deleted." }
+        ? { note: t("common.builtIn"), description: t("templates.itShipsWithDBackupItCan") }
         : row.isDefault
-          ? { note: "The default policy", description: "Every destination without a policy of its own follows it. Make another policy the default first, or they would keep every backup." }
+          ? { note: t("templates.theDefaultPolicy"), description: t("templates.everyDestinationWithoutAPolicyOfTemplateDeleteDialogs") }
           : holders > 0
-            ? { note: `${count(holders, "destination")} still ${holders === 1 ? "uses" : "use"} it`, description: "Pick another policy there first, then it can go." }
+            ? { note: t("templates.stillIt", { count: count(holders, "destination", undefined, t), inflection: holders === 1 ? "uses" : "use" }), description: t("templates.pickAnotherPolicyThereFirstThen") }
             : undefined;
     return (
-        <DeleteFrame kind="retention" name={row.name} run={() => deleteRetentionPolicy(row.id)} onClose={onClose} onDeleted={onDeleted} blocked={blocked} confirmLabel="Delete policy">
+        <DeleteFrame kind="retention" name={row.name} run={() => deleteRetentionPolicy(row.id)} onClose={onClose} onDeleted={onDeleted} blocked={blocked} confirmLabel={t("templates.deletePolicy")}>
             {!row.isSystem && !row.isDefault && holders > 0 && (
                 <Holders
                     entries={[
@@ -125,15 +129,15 @@ export function RetentionDeleteDialog({ row, jobs, onClose, onDeleted }: DeleteP
                             key: `${use.jobId}-${use.destinationId}`,
                             href: jobHref(use.jobId),
                             tile: <ConnectionRowTile adapterId={use.adapterId} />,
-                            name: `${use.destinationName} of ${jobs.get(use.jobId)?.name ?? "a job"}`,
-                            detail: "Picked in the job",
+                            name: t("common.ofSharedServerActions", { backups: use.destinationName, namesFor: jobs.get(use.jobId)?.name ?? t("templates.aJob") }),
+                            detail: t("templates.pickedInTheJob"),
                         })),
                         ...row.prefills.map((connection) => ({
                             key: connection.id,
                             href: destinationHref(connection.id),
                             tile: <ConnectionRowTile adapterId={connection.adapterId} />,
                             name: connection.name,
-                            detail: "Starts the destinations of new jobs with it",
+                            detail: t("templates.startsTheDestinationsOfNewJobs"),
                         })),
                     ]}
                 />
@@ -143,23 +147,25 @@ export function RetentionDeleteDialog({ row, jobs, onClose, onDeleted }: DeleteP
 }
 
 export function NamingDeleteDialog({ row, jobs, onClose, onDeleted }: DeleteProps<NamingRow>) {
+    const t = useTranslations();
     const picked = row.uses.filter((use) => use.how === "picked").map((use) => use.jobId);
     const blocked = row.isSystem
-        ? { note: "Built in", description: "It ships with DBackup and cannot be deleted." }
+        ? { note: t("common.builtIn"), description: t("templates.itShipsWithDBackupAndCannot") }
         : row.isDefault
-          ? { note: "The default template", description: "Every job without a template of its own is named by it. Make another template the default first." }
+          ? { note: t("templates.theDefaultTemplate"), description: t("templates.everyJobWithoutATemplateOf") }
           : picked.length > 0
-            ? { note: `${count(picked.length, "job")} still ${picked.length === 1 ? "uses" : "use"} it`, description: `${picked.length === 1 ? "A job names its" : `${picked.length} jobs name their`} files with it. Pick another template there first, then it can go.` }
+            ? { note: t("templates.stillIt", { count: count(picked.length, "job", undefined, t), inflection: picked.length === 1 ? "uses" : "use" }), description: t("templates.filesWithItPickAnotherTemplate", { detail: picked.length === 1 ? t("templates.aJobNamesIts") : t("templates.jobsNameTheir", { count: picked.length }) }) }
             : undefined;
     return (
-        <DeleteFrame kind="naming" name={row.name} run={() => deleteNamingTemplate(row.id)} onClose={onClose} onDeleted={onDeleted} blocked={blocked} confirmLabel="Delete template">
-            {!row.isSystem && !row.isDefault && picked.length > 0 && <Holders entries={jobEntries(picked, jobs, whenOf)} />}
+        <DeleteFrame kind="naming" name={row.name} run={() => deleteNamingTemplate(row.id)} onClose={onClose} onDeleted={onDeleted} blocked={blocked} confirmLabel={t("templates.deleteTemplate")}>
+            {!row.isSystem && !row.isDefault && picked.length > 0 && <Holders entries={jobEntries(picked, jobs, (item) => whenOf(item, t), t)} />}
         </DeleteFrame>
     );
 }
 
 export function ScheduleDeleteDialog({ row, jobs, onClose, onDeleted }: DeleteProps<ScheduleRow>) {
-    const words = describeSchedule(row.schedule).text;
+    const t = useTranslations();
+    const words = describeSchedule(row.schedule, t).text;
     const followers = row.jobIds.length;
     return (
         <DeleteFrame
@@ -168,34 +174,36 @@ export function ScheduleDeleteDialog({ row, jobs, onClose, onDeleted }: DeletePr
             run={() => deleteSchedulePreset(row.id)}
             onClose={onClose}
             onDeleted={onDeleted}
-            note={followers > 0 ? `${count(followers, "job")} ${followers === 1 ? "follows" : "follow"} it` : undefined}
-            description={followers > 0 ? `They keep running ${lowerFirst(words)} on their own. A later change of a preset no longer reaches them.` : undefined}
-            confirmLabel="Delete preset"
+            note={followers > 0 ? t("templates.it", { count: count(followers, "job", undefined, t), inflection: followers === 1 ? "follows" : "follow" }) : undefined}
+            description={followers > 0 ? t("templates.theyKeepRunningOnTheirOwn", { lowerFirst: lowerFirst(words) }) : undefined}
+            confirmLabel={t("templates.deletePreset")}
         >
-            {followers > 0 && <Holders entries={jobEntries(row.jobIds, jobs, () => `keeps running ${lowerFirst(words)}`)} />}
+            {followers > 0 && <Holders entries={jobEntries(row.jobIds, jobs, () => t("templates.keepsRunning", { lowerFirst: lowerFirst(words) }), t)} />}
         </DeleteFrame>
     );
 }
 
 export function NotificationDeleteDialog({ row, jobs, onClose, onDeleted }: DeleteProps<NotificationRow>) {
+    const t = useTranslations();
     const users = row.jobIds.length;
     const blocked = row.isSystem
-        ? { note: "Built in", description: "It ships with DBackup and cannot be deleted." }
+        ? { note: t("common.builtIn"), description: t("templates.itShipsWithDBackupAndCannot") }
         : users > 0
-          ? { note: `${count(users, "job")} still ${users === 1 ? "uses" : "use"} it`, description: "Take it out of these jobs first, then it can go." }
+          ? { note: t("templates.stillIt", { count: count(users, "job", undefined, t), inflection: users === 1 ? "uses" : "use" }), description: t("templates.takeItOutOfTheseJobs") }
           : undefined;
     return (
-        <DeleteFrame kind="notification" name={row.name} run={() => deleteNotificationTemplate(row.id)} onClose={onClose} onDeleted={onDeleted} blocked={blocked} confirmLabel="Delete template">
-            {!row.isSystem && users > 0 && <Holders entries={jobEntries(row.jobIds, jobs, whenOf)} />}
+        <DeleteFrame kind="notification" name={row.name} run={() => deleteNotificationTemplate(row.id)} onClose={onClose} onDeleted={onDeleted} blocked={blocked} confirmLabel={t("templates.deleteTemplate")}>
+            {!row.isSystem && users > 0 && <Holders entries={jobEntries(row.jobIds, jobs, (item) => whenOf(item, t), t)} />}
         </DeleteFrame>
     );
 }
 
 export function ExcludeDeleteDialog({ row, jobs, onClose, onDeleted }: DeleteProps<ExcludeRow>) {
+    const t = useTranslations();
     const patterns = resolveExcludePatterns(row);
     const folders = row.folders.length;
     const examples = patterns.slice(0, 2).map((pattern) => pattern.replace(/\/\*\*$/, ""));
-    const blocked = row.isSystem ? { note: "Built in", description: "It ships with DBackup. Stop it as the default instead, or leave it unpicked." } : undefined;
+    const blocked = row.isSystem ? { note: t("common.builtIn"), description: t("templates.itShipsWithDBackupStopIt") } : undefined;
     return (
         <DeleteFrame
             kind="exclude"
@@ -204,13 +212,13 @@ export function ExcludeDeleteDialog({ row, jobs, onClose, onDeleted }: DeletePro
             onClose={onClose}
             onDeleted={onDeleted}
             blocked={blocked}
-            note={folders > 0 ? `${count(folders, "folder")} ${folders === 1 ? "uses" : "use"} it` : undefined}
+            note={folders > 0 ? t("templates.it", { count: count(folders, "folder", undefined, t), inflection: folders === 1 ? "uses" : "use" }) : undefined}
             description={
                 folders > 0
-                    ? `${folders === 1 ? "This folder loses" : "These folders lose"} its ${count(patterns.length, "pattern")}. From their next run they back up what it skipped${examples.length > 0 ? `, like ${examples.join(" and ")}` : ""}.`
+                    ? t("templates.itsFromTheirNextRunThey", { detail: folders === 1 ? t("templates.thisFolderLoses") : t("templates.theseFoldersLose"), count: count(patterns.length, "pattern", undefined, t), detail3: examples.length > 0 ? t("templates.like", { value: examples.join(t("common.and")) }) : "" })
                     : undefined
             }
-            confirmLabel="Delete preset"
+            confirmLabel={t("templates.deletePreset")}
         >
             {!row.isSystem && folders > 0 && (
                 <Holders
@@ -219,7 +227,7 @@ export function ExcludeDeleteDialog({ row, jobs, onClose, onDeleted }: DeletePro
                         href: jobHref(folder.jobId),
                         tile: <ConnectionRowTile adapterId={folder.adapterId} />,
                         name: folder.path,
-                        detail: `folder of ${jobs.get(folder.jobId)?.name ?? "a job"} at ${folder.connectionName}`,
+                        detail: t("templates.folderOfAt", { value: jobs.get(folder.jobId)?.name ?? t("templates.aJob"), connectionName: folder.connectionName }),
                     }))}
                 />
             )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { Loader2, Pencil, Timer } from "lucide-react";
 import type { RetentionPolicy } from "@prisma/client";
@@ -44,6 +45,7 @@ interface PolicyFormProps {
 
 /** The content of the dialog, mounted on every open, so it always starts from the saved policy. */
 function PolicyForm({ policy, onSuccess }: PolicyFormProps) {
+    const t = useTranslations();
     const saved = configOf(policy);
     const [name, setName] = useState(policy?.name ?? "");
     const [description, setDescription] = useState(policy?.description ?? "");
@@ -67,15 +69,15 @@ function PolicyForm({ policy, onSuccess }: PolicyFormProps) {
         try {
             const res = policy ? await updateRetentionPolicy(policy.id, input) : await createRetentionPolicy(input);
             if (res.success && res.data) {
-                toast.success(policy ? "Retention policy updated" : "Retention policy created");
+                toast.success(policy ? t("settings.retentionPolicyUpdated") : t("settings.retentionPolicyCreated"));
                 onSuccess(res.data);
                 return;
             }
-            toast.error(res.error || "The policy could not be saved.");
+            toast.error(res.error || t("settings.thePolicyCouldNotBeSaved"));
         } catch (error: unknown) {
             // Without the right to write templates the action throws instead of answering.
             log.warn("Retention policy could not be saved", {}, wrapError(error));
-            toast.error("The policy could not be saved.");
+            toast.error(t("settings.thePolicyCouldNotBeSaved"));
         }
         setIsSaving(false);
     };
@@ -84,7 +86,7 @@ function PolicyForm({ policy, onSuccess }: PolicyFormProps) {
     const fields = (
         <div className="min-w-0 space-y-5">
             <div className="space-y-2">
-                <Label htmlFor={nameId}>Name</Label>
+                <Label htmlFor={nameId}>{t("common.name")}</Label>
                 <Input
                     id={nameId}
                     value={name}
@@ -92,24 +94,24 @@ function PolicyForm({ policy, onSuccess }: PolicyFormProps) {
                         setName(event.target.value);
                         setNameMissing(false);
                     }}
-                    placeholder="e.g. Smart GFS Production"
+                    placeholder={t("settings.eGSmartGFSProduction")}
                     autoComplete="off"
                     aria-invalid={nameMissing || undefined}
                     aria-describedby={nameMissing ? `${nameId}-message` : undefined}
                 />
                 {nameMissing && (
                     <p id={`${nameId}-message`} className="text-sm text-destructive">
-                        Give the policy a name.
+                        {t("settings.giveThePolicyAName")}
                     </p>
                 )}
             </div>
             <div className="space-y-2">
-                <Label htmlFor={descriptionId}>Description</Label>
+                <Label htmlFor={descriptionId}>{t("common.description")}</Label>
                 <Input
                     id={descriptionId}
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
-                    placeholder="Optional, like which destinations it is meant for"
+                    placeholder={t("settings.optionalLikeWhichDestinationsItIs")}
                     autoComplete="off"
                 />
             </div>
@@ -120,15 +122,15 @@ function PolicyForm({ policy, onSuccess }: PolicyFormProps) {
     return (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
             <DialogHead tone={tone} icon={policy ? Pencil : Timer} className="px-5 py-4">
-                <DialogTitle className="truncate text-base">{policy ? `Edit ${policy.name}` : "New retention policy"}</DialogTitle>
+                <DialogTitle className="truncate text-base">{policy ? t("common.editConnectionForm", { noun: policy.name }) : t("settings.newRetentionPolicy")}</DialogTitle>
                 <DialogDescription className={cn(dialogNoteClass(tone), "truncate")}>
                     {!policy
-                        ? "Which backups a destination keeps"
+                        ? t("settings.whichBackupsADestinationKeeps")
                         : reach === null
-                          ? "A change applies to every destination that follows it"
+                          ? t("settings.aChangeAppliesToEveryDestination")
                           : reach === 0
-                            ? "No destination follows it yet"
-                            : `A change applies to its ${reach === 1 ? "destination" : `${reach} destinations`}`}
+                            ? t("settings.noDestinationFollowsItYet")
+                            : t("settings.aChangeAppliesToIts", { detail: reach === 1 ? "destination" : t("common.destinations", { destinations: reach }) })}
                 </DialogDescription>
             </DialogHead>
 
@@ -136,10 +138,10 @@ function PolicyForm({ policy, onSuccess }: PolicyFormProps) {
                 {policy ? (
                     <div className="grid gap-6 p-5 lg:grid-cols-2">
                         {fields}
-                        <section className="min-w-0 space-y-3 border-t pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6" aria-label="What the change removes">
+                        <section className="min-w-0 space-y-3 border-t pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6" aria-label={t("settings.whatTheChangeRemoves")}>
                             <div>
-                                <p className="text-sm font-semibold">{reach ? `At its ${reach === 1 ? "destination" : `${reach} destinations`}` : "At its destinations"}</p>
-                                <p className="text-xs text-muted-foreground">What the next run of each job removes with this change</p>
+                                <p className="text-sm font-semibold">{reach ? t("settings.atIts", { detail: reach === 1 ? "destination" : t("common.destinations", { destinations: reach }) }) : t("settings.atItsDestinations")}</p>
+                                <p className="text-xs text-muted-foreground">{t("settings.whatTheNextRunOfEach")}</p>
                             </div>
                             <RetentionConsequences targets={targets} loading={loading} config={config} />
                         </section>
@@ -151,11 +153,11 @@ function PolicyForm({ policy, onSuccess }: PolicyFormProps) {
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                 <DialogClose asChild>
-                    <Button type="button" variant="ghost">Cancel</Button>
+                    <Button type="button" variant="ghost">{t("common.cancel")}</Button>
                 </DialogClose>
                 <Button type="submit" disabled={isSaving}>
                     {isSaving && <Loader2 className="animate-spin" />}
-                    {policy ? "Save changes" : "Create policy"}
+                    {policy ? t("jobs.save") : t("settings.createPolicy")}
                 </Button>
             </div>
         </form>

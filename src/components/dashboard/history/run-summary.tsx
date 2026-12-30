@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useEffect } from "react";
 import { ScrollText } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -19,21 +21,22 @@ export function summaryAnchor(step: string): string {
     return `summary-${step.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 }
 
-function stepTime(step: RunStep, now: number): string | null {
+function stepTime(step: RunStep, now: number, t = english): string | null {
     const duration = step.state === "running" && step.startedAt ? Math.max(0, now - Date.parse(step.startedAt)) : step.durationMs;
-    const took = duration !== null ? `${formatDuration(duration)}${step.state === "running" ? " so far" : ""}` : null;
-    const usual = step.usualMs !== null ? `usual ${formatDuration(step.usualMs)}` : null;
+    const took = duration !== null ? `${formatDuration(duration)}${step.state === "running" ? t("history.soFarRunLogLines") : ""}` : null;
+    const usual = step.usualMs !== null ? t("history.usual", { duration: formatDuration(step.usualMs) }) : null;
     return [took, usual].filter(Boolean).join(" · ") || null;
 }
 
 /** A destination the backup uploads to right now, from the upload list and the speed measured on this page. */
 function UploadNow({ run, item, speed }: { run: RunDetail; item: RunSummaryItem; speed: SpeedSample[] }) {
+    const t = useTranslations();
     const upload = run.uploads.find((entry) => (entry.configId || entry.name) === item.key);
     if (!upload) return null;
     const rate = bytesPerSecond(speed);
     const percent = upload.bytes !== null && upload.total ? Math.round((upload.bytes / upload.total) * 100) : null;
     const left = rate && upload.bytes !== null && upload.total ? Math.max(0, Math.round((upload.total - upload.bytes) / rate)) : null;
-    const text = [percent !== null ? `${percent} %` : "starting", upload.bytes !== null && upload.total ? `${formatBytes(upload.bytes)} of ${formatBytes(upload.total)}` : null, rate ? `${formatBytes(rate)}/s` : null]
+    const text = [percent !== null ? `${percent} %` : "starting", upload.bytes !== null && upload.total ? t("common.ofSharedServerActions", { backups: formatBytes(upload.bytes), namesFor: formatBytes(upload.total) }) : null, rate ? `${formatBytes(rate)}/s` : null]
         .filter(Boolean).join(" · ");
     return (
         <NowRow
@@ -42,13 +45,14 @@ function UploadNow({ run, item, speed }: { run: RunDetail; item: RunSummaryItem;
             name={upload.name}
             percent={percent}
             text={text}
-            eta={left !== null ? `about ${formatDuration(left * 1000)} left` : null}
+            eta={left !== null ? t("common.aboutLeft", { duration: formatDuration(left * 1000) }) : null}
         />
     );
 }
 
 function Section({ run, step, summary, now, speed, last }: { run: RunDetail; step: RunStep; summary: RunStepSummary | undefined; now: number; speed: SpeedSample[]; last: boolean }) {
-    const time = stepTime(step, now);
+    const t = useTranslations();
+    const time = stepTime(step, now, t);
     const live = run.status === "Running" || run.status === "Pending";
     return (
         <li id={summaryAnchor(step.name)} className="relative flex scroll-mt-4 gap-3.5 pb-6 last:pb-2">
@@ -56,7 +60,7 @@ function Section({ run, step, summary, now, speed, last }: { run: RunDetail; ste
             <span className="relative z-10 h-4 bg-card pt-0.5"><StepIcon state={step.state} /></span>
             <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <h3 className="text-sm font-semibold">{stageLabel(step.name)}</h3>
+                    <h3 className="text-sm font-semibold">{t.schema(stageLabel(step.name))}</h3>
                     {time && <span className="text-xs text-muted-foreground tabular-nums">{time}</span>}
                     <ProblemBadges errors={step.errors} warnings={step.warnings} />
                     {step.state === "running" && <LivePill />}
@@ -75,7 +79,7 @@ function Section({ run, step, summary, now, speed, last }: { run: RunDetail; ste
                 {summary?.now && <div className="mt-2.5"><NowRow lead={null} name={summary.now} percent={null} text="" /></div>}
                 {summary?.checksum && (
                     <p className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        Every copy is checked against SHA-256 <Mono>{`${summary.checksum.slice(0, 8)}…${summary.checksum.slice(-8)}`}</Mono>
+                        {t("history.everyCopyIsCheckedAgainstSHA")} <Mono>{`${summary.checksum.slice(0, 8)}…${summary.checksum.slice(-8)}`}</Mono>
                     </p>
                 )}
             </div>
@@ -94,6 +98,7 @@ interface RunSummaryProps {
 
 /** Every step of a run in a sentence or two, with a row for each database and destination, what runs now filling its row. */
 export function RunSummary({ run, now, speed, picked, tabs, className }: RunSummaryProps) {
+    const t = useTranslations();
     const live = run.status === "Running" || run.status === "Pending";
     // Like the steps on the left: a step a successful run never needed, like notifications nobody set, is left out.
     const shown = live
@@ -110,7 +115,7 @@ export function RunSummary({ run, now, speed, picked, tabs, className }: RunSumm
     }, [picked]);
 
     return (
-        <section aria-label="Summary" className={className}>
+        <section aria-label={t("history.summary")} className={className}>
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
                 {tabs}
                 <span className="ml-auto flex items-center gap-1.5"><LogActions run={run} /></span>
@@ -119,13 +124,13 @@ export function RunSummary({ run, now, speed, picked, tabs, className }: RunSumm
                 {run.logsPurgedAt ? (
                     <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
                         <ScrollText className="size-8 text-muted-foreground" aria-hidden="true" />
-                        <p className="text-sm font-medium">The log of this run was removed</p>
+                        <p className="text-sm font-medium">{t("history.theLogOfThisRunWas")}</p>
                         <p className="max-w-md text-sm text-muted-foreground">
-                            Data retention cleared it on <DateDisplay date={run.logsPurgedAt} format="PP" />. Its status, size and times are still kept.
+                            {t("history.dataRetentionClearedItOn")} <DateDisplay date={run.logsPurgedAt} format="PP" />{t("history.itsStatusSizeAndTimesAre")}
                         </p>
                     </div>
                 ) : shown.length === 0 ? (
-                    <p className="px-5 py-10 text-center text-sm text-muted-foreground">No step has started yet.</p>
+                    <p className="px-5 py-10 text-center text-sm text-muted-foreground">{t("history.noStepHasStartedYet")}</p>
                 ) : (
                     <div className="px-5 pt-5 pb-3">
                         <ol>
@@ -143,7 +148,7 @@ export function RunSummary({ run, now, speed, picked, tabs, className }: RunSumm
                         </ol>
                         {pending.length > 0 && (
                             <p className="mb-2 ml-7 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
-                                Then {pending.map((step) => stageLabel(step.name)).join(", ")}{pendingMs > 0 ? `, usually ${formatDuration(pendingMs)} together` : ""}
+                                {t("history.then")} {pending.map((step) => t.schema(stageLabel(step.name))).join(", ")}{pendingMs > 0 ? t("history.usuallyTogether", { duration: formatDuration(pendingMs) }) : ""}
                             </p>
                         )}
                     </div>

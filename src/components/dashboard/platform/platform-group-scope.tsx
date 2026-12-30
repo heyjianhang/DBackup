@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useId, useState } from "react";
 import { Info, Lock, Search } from "lucide-react";
 import { countLine } from "@/components/layout/tenant-switch";
@@ -34,11 +36,11 @@ interface ScopePaneProps {
     aside?: (tenantId: string) => React.ReactNode;
 }
 
-const PLATFORM_GROUP_TEXTS = {
-    sub: "In which tenants the rights of this part count",
-    all: "every new one, the home tenant included. Members also get All tenants in the switcher when they see something there.",
-    note: "In the other tenants this group gives nothing. A member who has a group there of their own keeps it.",
-};
+const localizedPlatformGroupTexts = localized((t) => ({
+    sub: t("platform.inWhichTenantsTheRightsOf"),
+    all: t("platform.everyNewOneTheHomeTenant"),
+    note: t("platform.inTheOtherTenantsThisGroup"),
+}));
 
 const CARD = "rounded-lg border p-3 transition-colors has-data-[state=checked]:border-tone-control/60 has-data-[state=checked]:bg-tone-control/5 dark:has-data-[state=checked]:bg-tone-control/10";
 
@@ -47,7 +49,9 @@ const CARD = "rounded-lg border p-3 transition-colors has-data-[state=checked]:b
  * too, or the tenants ticked in the list, with a search, what each holds and Tick all. A tenant or
  * All tenants the viewer may not give stays, locked, with why.
  */
-export function ScopePane({ value, onChange, tenants, allLock, tenantLock, readOnly = false, eyebrow, texts = PLATFORM_GROUP_TEXTS, aside }: ScopePaneProps) {
+export function ScopePane({ value, onChange, tenants, allLock, tenantLock, readOnly = false, eyebrow, texts: override, aside }: ScopePaneProps) {
+    const t = useTranslations();
+    const texts = override ?? localizedPlatformGroupTexts(t);
     const id = useId();
     const [query, setQuery] = useState("");
     const shown = tenants.filter((tenant) => tenant.name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -59,7 +63,7 @@ export function ScopePane({ value, onChange, tenants, allLock, tenantLock, readO
         <div className="space-y-4 p-5">
             {eyebrow}
             <div>
-                <h3 className="text-base font-semibold">Where</h3>
+                <h3 className="text-base font-semibold">{t("platform.where")}</h3>
                 <p className="text-xs text-muted-foreground">{texts.sub}</p>
             </div>
 
@@ -72,9 +76,9 @@ export function ScopePane({ value, onChange, tenants, allLock, tenantLock, readO
                 <Label htmlFor={`${id}-all`} className={cn(CARD, "cursor-pointer items-start gap-3 leading-normal font-normal has-disabled:cursor-default")}>
                     <RadioGroupItem id={`${id}-all`} value="all" disabled={readOnly || allLock !== null} className="mt-0.5 shrink-0" />
                     <span className="grid min-w-0 flex-1 gap-0.5">
-                        <span className="text-sm font-medium">All tenants</span>
+                        <span className="text-sm font-medium">{t("common.allTenants")}</span>
                         <span className="text-xs text-muted-foreground">
-                            The {tenants.length.toLocaleString("en-US")} of today and {texts.all}
+                            {t("common.the")} {tenants.length.toLocaleString("en-US")} {t("platform.ofTodayAnd")} {texts.all}
                         </span>
                         {allLock && !readOnly && (
                             <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -89,8 +93,8 @@ export function ScopePane({ value, onChange, tenants, allLock, tenantLock, readO
                     <Label htmlFor={`${id}-selected`} className="cursor-pointer items-start gap-3 leading-normal font-normal has-disabled:cursor-default">
                         <RadioGroupItem id={`${id}-selected`} value="selected" className="mt-0.5 shrink-0" />
                         <span className="grid min-w-0 flex-1 gap-0.5">
-                            <span className="text-sm font-medium">Selected tenants</span>
-                            <span className="text-xs text-muted-foreground">Only the ones ticked. A new tenant stays out until someone ticks it here.</span>
+                            <span className="text-sm font-medium">{t("platform.selectedTenants")}</span>
+                            <span className="text-xs text-muted-foreground">{t("platform.onlyTheOnesTickedANew")}</span>
                         </span>
                     </Label>
 
@@ -102,8 +106,8 @@ export function ScopePane({ value, onChange, tenants, allLock, tenantLock, readO
                                     <Input
                                         value={query}
                                         onChange={(event) => setQuery(event.target.value)}
-                                        placeholder="Find a tenant"
-                                        aria-label="Find a tenant"
+                                        placeholder={t("common.findATenant")}
+                                        aria-label={t("common.findATenant")}
                                         className="h-8 pl-8 sm:max-w-72"
                                     />
                                 </div>
@@ -126,20 +130,20 @@ export function ScopePane({ value, onChange, tenants, allLock, tenantLock, readO
                                                 <span className="min-w-0 flex-1">
                                                     <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
                                                         <span className="truncate">{tenant.name}</span>
-                                                        {tenant.isHome && <span className="shrink-0 text-xs font-normal text-muted-foreground">Home</span>}
+                                                        {tenant.isHome && <span className="shrink-0 text-xs font-normal text-muted-foreground">{t("common.home")}</span>}
                                                     </span>
                                                     {lock && !readOnly && <span className="block truncate text-xs text-muted-foreground">{lock}</span>}
                                                 </span>
-                                                {aside?.(tenant.id) ?? <span className="hidden shrink-0 text-xs text-muted-foreground tabular-nums sm:inline">{countLine(tenant)}</span>}
+                                                {aside?.(tenant.id) ?? <span className="hidden shrink-0 text-xs text-muted-foreground tabular-nums sm:inline">{countLine(tenant, t)}</span>}
                                             </label>
                                         </li>
                                     );
                                 })}
-                                {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">No tenant matches.</li>}
+                                {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">{t("common.noTenantMatches")}</li>}
                             </ul>
                             <div className="flex items-center justify-between gap-3 border-t bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                                 <span className="tabular-nums">
-                                    {value.tenantIds.length} of {tenants.length} {tenants.length === 1 ? "tenant" : "tenants"}
+                                    {value.tenantIds.length} {t("common.of")} {tenants.length} {t.unit(tenants.length, "tenant", "tenants")}
                                 </span>
                                 {!readOnly && pickable.length > 0 && (
                                     <button
@@ -147,7 +151,7 @@ export function ScopePane({ value, onChange, tenants, allLock, tenantLock, readO
                                         onClick={() => onChange({ allTenants: false, tenantIds: [...new Set([...value.tenantIds, ...pickable.map((tenant) => tenant.id)])] })}
                                         className="rounded-sm font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
                                     >
-                                        Tick all
+                                        {t("platform.tickAll")}
                                     </button>
                                 )}
                             </div>
@@ -165,9 +169,9 @@ export function ScopePane({ value, onChange, tenants, allLock, tenantLock, readO
 }
 
 /** "All tenants", "2 tenants" or "No tenant", the level the list of areas shows beside Where. */
-export function scopeLabel(value: ScopeValue): string {
-    if (value.allTenants) return "All tenants";
+export function scopeLabel(value: ScopeValue, t = english): string {
+    if (value.allTenants) return t("common.allTenants");
     const count = value.tenantIds.length;
-    return count === 0 ? "No tenant" : `${count} ${count === 1 ? "tenant" : "tenants"}`;
+    return count === 0 ? t("common.noTenant") : `${count} ${t.unit(count, "tenant", "tenants")}`;
 }
 

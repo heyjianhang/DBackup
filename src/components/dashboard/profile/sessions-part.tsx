@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, LogOut } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ interface SessionRow {
 
 /** Every browser signed in as the viewer, this one first, each to sign out on its own. */
 export function SessionsPart() {
+    const t = useTranslations();
     const { data: current } = authClient.useSession();
     const [sessions, setSessions] = useState<SessionRow[] | null>(null);
     const [ending, setEnding] = useState<string | null>(null);
@@ -57,10 +59,10 @@ export function SessionsPart() {
         try {
             await authClient.revokeSession({ token: row.token });
             setSessions((list) => (list ?? []).filter((session) => session.id !== row.id));
-            toast.success("Signed out");
+            toast.success(t("profile.signedOut"));
         } catch (error) {
             log.warn("Signing out a session failed", {}, wrapError(error));
-            toast.error("That browser could not be signed out.");
+            toast.error(t("profile.thatBrowserCouldNotBeSigned"));
         } finally {
             setEnding(null);
         }
@@ -71,10 +73,10 @@ export function SessionsPart() {
         try {
             await authClient.revokeOtherSessions();
             await load();
-            toast.success("Every other browser is signed out");
+            toast.success(t("profile.everyOtherBrowserIsSignedOut"));
         } catch (error) {
             log.warn("Signing out the other sessions failed", {}, wrapError(error));
-            toast.error("The other browsers could not be signed out.");
+            toast.error(t("profile.theOtherBrowsersCouldNotBe"));
         } finally {
             setEndingAll(false);
             setAskingAll(false);
@@ -88,7 +90,7 @@ export function SessionsPart() {
             action={others > 0 && (
                 <Button type="button" variant="outline" size="sm" onClick={() => setAskingAll(true)}>
                     <LogOut />
-                    Sign out the others
+                    {t("profile.signOutTheOthers")}
                 </Button>
             )}
         >
@@ -116,16 +118,16 @@ export function SessionsPart() {
                                                 <OsIcon os={os} />
                                                 {os}
                                             </span>
-                                            {here && <Badge variant="outline" className="border-success/30 bg-success/10 text-success">This browser</Badge>}
+                                            {here && <Badge variant="outline" className="border-success/30 bg-success/10 text-success">{t("common.thisBrowser")}</Badge>}
                                         </div>
                                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                                            {address && `${address} · `}signed in <RelativeTime date={String(row.createdAt)} /> · active <RelativeTime date={String(row.updatedAt)} />
+                                            {address && `${address} · `}{t("common.signedIn")} <RelativeTime date={String(row.createdAt)} /> {t("profile.active")} <RelativeTime date={String(row.updatedAt)} />
                                         </p>
                                     </div>
                                     {!here && (
                                         <Button type="button" variant="ghost-destructive" size="sm" disabled={ending === row.id} onClick={() => void end(row)}>
                                             {ending === row.id ? <Loader2 className="animate-spin" /> : <LogOut />}
-                                            Sign out
+                                            {t("common.signOut")}
                                         </Button>
                                     )}
                                 </li>
@@ -133,7 +135,7 @@ export function SessionsPart() {
                         })}
                     </ul>
                 )}
-                <p className="mt-3 text-xs text-muted-foreground">A browser you do not know? Sign it out, then change your password under Security.</p>
+                <p className="mt-3 text-xs text-muted-foreground">{t("profile.aBrowserYouDoNotKnow")}</p>
             </div>
 
             <ConfirmDialog
@@ -141,10 +143,10 @@ export function SessionsPart() {
                 onOpenChange={setAskingAll}
                 icon={LogOut}
                 destructive
-                title="Sign out every other browser?"
-                note="This browser stays signed in"
-                description={`${others === 1 ? "1 other browser has" : `${others} other browsers have`} to sign in again.`}
-                confirmLabel="Sign out the others"
+                title={t("profile.signOutEveryOtherBrowser")}
+                note={t("common.thisBrowserStaysSignedIn")}
+                description={t("profile.toSignInAgain", { detail: others === 1 ? t("profile.1OtherBrowserHas") : t("profile.otherBrowsersHave", { others }) })}
+                confirmLabel={t("profile.signOutTheOthers")}
                 isPending={endingAll}
                 onConfirm={() => void endOthers()}
             />

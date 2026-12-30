@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useId, useMemo, useState } from "react";
 import { ArrowRight, Loader2, Search, UserPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -37,9 +39,9 @@ interface GroupMoveDialogProps {
 }
 
 /** Tells what a move did, and why a person stayed where they were. */
-function report(result: BulkResult) {
-    if (result.succeeded.length > 0) toast.success(`${countWord(result.succeeded.length, "person", "people")} moved`);
-    for (const failure of result.failed) toast.error(`${failure.name ?? "Someone"}: ${failure.error}`);
+function report(result: BulkResult, t = english) {
+    if (result.succeeded.length > 0) toast.success(t("groups.moved", { countWord: countWord(result.succeeded.length, "person", "people", t) }));
+    for (const failure of result.failed) toast.error(`${failure.name ?? t("groups.someone")}: ${failure.error}`);
 }
 
 /**
@@ -48,6 +50,7 @@ function report(result: BulkResult) {
  * users, and nobody gives or takes a group that may do more than they may.
  */
 export function GroupMoveDialog({ task, groups, people, viewer, onClose, onDone }: GroupMoveDialogProps) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
     const [target, setTarget] = useState("");
     const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -59,22 +62,22 @@ export function GroupMoveDialog({ task, groups, people, viewer, onClose, onDone 
         try {
             const result = await moveUsersToGroup(ids, groupId);
             if (result.success) {
-                report(result.data);
+                report(result.data, t);
                 onDone();
                 return;
             }
-            toast.error(result.error || "The people could not be moved.");
+            toast.error(result.error || t("groups.thePeopleCouldNotBeMoved"));
         } catch (error) {
             // Without the right to change users the action throws instead of answering.
             log.warn("Moving people failed", { groupId: task.group.id }, wrapError(error));
-            toast.error("The people could not be moved.");
+            toast.error(t("groups.thePeopleCouldNotBeMoved"));
         }
         setPending(false);
     };
 
     const ready = task.kind === "member" ? target !== "" : picked.size > 0;
-    const title = task.kind === "member" ? `Move ${task.member.name}` : `Add people to ${task.group.name}`;
-    const note = task.kind === "member" ? `Out of ${task.group.name}, with the access of the new group` : "They move over from the group they are in";
+    const title = task.kind === "member" ? t("common.moveGroupMoveDialog", { name: task.member.name }) : t("groups.addPeopleTo", { name: task.group.name });
+    const note = task.kind === "member" ? t("groups.outOfWithTheAccessOf", { name: task.group.name }) : t("groups.theyMoveOverFromTheGroup");
 
     return (
         <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
@@ -87,7 +90,7 @@ export function GroupMoveDialog({ task, groups, people, viewer, onClose, onDone 
                 {task.kind === "member" ? (
                     <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-10rem)]">
                         <div className="p-5">
-                            <ChoiceCards value={target} onValueChange={setTarget} options={groupTargets(groups, task.group.id, viewer)} aria-label="The group to move to" />
+                            <ChoiceCards value={target} onValueChange={setTarget} options={groupTargets(groups, task.group.id, viewer, undefined, t)} aria-label={t("groups.theGroupToMoveTo")} />
                         </div>
                     </ScrollArea>
                 ) : (
@@ -95,13 +98,13 @@ export function GroupMoveDialog({ task, groups, people, viewer, onClose, onDone 
                 )}
 
                 <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
-                    {task.kind === "add" && <span className="mr-auto text-xs text-muted-foreground">{countWord(picked.size, "person", "people")} picked</span>}
+                    {task.kind === "add" && <span className="mr-auto text-xs text-muted-foreground">{countWord(picked.size, "person", "people", t)} {t("common.picked")}</span>}
                     <DialogClose asChild>
-                        <Button type="button" variant="ghost" disabled={pending}>Cancel</Button>
+                        <Button type="button" variant="ghost" disabled={pending}>{t("common.cancel")}</Button>
                     </DialogClose>
                     <Button type="button" onClick={() => void run()} disabled={pending || !ready}>
                         {pending && <Loader2 className="animate-spin" />}
-                        {task.kind === "member" ? "Move" : picked.size > 0 ? `Move ${countWord(picked.size, "person", "people")} here` : "Move here"}
+                        {task.kind === "member" ? t("common.move") : picked.size > 0 ? t("groups.moveHere", { countWord: countWord(picked.size, "person", "people", t) }) : t("groups.moveHereGroupMoveDialog")}
                     </Button>
                 </div>
             </DialogContent>
@@ -119,21 +122,22 @@ interface PeoplePickerProps {
 }
 
 /** Why someone cannot be moved from here, or null: the viewer, and whoever is in a group that may do more than the viewer may. */
-export function moveBlocker(person: Pick<GroupPerson, "isYou" | "groupId">, groups: readonly GroupRow[], viewer: GroupViewer): string | null {
-    if (person.isYou) return "You";
+export function moveBlocker(person: Pick<GroupPerson, "isYou" | "groupId">, groups: readonly GroupRow[], viewer: GroupViewer, t = english): string | null {
+    if (person.isYou) return t("common.you");
     const current = person.groupId ? groups.find((group) => group.id === person.groupId) : undefined;
-    return current && groupBeyond(current, viewer) ? "Their group may do more than you may" : null;
+    return current && groupBeyond(current, viewer) ? t("groups.theirGroupMayDoMoreThan") : null;
 }
 
 /** The people outside the group, with a search, a checkbox for all the search shows and their current group. */
 function PeoplePicker({ group, groups, people, viewer, picked, onPickedChange }: PeoplePickerProps) {
+    const t = useTranslations();
     const [search, setSearch] = useState("");
     const idBase = useId();
     const names = useMemo(() => new Map(groups.map((entry) => [entry.id, entry.name])), [groups]);
     const outside = people.filter((person) => person.groupId !== group.id);
     const term = search.trim().toLowerCase();
     const shown = term ? outside.filter((person) => person.name.toLowerCase().includes(term) || person.email.toLowerCase().includes(term)) : outside;
-    const pickable = shown.filter((person) => !moveBlocker(person, groups, viewer));
+    const pickable = shown.filter((person) => !moveBlocker(person, groups, viewer, t));
     const all = pickable.length > 0 && pickable.every((person) => picked.has(person.id));
     const some = pickable.some((person) => picked.has(person.id));
 
@@ -147,24 +151,24 @@ function PeoplePicker({ group, groups, people, viewer, picked, onPickedChange }:
     };
 
     if (outside.length === 0) {
-        return <p className="p-5 text-sm text-muted-foreground">Everyone here is in {group.name} already.</p>;
+        return <p className="p-5 text-sm text-muted-foreground">{t("groups.everyoneHereIsIn")} {group.name} {t("groups.already")}</p>;
     }
 
     return (
         <div className="space-y-3 p-5">
             <div className="relative">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input placeholder="Search people" aria-label="Search people" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-8" />
+                <Input placeholder={t("groups.searchPeople")} aria-label={t("groups.searchPeople")} value={search} onChange={(event) => setSearch(event.target.value)} className="pl-8" />
             </div>
             <div className="rounded-lg border">
                 <label className="flex items-center gap-3 border-b bg-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground">
                     <Checkbox checked={all ? true : some ? "indeterminate" : false} onCheckedChange={(checked) => toggle(pickable.map((person) => person.id), checked === true)} disabled={pickable.length === 0} />
-                    {term ? `All ${shown.length} the search shows` : `Everyone outside ${group.name}`}
+                    {term ? t("groups.allTheSearchShows", { count: shown.length }) : t("groups.everyoneOutside", { name: group.name })}
                 </label>
                 <ScrollArea className="*:data-[slot=scroll-area-viewport]:max-h-[min(20rem,calc(95dvh-18rem))]">
                     <ul className="divide-y">
                         {shown.map((person) => {
-                            const reason = moveBlocker(person, groups, viewer);
+                            const reason = moveBlocker(person, groups, viewer, t);
                             const id = `${idBase}-${person.id}`;
                             return (
                                 <li key={person.id} className={cn("flex min-w-0 items-center gap-3 px-3 py-2", reason && "opacity-60")}>
@@ -173,11 +177,11 @@ function PeoplePicker({ group, groups, people, viewer, picked, onPickedChange }:
                                         <span className="block truncate text-sm font-medium">{person.name}</span>
                                         <span className="block truncate text-xs text-muted-foreground">{reason ?? person.email}</span>
                                     </label>
-                                    <GroupTag group={person.groupId ? { id: person.groupId, name: names.get(person.groupId) ?? "Another group" } : null} />
+                                    <GroupTag group={person.groupId ? { id: person.groupId, name: names.get(person.groupId) ?? t("groups.anotherGroup") } : null} />
                                 </li>
                             );
                         })}
-                        {shown.length === 0 && <li className="px-3 py-4 text-center text-sm text-muted-foreground">Nobody matches your search.</li>}
+                        {shown.length === 0 && <li className="px-3 py-4 text-center text-sm text-muted-foreground">{t("groups.nobodyMatchesYourSearch")}</li>}
                     </ul>
                 </ScrollArea>
             </div>

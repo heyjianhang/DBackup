@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ArrowRight, SearchX, type LucideIcon } from "lucide-react";
 import { wordsOf, type SettingEntry, type SettingsSearch } from "./settings-index";
 import { partOf, type SettingsPartId } from "./settings-parts";
@@ -14,46 +15,48 @@ interface SettingsResultsProps<Id extends string> {
     where?: string;
 }
 
-/** A text with each word of the search marked where it starts a word, the way the search found it. */
+/** Mark phrases and word prefixes the same way the search found them. */
 function Marked({ text, term }: { text: string; term: string }) {
     const words = wordsOf(term);
     if (words.length === 0) return <>{text}</>;
-    // The words hold letters and digits only, so they go into the pattern as they are.
-    const pattern = new RegExp(`(^|[^a-z0-9])(${words.join("|")})`, "gi");
+    // wordsOf returns only letters and digits. Chinese has no spaces between words.
+    const pattern = new RegExp(words.map((word) => /\p{Script=Han}/u.test(word) ? word : `(?<![a-z0-9])${word}`).join("|"), "giu");
     const parts: React.ReactNode[] = [];
     let last = 0;
     for (const match of text.matchAll(pattern)) {
-        const start = (match.index ?? 0) + match[1].length;
-        parts.push(text.slice(last, start), <mark key={start} className="rounded-sm bg-foreground/10 font-semibold text-foreground">{match[2]}</mark>);
-        last = start + match[2].length;
+        const start = match.index;
+        parts.push(text.slice(last, start), <mark key={start} className="rounded-sm bg-foreground/10 font-semibold text-foreground">{match[0]}</mark>);
+        last = start + match[0].length;
     }
     parts.push(text.slice(last));
     return <>{parts}</>;
 }
 
 /** What the search found, a row per setting with its part above it. A click opens the part and marks the setting. */
-export function SettingsResults<Id extends string = SettingsPartId>({ term, search, onPick, describe, where = "the settings" }: SettingsResultsProps<Id>) {
+export function SettingsResults<Id extends string = SettingsPartId>({ term, search, onPick, describe, where: whereProp }: SettingsResultsProps<Id>) {
+    const t = useTranslations();
+    const where = whereProp ?? t("settings.theSettings");
     const parts = Object.keys(search.counts).length;
     const count = search.hits.length;
     return (
         <section aria-live="polite" className="min-w-0 flex-1">
             <div className="border-b px-4 py-4 md:px-6 md:py-5">
                 <h2 className="font-semibold">
-                    {count === 0 ? "No setting" : count === 1 ? "1 setting" : `${count} settings`} with {term.trim()}
+                    {t("settings.searchMatches", { result: count === 0 ? t("settings.noSetting") : count === 1 ? t("settings.1Setting") : t("settings.settings", { count }), term: term.trim() })}
                 </h2>
                 <p className="mt-0.5 text-sm text-muted-foreground">
-                    {count === 0 ? "Try another word, like a part of its name." : `In ${parts === 1 ? "1 part" : `${parts} parts`}. A click opens the part and marks the setting.`}
+                    {count === 0 ? t("settings.tryAnotherWordLikeAPart") : t("settings.inAClickOpensThePart", { detail: parts === 1 ? t("settings.1Part") : t("settings.parts", { parts }) })}
                 </p>
             </div>
             {count === 0 ? (
                 <div className="flex flex-col items-center gap-2 px-6 py-12 text-center text-sm text-muted-foreground">
                     <SearchX className="size-6" aria-hidden="true" />
-                    Nothing in {where} holds these words.
+                    {t("settings.noMatchIn", { where })}
                 </div>
             ) : (
                 <ul className="m-4 max-w-3xl divide-y overflow-hidden rounded-xl border md:m-6">
                     {search.hits.map((entry) => {
-                        const part = describe ? describe(entry.part) : partOf(entry.part as SettingsPartId);
+                        const part = describe ? describe(entry.part) : partOf(entry.part as SettingsPartId, t);
                         return (
                             <li key={entry.id}>
                                 <button type="button" onClick={() => onPick(entry)} className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50">

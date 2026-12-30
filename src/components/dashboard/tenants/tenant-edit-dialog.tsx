@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useState } from "react";
 import { Building2, Eye, Loader2, Lock, Network, Pencil, Share2, Users, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -25,14 +27,14 @@ const log = logger.child({ component: "tenant-edit-dialog" });
 /** The parts of Edit of a tenant, in the order of the list on the left. */
 export type TenantSection = "general" | "members" | "sharing" | "allowances" | "network" | "on-demand";
 
-const SECTIONS: (NavEntry & { id: TenantSection; description: string; customersOnly?: boolean })[] = [
-    { id: "general", label: "General", icon: Building2, description: "The name of the tenant." },
-    { id: "members", label: "Members", icon: Users, description: "Who works here with which group." },
-    { id: "sharing", label: "Sharing", icon: Share2, description: "Whether it gives databases, destinations and channels to other tenants." },
-    { id: "allowances", label: "What it may add", icon: Lock, description: "What the tenant adds itself, which the platform decides.", customersOnly: true },
-    { id: "network", label: "Network", icon: Network, description: "Whether its connections reach the local network of the server DBackup runs on.", customersOnly: true },
-    { id: "on-demand", label: "Backups on demand", icon: Zap, description: "How many backups a day it may start of every database given to it." },
-];
+const localizedSections = localized<(NavEntry & { id: TenantSection; description: string; customersOnly?: boolean })[]>((t) => [
+    { id: "general", label: t("common.general"), icon: Building2, description: t("tenants.theNameOfTheTenant") },
+    { id: "members", label: t("common.members"), icon: Users, description: t("tenants.whoWorksHereWithWhichGroup") },
+    { id: "sharing", label: t("tenants.sharing"), icon: Share2, description: t("tenants.whetherItGivesDatabasesDestinationsAnd") },
+    { id: "allowances", label: t("tenants.whatItMayAdd"), icon: Lock, description: t("tenants.whatTheTenantAddsItselfWhich"), customersOnly: true },
+    { id: "network", label: t("tenants.network"), icon: Network, description: t("tenants.whetherItsConnectionsReachTheLocal"), customersOnly: true },
+    { id: "on-demand", label: t("common.backupsOnDemand"), icon: Zap, description: t("tenants.howManyBackupsADayIt") },
+]);
 
 interface TenantEditDialogProps {
     tenant: TenantListRow;
@@ -55,7 +57,8 @@ interface TenantEditDialogProps {
  * It may still get databases of another tenant that shares, so it keeps Backups on demand.
  */
 export function TenantEditDialog({ tenant, section = "general", viewerId, canManage, viewerPlatformAdmin, onClose, onChanged }: TenantEditDialogProps) {
-    const sections = SECTIONS.filter((entry) => !(entry.customersOnly && tenant.isHome));
+    const t = useTranslations();
+    const sections = localizedSections(t).filter((entry) => !(entry.customersOnly && tenant.isHome));
     const [active, setActive] = useState<TenantSection>(sections.some((entry) => entry.id === section) ? section : "general");
     const [name, setName] = useState(tenant.name);
     const [nameError, setNameError] = useState<string | null>(null);
@@ -72,19 +75,19 @@ export function TenantEditDialog({ tenant, section = "general", viewerId, canMan
     const perDay = onDemand.on ? onDemand.perDay : null;
     const networkChanged = !tenant.isHome && !sameNetwork(tenant.network, network);
     const changes = [
-        ...(trimmed !== tenant.name ? ["the name"] : []),
+        ...(trimmed !== tenant.name ? [t("common.theName")] : []),
         ...(shares !== tenant.sharesWithCustomers ? ["sharing"] : []),
-        ...(Object.keys(patch).length > 0 ? ["what it may add"] : []),
-        ...(networkChanged ? ["the network"] : []),
-        ...(perDay !== tenant.onDemand.perDay ? ["backups on demand"] : []),
+        ...(Object.keys(patch).length > 0 ? [t("tenants.whatItMayAddTenantEditDialog")] : []),
+        ...(networkChanged ? [t("tenants.theNetwork")] : []),
+        ...(perDay !== tenant.onDemand.perDay ? [t("tenants.backupsOnDemand")] : []),
     ];
 
     /** Runs one save, says why it failed and opens its part. True once it went through. */
     const step = async (part: TenantSection, run: () => Promise<{ success: boolean; error?: string }>): Promise<boolean> => {
         const result = await run();
         if (result.success) return true;
-        if (part === "general") setNameError(result.error ?? "The tenant could not be renamed.");
-        else toast.error(result.error ?? "The tenant could not be saved.");
+        if (part === "general") setNameError(result.error ?? t("tenants.theTenantCouldNotBeRenamed"));
+        else toast.error(result.error ?? t("tenants.theTenantCouldNotBeSaved"));
         setActive(part);
         return false;
     };
@@ -92,7 +95,7 @@ export function TenantEditDialog({ tenant, section = "general", viewerId, canMan
     const save = async () => {
         if (readOnly || changes.length === 0) return onClose();
         if (!trimmed) {
-            setNameError("Give the tenant a name.");
+            setNameError(t("tenants.giveTheTenantAName"));
             setActive("general");
             return;
         }
@@ -106,11 +109,11 @@ export function TenantEditDialog({ tenant, section = "general", viewerId, canMan
             // What went through before a refusal shows once the list loads again.
             onChanged();
             if (!done) return;
-            toast.success(`${trimmed} saved`);
+            toast.success(t("common.saved", { trimmed }));
             onClose();
         } catch (error: unknown) {
             log.warn("Saving a tenant failed", { tenantId: tenant.id }, wrapError(error));
-            toast.error("The tenant could not be saved.");
+            toast.error(t("tenants.theTenantCouldNotBeSaved"));
         } finally {
             setPending(false);
         }
@@ -138,9 +141,9 @@ export function TenantEditDialog({ tenant, section = "general", viewerId, canMan
         <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
             <DialogContent tone={tone} showCloseButton={false} className={cn(DIALOG_SURFACE, "h-[95dvh] sm:h-auto sm:max-w-4xl")}>
                 <DialogHead tone={tone} icon={readOnly ? Eye : Pencil}>
-                    <DialogTitle className="truncate text-base">{readOnly ? tenant.name : `Edit ${tenant.name}`}</DialogTitle>
+                    <DialogTitle className="truncate text-base">{readOnly ? tenant.name : t("common.editConnectionForm", { noun: tenant.name })}</DialogTitle>
                     <DialogDescription className={cn(dialogNoteClass(tone), "truncate")}>
-                        {[tenant.isHome ? "Home" : null, tenant.sharesWithCustomers ? "Shares with customers" : null, countOf(tenant.members, "member"), countOf(tenant.connections, "connection"), countOf(tenant.jobs, "job")].filter(Boolean).join(" · ")}
+                        {[tenant.isHome ? t("common.home") : null, tenant.sharesWithCustomers ? t("common.sharesWithCustomers") : null, countOf(tenant.members, "member", undefined, t), countOf(tenant.connections, "connection", undefined, t), countOf(tenant.jobs, "job", undefined, t)].filter(Boolean).join(" · ")}
                     </DialogDescription>
                 </DialogHead>
 
@@ -164,16 +167,16 @@ export function TenantEditDialog({ tenant, section = "general", viewerId, canMan
 
                 <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                     <span className="mr-auto min-w-0 truncate text-xs text-muted-foreground">
-                        {readOnly ? "Read only" : changes.length > 0 ? `Changed: ${changes.join(", ")}` : "Members and Follow count at once"}
+                        {readOnly ? t("common.readOnly") : changes.length > 0 ? t("common.changedPlatformGroupForm", { value: changes.join(", ") }) : t("tenants.membersAndFollowCountAtOnce")}
                     </span>
                     {readOnly || changes.length === 0 ? (
-                        <Button type="button" variant="outline" onClick={onClose}>Close</Button>
+                        <Button type="button" variant="outline" onClick={onClose}>{t("common.close")}</Button>
                     ) : (
                         <>
-                            <Button type="button" variant="outline" onClick={onClose} disabled={pending}>Cancel</Button>
+                            <Button type="button" variant="outline" onClick={onClose} disabled={pending}>{t("common.cancel")}</Button>
                             <Button type="button" onClick={() => void save()} disabled={pending}>
                                 {pending && <Loader2 className="animate-spin" />}
-                                Save changes
+                                {t("jobs.save")}
                             </Button>
                         </>
                     )}

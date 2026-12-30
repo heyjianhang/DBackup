@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Command as CommandPrimitive } from "cmdk";
@@ -18,7 +19,7 @@ import { logger } from "@/lib/logging/logger";
 import { ALL_TENANTS } from "@/lib/tenant/home";
 import { cn } from "@/lib/utils";
 import { MIN_QUERY_LENGTH, type SearchHit } from "@/services/search/search-types";
-import { GROUP_LABELS, GROUP_ORDER, hitItems, iconOf, mayOpen, recentShows, subLine, visibleChips, type SearchChip, type SearchItem } from "./search-items";
+import { localizedGroupLabels, GROUP_ORDER, hitItems, iconOf, mayOpen, recentShows, subLine, visibleChips, type SearchChip, type SearchItem } from "./search-items";
 import { actionItems, pageItems, settingItems } from "./search-offers";
 import { Kbd, SearchShortcut, useRecentSearches } from "./search-parts";
 
@@ -39,7 +40,8 @@ function Marked({ text, query }: { text: string; query: string }) {
 }
 
 function ItemTile({ item }: { item: SearchItem }) {
-    const Icon = iconOf(item) ?? Search;
+    const t = useTranslations();
+    const Icon = iconOf(item, t) ?? Search;
     return (
         <span
             {...toneAttribute(item.action === "run" ? "create" : undefined)}
@@ -65,6 +67,7 @@ interface SearchDialogProps {
  * pages at once. Every row, a recent one too, shows only while the viewer may open its page.
  */
 export function SearchDialog({ open, onOpenChange, userId }: SearchDialogProps) {
+    const t = useTranslations();
     const router = useRouter();
     const permissions = useViewerPermissions();
     const { resolvedTheme, setTheme } = useTheme();
@@ -83,11 +86,11 @@ export function SearchDialog({ open, onOpenChange, userId }: SearchDialogProps) 
     const mayOpenTenant = useMayOpenTenant();
     const lineOf = (item: SearchItem) => {
         const tenant = allTenants ? tenantName(item.tenantId) : null;
-        return tenant ? `${tenant} · ${subLine(item)}` : subLine(item);
+        return tenant ? `${tenant} · ${subLine(item, t)}` : subLine(item, t);
     };
 
     const can = useMemo(() => (permission: string) => permissions?.includes(permission) ?? false, [permissions]);
-    const chips = useMemo(() => visibleChips(can), [can]);
+    const chips = useMemo(() => visibleChips(can, t), [can, t]);
 
     useEffect(() => {
         const term = query.trim();
@@ -125,13 +128,13 @@ export function SearchDialog({ open, onOpenChange, userId }: SearchDialogProps) 
     const items = useMemo(() => {
         const typed = query.trim().length > 0;
         const all: SearchItem[] = typed
-            ? [...hits.flatMap((hit) => hitItems(hit, here)), ...settingItems(query, can(PERMISSIONS.SETTINGS.READ), view), ...pageItems(query, can, view), ...actionItems(query, hits, can)]
-            : [...recent.filter((item) => recentShows(item, here)), ...pageItems("", can, view), ...actionItems("", [], can)];
+            ? [...hits.flatMap((hit) => hitItems(hit, here, t)), ...settingItems(query, can(PERMISSIONS.SETTINGS.READ), view, t), ...pageItems(query, can, view, t), ...actionItems(query, hits, can, t)]
+            : [...recent.filter((item) => recentShows(item, here)), ...pageItems("", can, view, t), ...actionItems("", [], can, t)];
         // The server searched only what the viewer may open, a recent entry is from before, maybe of
         // a tenant the viewer may no longer open.
         const allowed = all.filter((item) => mayOpen(item, can) && (!item.tenantId || mayOpenTenant(item.tenantId)));
         return chip === "all" ? allowed : allowed.filter((item) => item.group === chip);
-    }, [query, hits, recent, chip, can, view, mayOpenTenant, here]);
+    }, [query, hits, recent, chip, can, view, mayOpenTenant, here, t]);
 
     const groups = GROUP_ORDER.map((group) => ({ group, items: items.filter((item) => item.group === group) })).filter((entry) => entry.items.length > 0);
 
@@ -143,7 +146,7 @@ export function SearchDialog({ open, onOpenChange, userId }: SearchDialogProps) 
         onOpenChange(false);
         if (item.action === "run" && item.jobId) {
             const job = hits.find((hit) => hit.kind === "job" && hit.id === item.jobId);
-            void startRun(item.jobId, job?.name ?? item.title);
+            void startRun(item.jobId, job?.name ?? item.title, t);
             return;
         }
         if (item.href) {
@@ -167,21 +170,21 @@ export function SearchDialog({ open, onOpenChange, userId }: SearchDialogProps) 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent showCloseButton={false} className="top-[12vh] translate-y-0 gap-0 overflow-hidden bg-raised p-0 sm:max-w-2xl">
-                <DialogTitle className="sr-only">Search</DialogTitle>
-                <DialogDescription className="sr-only">Find jobs, connections, databases, backups, runs, people, templates, the Vault, settings and pages.</DialogDescription>
+                <DialogTitle className="sr-only">{t("common.searchGlobalSearch")}</DialogTitle>
+                <DialogDescription className="sr-only">{t("layout.findJobsConnectionsDatabasesBackupsRuns")}</DialogDescription>
                 <Command shouldFilter={false} loop onKeyDown={onKeyDown}>
                     <div className="flex h-13 items-center gap-2.5 border-b px-4">
                         <Search className="size-4.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                         <CommandPrimitive.Input
                             value={query}
                             onValueChange={setQuery}
-                            placeholder="Search jobs, connections, backups and settings"
+                            placeholder={t("layout.searchJobsConnectionsBackupsAndSettings")}
                             className="h-12 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
                         />
                         {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />}
                         <Kbd>esc</Kbd>
                     </div>
-                    <div className="flex flex-wrap gap-1 px-2.5 pt-2" role="group" aria-label="Kind">
+                    <div className="flex flex-wrap gap-1 px-2.5 pt-2" role="group" aria-label={t("common.kind")}>
                         {chips.map((entry) => (
                             <button
                                 key={entry.value}
@@ -200,10 +203,10 @@ export function SearchDialog({ open, onOpenChange, userId }: SearchDialogProps) 
                     <CommandList scrollClassName="max-h-[min(26rem,55vh)]">
                         <div className="px-1.5 pt-1 pb-2">
                             <CommandEmpty className="py-10 text-center text-sm text-muted-foreground">
-                                {query.trim().length < MIN_QUERY_LENGTH ? "Type two letters or more." : loading ? "Searching…" : `Nothing found for ${query.trim()}.`}
+                                {query.trim().length < MIN_QUERY_LENGTH ? t("layout.typeTwoLettersOrMore") : loading ? t("layout.searching") : t("layout.nothingFoundFor", { value: query.trim() })}
                             </CommandEmpty>
                             {groups.map(({ group, items: rows }) => (
-                                <CommandGroup key={group} heading={GROUP_LABELS[group]} className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
+                                <CommandGroup key={group} heading={localizedGroupLabels(t)[group]} className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
                                     {rows.map((item) => (
                                         <CommandItem
                                             key={item.key}
@@ -225,9 +228,9 @@ export function SearchDialog({ open, onOpenChange, userId }: SearchDialogProps) 
                         </div>
                     </CommandList>
                     <div className="flex items-center gap-4 border-t bg-page/60 px-4 py-2.5 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1.5"><Kbd label="Up"><ArrowUp aria-hidden="true" /></Kbd><Kbd label="Down"><ArrowDown aria-hidden="true" /></Kbd> to move</span>
-                        <span className="flex items-center gap-1.5"><Kbd label="Enter"><CornerDownLeft aria-hidden="true" /></Kbd> to open</span>
-                        <span className="hidden items-center gap-1.5 sm:flex"><Kbd>tab</Kbd> for the next kind</span>
+                        <span className="flex items-center gap-1.5"><Kbd label={t("layout.up")}><ArrowUp aria-hidden="true" /></Kbd><Kbd label={t("layout.down")}><ArrowDown aria-hidden="true" /></Kbd> {t("layout.toMove")}</span>
+                        <span className="flex items-center gap-1.5"><Kbd label="Enter"><CornerDownLeft aria-hidden="true" /></Kbd> {t("layout.toOpen")}</span>
+                        <span className="hidden items-center gap-1.5 sm:flex"><Kbd>tab</Kbd> {t("layout.forTheNextKind")}</span>
                     </div>
                 </Command>
             </DialogContent>
@@ -249,6 +252,7 @@ interface GlobalSearchProps {
  * open the search over the page. Below lg the header shows its button in the group on the right.
  */
 export function GlobalSearch({ apple = false, userId, open: openProp, onOpenChange }: GlobalSearchProps) {
+    const t = useTranslations();
     const [ownOpen, setOwnOpen] = useState(false);
     const controlled = openProp !== undefined;
     const open = controlled ? openProp : ownOpen;
@@ -283,7 +287,7 @@ export function GlobalSearch({ apple = false, userId, open: openProp, onOpenChan
                 className="hidden h-9 w-full items-center gap-2.5 rounded-lg bg-muted pr-1.5 pl-3 text-sm text-muted-foreground outline-none transition-colors hover:bg-[color-mix(in_oklab,var(--muted),var(--foreground)_6%)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 lg:flex"
             >
                 <Search className="size-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">Search jobs, connections, backups and settings</span>
+                <span className="truncate">{t("layout.searchJobsConnectionsBackupsAndSettings")}</span>
                 <SearchShortcut apple={apple} className="ml-auto bg-sidebar" />
             </button>
             {open && <SearchDialog open={open} onOpenChange={setOpen} userId={userId} />}

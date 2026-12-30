@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { freeGroupName, type GroupTemplate } from "@/lib/auth/group-templates";
 import { PLATFORM_PERMISSIONS } from "@/lib/auth/owner-permissions";
 import { lockedAllTenants, lockedTenant, lockedTenantRight, type PlatformGroupActor, type PlatformGroupShape } from "@/lib/auth/platform-group-caps";
@@ -81,10 +82,10 @@ export function groupsIn(groups: readonly GroupRow[], tenantId: string, exceptId
 }
 
 /** "All tenants, new ones too", "3 tenants" or "No tenant", what the list shows of where it reaches. */
-export function reachLabel(template: Pick<TenantGroupTemplateRow, "allTenants" | "groups">): string {
-    if (template.allTenants) return "All tenants";
+export function reachLabel(template: Pick<TenantGroupTemplateRow, "allTenants" | "groups">, t = english): string {
+    if (template.allTenants) return t("common.allTenants");
     const count = template.groups.length;
-    return count === 0 ? "No tenant" : `${count} ${count === 1 ? "tenant" : "tenants"}`;
+    return count === 0 ? t("common.noTenant") : `${count} ${t.unit(count, "tenant", "tenants")}`;
 }
 
 /** What a new group for tenants starts with, picked in the first step. */
@@ -107,9 +108,9 @@ const scopeOf = (template: TenantGroupTemplateRow): ScopeValue => ({ allTenants:
  * What the editor starts with: the group itself, or for a new one its start, named free of the
  * other groups for tenants and without what the viewer may not give.
  */
-export function draftOf(template: TenantGroupTemplateRow | null, start: TenantGroupStart | null, actor: PlatformGroupActor, taken: readonly string[]): TenantGroupDraft {
+export function draftOf(template: TenantGroupTemplateRow | null, start: TenantGroupStart | null, actor: PlatformGroupActor, taken: readonly string[], t = english): TenantGroupDraft {
     if (template) return { name: template.name, held: template.permissions, scope: scopeOf(template), trimmed: false };
-    const names = [...taken, "Admin"];
+    const names = [...taken, t("platform.admin")];
     if (!start || start.kind === "custom") return { name: "", held: [], scope: { allTenants: false, tenantIds: [] }, trimmed: false };
     const wanted = start.kind === "template" ? presetRights(start.template) : start.template.permissions;
     const held = wanted.filter((permission) => lockedTenantRight(actor, permission) === null);
@@ -118,7 +119,7 @@ export function draftOf(template: TenantGroupTemplateRow | null, start: TenantGr
     const allTenants = copy.allTenants && lockedAllTenants(actor) === null;
     const tenantIds = copy.tenantIds.filter((tenantId) => lockedTenant(actor, tenantId) === null);
     return {
-        name: freeGroupName(`${start.template.name} copy`, names),
+        name: freeGroupName(t("common.copyApiKeyFormDialog", { name: start.template.name }), names),
         held,
         scope: { allTenants, tenantIds },
         trimmed: held.length < wanted.length || allTenants !== copy.allTenants || tenantIds.length < copy.tenantIds.length,
@@ -126,5 +127,5 @@ export function draftOf(template: TenantGroupTemplateRow | null, start: TenantGr
 }
 
 /** "Client", "a copy of Support" or "Custom", what a new group for tenants started as. */
-export const startName = (start: TenantGroupStart | null) =>
-    !start || start.kind === "custom" ? "Custom" : start.kind === "template" ? start.template.label : `a copy of ${start.template.name}`;
+export const startName = (start: TenantGroupStart | null, t = english) =>
+    !start || start.kind === "custom" ? t("common.custom") : start.kind === "template" ? start.template.label : t("common.aCopyOf", { name: start.template.name });

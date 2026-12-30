@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
@@ -83,6 +84,7 @@ interface LoginLookFieldProps {
  * the moment it is dropped, since the login page shows it only once Your own image is saved.
  */
 export function LoginLookField({ value, onChange, image, readOnly, error }: LoginLookFieldProps) {
+    const t = useTranslations();
     const router = useRouter();
     const input = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
@@ -100,14 +102,14 @@ export function LoginLookField({ value, onChange, image, readOnly, error }: Logi
             const response = await fetch("/api/settings/login-image", { method: "POST", body });
             const answer = (await response.json().catch(() => ({ success: false }))) as { success: boolean; error?: string };
             if (!answer.success) {
-                toast.error(answer.error ?? "The picture could not be saved.");
+                toast.error(answer.error ?? t("common.thePictureCouldNotBeSaved"));
                 return;
             }
-            toast.success("Picture saved. Save the part to show it on the login page.");
+            toast.success(t("settings.pictureSavedSaveThePartTo"));
             onChange("image");
             router.refresh();
         } catch {
-            toast.error("The picture could not be saved.");
+            toast.error(t("common.thePictureCouldNotBeSaved"));
         } finally {
             setBusy(false);
         }
@@ -118,14 +120,14 @@ export function LoginLookField({ value, onChange, image, readOnly, error }: Logi
         try {
             const response = await fetch("/api/settings/login-image", { method: "DELETE" });
             if (!response.ok) {
-                toast.error("The picture could not be removed.");
+                toast.error(t("common.thePictureCouldNotBeRemoved"));
                 return;
             }
             setRemoving(false);
             onChange("logos");
             router.refresh();
         } catch {
-            toast.error("The picture could not be removed.");
+            toast.error(t("common.thePictureCouldNotBeRemoved"));
         } finally {
             setBusy(false);
         }
@@ -133,14 +135,14 @@ export function LoginLookField({ value, onChange, image, readOnly, error }: Logi
 
     return (
         <div data-setting="signin.look" className="min-w-0 space-y-3">
-            <Label>Login page</Label>
+            <Label>{t("common.loginPage")}</Label>
             <ChoiceCards
                 value={value}
                 onValueChange={(next) => onChange(next === "image" ? "image" : "logos")}
                 disabled={readOnly}
                 options={[
-                    { value: "logos", title: "DBackup logos", description: "Every adapter, in rows that drift. New ones join by themselves.", preview: <LogosPreview /> },
-                    { value: "image", title: "Your own image", description: "A picture of yours behind the name, darkened at the foot so the text stays readable.", preview: <ImagePreview src={src} /> },
+                    { value: "logos", title: t("settings.dBackupLogos"), description: t("settings.everyAdapterInRowsThatDrift"), preview: <LogosPreview /> },
+                    { value: "image", title: t("settings.yourOwnImage"), description: t("settings.aPictureOfYoursBehindThe"), preview: <ImagePreview src={src} /> },
                 ]}
             />
 
@@ -160,11 +162,11 @@ export function LoginLookField({ value, onChange, image, readOnly, error }: Logi
                         <>
                             <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
                                 {busy ? <Loader2 className="animate-spin" /> : <Upload />}
-                                Replace
+                                {t("common.replace")}
                             </Button>
                             <Button type="button" variant="ghost-destructive" size="sm" disabled={busy} onClick={() => setRemoving(true)}>
                                 <Trash2 />
-                                Remove
+                                {t("common.removeAccountPart")}
                             </Button>
                         </>
                     )}
@@ -192,8 +194,8 @@ export function LoginLookField({ value, onChange, image, readOnly, error }: Logi
                     >
                         {busy ? <Loader2 className="size-5 shrink-0 animate-spin text-muted-foreground" /> : <Upload className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />}
                         <span className="min-w-0">
-                            <span className="block text-sm font-medium">Drop a picture here, or pick one</span>
-                            <span className="block text-xs text-muted-foreground">It shows once Your own image is saved.</span>
+                            <span className="block text-sm font-medium">{t("settings.dropAPictureHereOrPick")}</span>
+                            <span className="block text-xs text-muted-foreground">{t("settings.itShowsOnceYourOwnImage")}</span>
                         </span>
                     </button>
                 )
@@ -212,16 +214,16 @@ export function LoginLookField({ value, onChange, image, readOnly, error }: Logi
                 <p className="text-xs text-destructive">{error}</p>
             ) : (
                 <p className="text-xs text-muted-foreground">
-                    PNG, JPG or WebP up to 5 MB, at least 1600 px wide. Everyone who opens the login page sees it, so nothing private. It is part of the configuration backup.
+                    {t("settings.pNGJPGOrWebPUpTo")}
                 </p>
             )}
 
             <ConfirmDialog
                 open={removing}
                 onOpenChange={setRemoving}
-                title="Remove the picture?"
-                description="The login page shows the logos of DBackup again."
-                confirmLabel="Remove"
+                title={t("settings.removeThePicture")}
+                description={t("settings.theLoginPageShowsTheLogos")}
+                confirmLabel={t("common.removeAccountPart")}
                 destructive
                 isPending={busy}
                 onConfirm={() => void remove()}

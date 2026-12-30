@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
 import { BackupFlags, IntegrityBadge } from "@/components/dashboard/storage/explorer/explorer-cells";
@@ -21,6 +22,7 @@ interface SharedCardProps {
  * who provides it, and its check, size and menu at the foot, like a card of the Backups tab.
  */
 export function SharedCard({ row, onOpen, actions }: SharedCardProps) {
+    const t = useTranslations();
     const { database } = row;
     const former = isFormer(database);
     const made = madeAt(row);
@@ -47,9 +49,9 @@ export function SharedCard({ row, onOpen, actions }: SharedCardProps) {
                     <p className="truncate text-xs text-muted-foreground">
                         <DateDisplay date={row.createdAt} format="Pp" /> · <RelativeTime date={row.createdAt} />
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">{made ? madeAtText(made, database.databaseName) : `on ${database.serverName}`}</p>
+                    <p className="truncate text-xs text-muted-foreground">{made ? madeAtText(made, database.databaseName, t) : t("common.onDatabaseExplorer", { count: database.serverName })}</p>
                 </div>
-                {former && <FormerTag label={formerLabel(database)} />}
+                {former && <FormerTag label={formerLabel(database, t)} />}
             </div>
 
             <div><ProviderChip name={database.providerName} /></div>

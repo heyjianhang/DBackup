@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ArrowRightLeft, Download, Info, Loader2, Lock, Play, RotateCcw, ShieldCheck } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { kindNames } from "@/components/adapter/connection-columns";
@@ -38,14 +39,15 @@ function Note({ icon: Icon, children }: { icon: typeof Info; children: React.Rea
 
 /** Everything about one shared backup: where it comes from, the backup itself and what it can do. */
 function SharedDetails({ row, onDownload, onRestore, downloading, onBackUp, backUpReady, backingUp }: SharedDetailsProps) {
+    const t = useTranslations();
     const { database } = row;
     const former = isFormer(database);
     const made = madeAt(row);
     const kind = kindNames.get(database.adapterId) ?? database.adapterId;
     const size = row.dump
-        ? `${formatBytes(row.dump.stored, 1)}${row.dump.unpacked > row.dump.stored ? `, ${formatBytes(row.dump.unpacked, 1)} unpacked` : ""}`
+        ? `${formatBytes(row.dump.stored, 1)}${row.dump.unpacked > row.dump.stored ? t("shared.unpackedSharedDetails", { size: formatBytes(row.dump.unpacked, 1) }) : ""}`
         : "Not read yet";
-    const starter = starterOf(row);
+    const starter = starterOf(row, t);
 
     return (
         <>
@@ -57,7 +59,7 @@ function SharedDetails({ row, onDownload, onRestore, downloading, onBackUp, back
                     <div className="min-w-0">
                         <SheetTitle className="flex min-w-0 items-center gap-2 text-lg font-semibold">
                             <span className="truncate">{database.databaseName}</span>
-                            {former && <FormerTag label={formerLabel(database)} />}
+                            {former && <FormerTag label={formerLabel(database, t)} />}
                         </SheetTitle>
                         <SheetDescription className="truncate text-sm text-muted-foreground tabular-nums">
                             <DateDisplay date={row.createdAt} format="PPp" />
@@ -70,67 +72,67 @@ function SharedDetails({ row, onDownload, onRestore, downloading, onBackUp, back
                         {onDownload && (
                             <Button variant="outline" size="sm" onClick={onDownload} disabled={downloading}>
                                 {downloading ? <Loader2 className="animate-spin" /> : <Download />}
-                                {downloading ? "Preparing" : "Download"}
+                                {downloading ? t("shared.preparing") : t("common.download")}
                             </Button>
                         )}
                         {onRestore && (
                             <Button variant="outline" size="sm" onClick={onRestore}>
                                 <RotateCcw />
-                                Restore into {database.databaseName}
+                                {t("restore.target")} {database.databaseName}
                             </Button>
                         )}
                         {onBackUp && (
                             <Button variant="outline" size="sm" onClick={onBackUp} disabled={!backUpReady}>
                                 {backingUp ? <Loader2 className="animate-spin" /> : <Play />}
-                                Back up now
+                                {t("common.backUpNow")}
                             </Button>
                         )}
-                        {onBackUp && database.onDemand && <span className="text-xs text-muted-foreground">{onDemandLine(database.onDemand)}</span>}
+                        {onBackUp && database.onDemand && <span className="text-xs text-muted-foreground">{onDemandLine(database.onDemand, t)}</span>}
                     </div>
                 )}
             </SheetHeader>
 
             <ScrollArea className="min-h-0 flex-1">
                 <div className="space-y-6 p-5">
-                    <Section title="Where it comes from">
+                    <Section title={t("shared.whereItComesFrom")}>
                         <FactList
                             columns={1}
                             facts={[
-                                { label: "Database", value: database.databaseName },
-                                { label: "Server", value: `${database.serverName} · ${kind}${database.serverGone ? " · deleted" : ""}` },
-                                ...(made ? [{ label: "This backup", value: madeAtText(made, database.databaseName) }] : []),
+                                { label: t("common.database"), value: database.databaseName },
+                                { label: t("common.server"), value: `${database.serverName} · ${kind}${database.serverGone ? t("shared.deleted") : ""}` },
+                                ...(made ? [{ label: t("shared.thisBackup"), value: madeAtText(made, database.databaseName, t) }] : []),
                                 ...(database.movedFrom.length > 0
                                     ? [{
-                                        label: "Moved from",
+                                        label: t("shared.movedFrom"),
                                         value: (
                                             <span className="grid justify-items-end gap-0.5">
                                                 {database.movedFrom.map((place) => (
                                                     <span key={`${place.sourceId}/${place.databaseName}`}>
-                                                        {place.databaseName} on {place.serverName}{place.until && <>, until <DateDisplay date={place.until} format="P" /></>}
+                                                        {place.databaseName} {t("common.on")} {place.serverName}{place.until && <>{t("common.until")} <DateDisplay date={place.until} format="P" /></>}
                                                     </span>
                                                 ))}
                                             </span>
                                         ),
                                     }]
                                     : []),
-                                { label: "Provided by", value: <ProviderChip name={database.providerName} /> },
+                                { label: t("common.providedByConnectionProvided"), value: <ProviderChip name={database.providerName} /> },
                                 database.until
-                                    ? { label: "Yours", value: <><DateDisplay date={database.since} format="P" /> to <DateDisplay date={database.until} format="P" /></> }
-                                    : { label: "Yours since", value: <DateDisplay date={database.since} format="P" /> },
+                                    ? { label: t("common.yours"), value: <><DateDisplay date={database.since} format="P" /> {t("common.toAssignmentOnDemandDialog")} <DateDisplay date={database.until} format="P" /></> }
+                                    : { label: t("common.yoursSince"), value: <DateDisplay date={database.since} format="P" /> },
                             ]}
                         />
                     </Section>
 
-                    <Section title="The backup">
+                    <Section title={t("common.theBackup")}>
                         <FactList
                             columns={1}
                             facts={[
-                                { label: "Made", value: <DateDisplay date={row.createdAt} format="Pp" /> },
-                                { label: "Started by", value: `${starter.label} · ${starter.who}` },
-                                { label: "Size", value: size },
-                                { label: "Encryption", value: row.encrypted ? "Encrypted" : "Not encrypted" },
+                                { label: t("common.made"), value: <DateDisplay date={row.createdAt} format="Pp" /> },
+                                { label: t("history.starter"), value: `${starter.label} · ${starter.who}` },
+                                { label: t("history.size"), value: size },
+                                { label: t("backup.encrypt"), value: row.encrypted ? "Encrypted" : t("common.notEncrypted") },
                                 {
-                                    label: "Checked",
+                                    label: t("common.checkedRunStrip"),
                                     value: row.verification
                                         ? <span className="inline-flex items-center gap-2"><IntegrityBadge verification={checkOf(row)} /><DateDisplay date={row.verification.at} format="Pp" className="text-xs text-muted-foreground" /></span>
                                         : <IntegrityBadge verification={undefined} />,
@@ -139,19 +141,19 @@ function SharedDetails({ row, onDownload, onRestore, downloading, onBackUp, back
                         />
                     </Section>
 
-                    <Section title="What you can do with it">
+                    <Section title={t("shared.whatYouCanDoWithIt")}>
                         <div className="space-y-2">
-                            <Note icon={Download}>Download hands out the dump of {row.databaseName} alone, unpacked and decrypted.</Note>
+                            <Note icon={Download}>{t("shared.downloadHandsOutTheDumpOf")} {row.databaseName} {t("shared.aloneUnpackedAndDecrypted")}</Note>
                             {database.serverGone ? (
-                                <Note icon={Lock}>The server of {database.databaseName} was deleted, so this backup does not restore. Download its dump to restore it somewhere else.</Note>
+                                <Note icon={Lock}>{t("shared.theServerOf")} {database.databaseName} {t("shared.wasDeletedSoThisBackupDoes")}</Note>
                             ) : former ? (
-                                <Note icon={Lock}>{database.databaseName} is no longer yours, so this backup does not restore. Download its dump to restore it somewhere else.</Note>
+                                <Note icon={Lock}>{database.databaseName} {t("shared.isNoLongerYoursSoThis")}</Note>
                             ) : (
-                                <Note icon={Lock}>Restore puts it back into {database.databaseName} on {database.serverName}. Another target needs the download.</Note>
+                                <Note icon={Lock}>{t("shared.restorePutsItBackInto")} {database.databaseName} {t("common.on")} {database.serverName}{t("shared.anotherTargetNeedsTheDownload")}</Note>
                             )}
-                            {made && !former && <Note icon={ArrowRightLeft}>The database moved since this backup was made, so it restores into {database.databaseName} at its new place.</Note>}
-                            {onBackUp && <Note icon={Play}>Back up now starts a backup of {database.databaseName} on the server of {database.providerName}, {database.onDemand?.perDay ?? 0} a day at most. It shows here once it is done.</Note>}
-                            {row.verification?.passed && <Note icon={ShieldCheck}>{database.providerName} checked this backup after it was made.</Note>}
+                            {made && !former && <Note icon={ArrowRightLeft}>{t("shared.theDatabaseMovedSinceThisBackup")} {database.databaseName} {t("shared.atItsNewPlace")}</Note>}
+                            {onBackUp && <Note icon={Play}>{t("shared.backUpNowStartsABackup")} {database.databaseName} {t("shared.onTheServerOf")} {database.providerName}, {database.onDemand?.perDay ?? 0} {t("shared.aDayAtMostItShows")}</Note>}
+                            {row.verification?.passed && <Note icon={ShieldCheck}>{database.providerName} {t("shared.checkedThisBackupAfterItWas")}</Note>}
                         </div>
                     </Section>
                 </div>

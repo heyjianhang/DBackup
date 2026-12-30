@@ -1,5 +1,7 @@
 "use client";
 
+import { permissionSentences } from "@/i18n/access";
+import { useTranslations } from "@/i18n/client";
 import Link from "next/link";
 import { useState } from "react";
 import { Pencil, RefreshCw } from "lucide-react";
@@ -19,7 +21,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { DateDisplay } from "@/components/utils/date-display";
 import { usePageModel } from "@/hooks/use-page-model";
-import { accessSentences, listWords, summarizeAccess } from "@/lib/auth/access-summary";
+import { listWords, summarizeAccess } from "@/lib/auth/access-summary";
 import { exampleTaskFor, templateExample } from "@/lib/auth/api-key-templates";
 import { permissionPhrase } from "@/lib/auth/permission-areas";
 import { cn } from "@/lib/utils";
@@ -55,11 +57,12 @@ export function ApiKeyDetails(props: ApiKeyDetailsProps) {
 }
 
 function Content({ apiKey, now, onEdit, onRotate, keyMenu, canOpenRuns, version }: ApiKeyDetailsProps & { apiKey: ApiKeyRow }) {
+    const t = useTranslations();
     const { model: details } = usePageModel<ApiKeyDetailsModel>(`/api/api-keys/${encodeURIComponent(apiKey.id)}?v=${version}`, "The key could not be loaded.");
     const shown = details?.id === apiKey.id ? details : null;
     const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
     const example = templateExample(exampleTaskFor(apiKey.effective), origin, null);
-    const owner = apiKey.isMine ? "you" : apiKey.owner.name;
+    const owner = apiKey.isMine ? t("common.you").toLowerCase() : apiKey.owner.name;
 
     return (
         <>
@@ -74,9 +77,9 @@ function Content({ apiKey, now, onEdit, onRotate, keyMenu, canOpenRuns, version 
                         </div>
                         <SheetDescription className="truncate text-sm text-muted-foreground">
                             <PrefixText prefix={apiKey.prefix} />
-                            {" · made "}
+                            {t("apikeys.made")}
                             <DateDisplay date={apiKey.createdAt} format="P" />
-                            {shown?.made?.by && ` by ${shown.made.by}`}
+                            {shown?.made?.by && t("common.byApiKeyDetails", { by: shown.made.by })}
                         </SheetDescription>
                     </div>
                 </div>
@@ -85,13 +88,13 @@ function Content({ apiKey, now, onEdit, onRotate, keyMenu, canOpenRuns, version 
                         {onEdit && (
                             <Button variant="outline" size="sm" onClick={() => onEdit(apiKey)}>
                                 <Pencil />
-                                Edit
+                                {t("common.edit")}
                             </Button>
                         )}
                         {onRotate && (
                             <Button variant="outline" size="sm" onClick={() => onRotate(apiKey)}>
                                 <RefreshCw />
-                                Rotate
+                                {t("apikeys.rotate")}
                             </Button>
                         )}
                         {keyMenu.length > 0 && <BackupRowMenu name={apiKey.name} groups={keyMenu} variant="outline" align="start" />}
@@ -101,66 +104,66 @@ function Content({ apiKey, now, onEdit, onRotate, keyMenu, canOpenRuns, version 
 
             <ScrollArea className="min-h-0 flex-1">
                 <div className="space-y-6 p-5">
-                    <Section title="What it may do" aside={onEdit ? "Edit to change" : undefined}>
+                    <Section title={t("apikeys.whatItMayDo")} aside={onEdit ? t("common.editToChange") : undefined}>
                         <p className="text-sm leading-relaxed">
-                            {apiKey.effective.length === 0 ? "Nothing right now." : accessSentences(summarizeAccess(apiKey.effective)).join(" ")}
+                            {apiKey.effective.length === 0 ? t("apikeys.nothingRightNowApiKeyDetails") : permissionSentences(summarizeAccess(apiKey.effective), t).join(" ")}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            {apiKey.effective.length} of {TOTAL_PERMISSIONS} permissions, never more than {owner} may do
+                            {t("users.effectivePermissions", { active: apiKey.effective.length, total: TOTAL_PERMISSIONS, owner })}
                         </p>
                         {apiKey.paused.length > 0 && (
-                            <Notice tone="warning" title="Paused">
-                                The group of {owner} no longer may {listWords(apiKey.paused.map(permissionPhrase))}, so the key may not either. It keeps {apiKey.paused.length === 1 ? "the permission" : "these permissions"} and may again once the group does.
+                            <Notice tone="warning" title={t("run.paused")}>
+                                {t("apikeys.theGroupOf")} {owner} {t("apikeys.noLongerMay")} {listWords(apiKey.paused.map(permissionPhrase))}{t("apikeys.soTheKeyMayNotEither")} {apiKey.paused.length === 1 ? t("apikeys.thePermission") : t("apikeys.thesePermissions")} {t("apikeys.andMayAgainOnceTheGroup")}
                             </Notice>
                         )}
                         <LevelStrip permissions={apiKey.effective} />
                     </Section>
 
-                    <Section title="Use">
+                    <Section title={t("common.use")}>
                         <FactList
                             columns={1}
                             facts={[
-                                { label: "Last used", value: apiKey.lastUsedAt ? <RelativeTime date={apiKey.lastUsedAt} /> : "never" },
+                                { label: t("apikeys.lastUsed"), value: apiKey.lastUsedAt ? <RelativeTime date={apiKey.lastUsedAt} /> : "never" },
                                 {
-                                    label: apiKey.state === "expired" ? "Ran out" : "Runs out",
+                                    label: apiKey.state === "expired" ? t("apikeys.ranOutApiKeyDetails") : t("common.runsOut"),
                                     value: apiKey.expiresAt ? (
                                         <>
                                             <RelativeTime date={apiKey.expiresAt} />
-                                            {", on "}
+                                            {t("apikeys.on")}
                                             <DateDisplay date={apiKey.expiresAt} format="P" />
                                         </>
                                     ) : (
                                         "never"
                                     ),
                                 },
-                                { label: "Acts as", value: apiKey.owner.groupName ? `${apiKey.owner.name}, group ${apiKey.owner.groupName}` : `${apiKey.owner.name}, no group` },
+                                { label: t("apikeys.actsAs"), value: apiKey.owner.groupName ? t("apikeys.group", { name: apiKey.owner.name, groupName: apiKey.owner.groupName }) : t("apikeys.noGroup", { name: apiKey.owner.name }) },
                                 {
-                                    label: "Rotated",
+                                    label: t("apikeys.rotated"),
                                     value: !shown ? (
                                         <Skeleton className="ml-auto h-4 w-24" />
                                     ) : shown.rotated ? (
                                         <>
                                             <RelativeTime date={shown.rotated.at} />
-                                            {shown.rotated.by && ` by ${shown.rotated.by}`}
+                                            {shown.rotated.by && t("common.byApiKeyDetails", { by: shown.rotated.by })}
                                         </>
                                     ) : (
-                                        `not in the last ${shown.auditDays} days`
+                                        t("common.notInTheLastDays", { auditDays: shown.auditDays })
                                     ),
                                 },
                             ]}
                         />
                     </Section>
 
-                    <Section title="Runs it started" aside={shown && shown.runs.length > 0 ? "the newest first" : undefined}>
+                    <Section title={t("apikeys.runsItStarted")} aside={shown && shown.runs.length > 0 ? t("apikeys.theNewestFirst") : undefined}>
                         {!shown ? (
                             <LinesSkeleton rows={2} />
                         ) : shown.runs.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">It has not started a run.</p>
+                            <p className="text-sm text-muted-foreground">{t("apikeys.itHasNotStartedARun")}</p>
                         ) : (
                             <ul className="divide-y border-y">
                                 {shown.runs.map((run) => {
-                                    const style = getStatusStyle(run.status);
-                                    const job = run.job ?? "A deleted job";
+                                    const style = getStatusStyle(run.status, t);
+                                    const job = run.job ?? t("common.aDeletedJob");
                                     return (
                                         <li key={run.id} className="flex min-w-0 items-center gap-2.5 py-2 text-sm">
                                             <span className={cn("size-1.5 shrink-0 rounded-full", style.fill)} aria-hidden="true" />
@@ -180,7 +183,7 @@ function Content({ apiKey, now, onEdit, onRotate, keyMenu, canOpenRuns, version 
                         )}
                     </Section>
 
-                    <Section title="How it is used" aside="the key itself shows only once">
+                    <Section title={t("apikeys.howItIsUsed")} aside={t("apikeys.theKeyItselfShowsOnlyOnce")}>
                         <CodeBlock name={example.name} code={example.code} language="bash" />
                     </Section>
                 </div>

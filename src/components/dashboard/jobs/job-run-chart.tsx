@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import { getStatusStyle } from "@/components/dashboard/widgets/execution-status";
 import { useDateFormatter } from "@/hooks/use-date-formatter";
@@ -58,18 +59,19 @@ const FILL: Record<string, string> = {
  * neutral, so the failed and partial ones stand out in their status color.
  */
 export function JobRunChart({ runs }: { runs: JobRunEntry[] }) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const longest = Math.max(1, ...runs.map((run) => runLength(run) ?? 0));
 
-    if (runs.length === 0) return <p className="text-sm text-muted-foreground">No runs yet.</p>;
+    if (runs.length === 0) return <p className="text-sm text-muted-foreground">{t("jobs.noRunsYet")}</p>;
 
     return (
         <div>
-            <div className="flex h-20 items-end gap-0.75 border-b pb-px" role="img" aria-label={`The last ${runs.length} runs and how long each took`}>
+            <div className="flex h-20 items-end gap-0.75 border-b pb-px" role="img" aria-label={t("jobs.theLastRunsAndHowLong", { count: runs.length })}>
                 {runs.map((run) => {
                     const length = runLength(run);
                     const height = length === null ? 12 : Math.max(6, Math.round((length / longest) * 100));
-                    const label = getStatusStyle(run.status).label;
+                    const label = getStatusStyle(run.status, t).label;
                     return (
                         <span
                             key={run.id}
@@ -82,7 +84,7 @@ export function JobRunChart({ runs }: { runs: JobRunEntry[] }) {
             </div>
             <div className="mt-1.5 flex justify-between text-xs text-muted-foreground tabular-nums">
                 <span>{formatDate(runs[0].startedAt, "P")}</span>
-                <span>Latest</span>
+                <span>{t("jobs.latest")}</span>
             </div>
         </div>
     );

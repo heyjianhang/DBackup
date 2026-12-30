@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Globe, Lock, MoreHorizontal, Share2, Trash2, Unlink } from "lucide-react";
 import { toast } from "sonner";
@@ -36,7 +38,7 @@ export function useShareAccess(): { see: boolean; share: boolean } {
 /** Whether a kind of connection can be shared at all: a destination or a channel. */
 export const shareableKind = (kind: ConnectionKind) => kind === "destination" || kind === "notification";
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+const plural = (count: number, one: string, many: string, t = english) => t.count(count, one, many);
 
 /**
  * Why the viewer may not change who gets a connection at all, null when they may: it is shared with
@@ -53,6 +55,7 @@ function rightsAt(view: ConnectionShareView, canShare: boolean) {
 }
 
 function UseRow({ view, use, kind, canShare, onStop, onDelete }: { view: ConnectionShareView; use: ShareTenantUse; kind: ConnectionKind; canShare: boolean; onStop: () => void; onDelete: () => void }) {
+    const t = useTranslations();
     const destination = kind === "destination";
     const rights = rightsAt(view, canShare);
     return (
@@ -60,18 +63,18 @@ function UseRow({ view, use, kind, canShare, onStop, onDelete }: { view: Connect
             <div className="min-w-0 flex-1">
                 <TenantNameChip name={use.name} />
                 <p className="mt-1 text-xs text-muted-foreground">
-                    {plural(use.jobs, "job", "jobs")}
+                    {plural(use.jobs, "job", "jobs", t)}
                     {destination
-                        ? <> · {use.backups === null ? "not measured yet" : plural(use.backups, "backup", "backups")}{use.lastBackup && <> · last <RelativeTime date={use.lastBackup} /></>}</>
-                        : <> · {plural(use.templates, "template", "templates")}</>}
-                    {destination && view.settings.encryptedOnly && use.jobsWithoutKey > 0 && <span className="text-warning"> · {plural(use.jobsWithoutKey, "job without a key", "jobs without a key")}</span>}
+                        ? <> · {use.backups === null ? t("adapter.notMeasuredYet") : plural(use.backups, "backup", "backups", t)}{use.lastBackup && <> {t("adapter.last")} <RelativeTime date={use.lastBackup} /></>}</>
+                        : <> · {plural(use.templates, "template", "templates", t)}</>}
+                    {destination && view.settings.encryptedOnly && use.jobsWithoutKey > 0 && <span className="text-warning"> · {plural(use.jobsWithoutKey, "job without a key", "jobs without a key", t)}</span>}
                 </p>
             </div>
             {destination && <span className="shrink-0 text-sm font-medium tabular-nums">{use.size === null ? "-" : formatBytes(use.size, 1)}</span>}
             {(rights.stop || (destination && rights.deleteBackups)) && (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="size-8 shrink-0 p-0" aria-label={`What to do with ${use.name}`}>
+                        <Button variant="ghost" className="size-8 shrink-0 p-0" aria-label={t("adapter.whatToDoWith", { name: use.name })}>
                             <MoreHorizontal className="size-4" />
                         </Button>
                     </DropdownMenuTrigger>
@@ -79,13 +82,13 @@ function UseRow({ view, use, kind, canShare, onStop, onDelete }: { view: Connect
                         {destination && rights.deleteBackups && (
                             <DropdownMenuItem tone="destructive" onSelect={onDelete}>
                                 <Trash2 />
-                                Delete its backups here
+                                {t("adapter.deleteItsBackupsHere")}
                             </DropdownMenuItem>
                         )}
                         {rights.stop && (
                             <DropdownMenuItem tone={destination ? "destructive" : "warning"} onSelect={onStop}>
                                 <Unlink />
-                                Stop sharing with {use.name}
+                                {t("adapter.stopSharingWith")} {use.name}
                             </DropdownMenuItem>
                         )}
                     </DropdownMenuContent>
@@ -97,6 +100,7 @@ function UseRow({ view, use, kind, canShare, onStop, onDelete }: { view: Connect
 
 /** How the space of a shared destination splits between its own tenant and its customers. */
 function SpaceBar({ view }: { view: ConnectionShareView }) {
+    const t = useTranslations();
     const own = view.own?.size ?? 0;
     const theirs = view.uses.reduce((sum, use) => sum + (use.size ?? 0), 0);
     const total = own + theirs;
@@ -108,8 +112,8 @@ function SpaceBar({ view }: { view: ConnectionShareView }) {
                 <span className="bg-foreground/30" style={{ width: `${(theirs / total) * 100}%` }} />
             </div>
             <p className="flex justify-between gap-3 text-xs text-muted-foreground tabular-nums">
-                <span>{formatBytes(own, 1)} of this tenant</span>
-                <span>{formatBytes(theirs, 1)} of {plural(view.uses.length, "tenant", "tenants")}</span>
+                <span>{formatBytes(own, 1)} {t("adapter.ofThisTenant")}</span>
+                <span>{formatBytes(theirs, 1)} {t("common.of")} {plural(view.uses.length, "tenant", "tenants", t)}</span>
             </p>
         </div>
     );
@@ -153,6 +157,7 @@ export function ShareDialogLoader({ configId, onClose, onSaved }: { configId: st
  * stop for that tenant, and on a destination the delete of its backups there.
  */
 export function ConnectionShareCard({ config, kind, onChanged }: { config: AdapterConfig; kind: ConnectionKind; onChanged?: () => void }) {
+    const t = useTranslations();
     const access = useShareAccess();
     const visible = shareableKind(kind) && !config.provided && access.see;
     const [view, setView] = useState<ConnectionShareView | null>(null);
@@ -169,8 +174,8 @@ export function ConnectionShareCard({ config, kind, onChanged }: { config: Adapt
                     setError(null);
                 } else setError(result.error);
             })
-            .catch(() => setError("The sharing of this connection could not be read."));
-    }, [config.id]);
+            .catch(() => setError(t("adapter.theSharingOfThisConnectionCould")));
+    }, [config.id, t]);
 
     useEffect(() => {
         if (visible) load();
@@ -183,17 +188,17 @@ export function ConnectionShareCard({ config, kind, onChanged }: { config: Adapt
     };
 
     const terms = view && [
-        ...(view.kind === "destination" && view.settings.encryptedOnly ? ["Only encrypted backups"] : []),
-        ...(view.email && view.shared ? [view.settings.ownRecipients ? "Each tenant picks its recipients" : "Sends to the recipients set here"] : []),
+        ...(view.kind === "destination" && view.settings.encryptedOnly ? [t("adapter.onlyEncryptedBackups")] : []),
+        ...(view.email && view.shared ? [view.settings.ownRecipients ? t("adapter.eachTenantPicksItsRecipients") : t("adapter.sendsToTheRecipientsSetHere")] : []),
     ];
 
     return (
         <Section
-            title="Shared with tenants"
+            title={t("common.sharedWithTenants")}
             aside={access.share && view && !shareLock(view) ? (
                 <Button variant="outline" size="sm" tone="edit" onClick={() => setEditing(true)}>
                     <Share2 />
-                    Change
+                    {t("common.change")}
                 </Button>
             ) : undefined}
         >
@@ -207,10 +212,10 @@ export function ConnectionShareCard({ config, kind, onChanged }: { config: Adapt
                         {view.settings.allTenants ? <Globe className="size-4 text-muted-foreground" aria-hidden="true" /> : <Share2 className="size-4 text-muted-foreground" aria-hidden="true" />}
                         <span className="min-w-0 flex-1 text-sm">
                             {view.settings.allTenants
-                                ? "All tenants, new ones too"
+                                ? t("adapter.allTenantsNewOnesToo")
                                 : view.uses.length > 0
-                                    ? `${plural(view.uses.length, "tenant", "tenants")}${view.reach.beyond ? " and tenants beyond your reach" : ""}`
-                                    : view.reach.beyond ? "Tenants beyond your reach" : "Only this tenant"}
+                                    ? `${plural(view.uses.length, "tenant", "tenants", t)}${view.reach.beyond ? t("adapter.andTenantsBeyondYourReach") : ""}`
+                                    : view.reach.beyond ? t("adapter.tenantsBeyondYourReach") : t("adapter.onlyThisTenant")}
                         </span>
                         {terms?.map((term) => (
                             <span key={term} className="inline-flex items-center gap-1 rounded-md bg-background px-2 py-0.5 text-xs font-medium">
@@ -230,8 +235,8 @@ export function ConnectionShareCard({ config, kind, onChanged }: { config: Adapt
                     {access.share && shareLock(view) && <p className="text-xs text-muted-foreground">{shareLock(view)}</p>}
                     <p className="text-xs text-muted-foreground">
                         {view.kind === "destination"
-                            ? "You see the space a tenant takes, never its backups. A tenant writes to tenants/ and its id here, your own backups stay where they are."
-                            : "A tenant names it in its notification templates. Its address and login stay with this tenant."}
+                            ? t("adapter.youSeeTheSpaceATenant")
+                            : t("adapter.aTenantNamesItInIts")}
                     </p>
                 </div>
             )}
@@ -246,7 +251,7 @@ export function ConnectionShareCard({ config, kind, onChanged }: { config: Adapt
                     use={deleting}
                     onOpenChange={(open) => !open && setDeleting(null)}
                     onDone={() => {
-                        toast.success(`The backups of ${deleting.name} are being removed from the numbers.`);
+                        toast.success(t("adapter.theBackupsOfAreBeingRemoved", { name: deleting.name }));
                         changed();
                     }}
                 />

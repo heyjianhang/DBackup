@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useState } from "react";
 import { Check, Download, Filter, FolderOpen, Layers } from "lucide-react";
 import { FolderPickerDialog } from "@/components/dashboard/storage/folder-picker-dialog";
@@ -15,6 +17,7 @@ import type { RestoreFolders } from "./use-restore-folders";
 
 /** The archives an incremental snapshot reads, as the F and i boxes of the details of a backup. */
 function ChainLine({ chain }: { chain: ChainInfo }) {
+    const t = useTranslations();
     const count = chain.index + 1;
     return (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/30 px-3 py-2.5 text-sm">
@@ -26,16 +29,16 @@ function ChainLine({ chain }: { chain: ChainInfo }) {
                     </span>
                 ))}
             </span>
-            <span className="font-medium">{chain.type === "incremental" ? `Snapshot ${count} of its chain` : "The full backup of its chain"}</span>
-            {chain.deps.length > 0 && <span className="text-muted-foreground">a restore reads {chain.deps.length + 1} archives of the chain by itself</span>}
+            <span className="font-medium">{chain.type === "incremental" ? t("restore.snapshotOfItsChain", { count }) : t("restore.theFullBackupOfItsChain")}</span>
+            {chain.deps.length > 0 && <span className="text-muted-foreground">{t("restore.archivesToRead", { count: chain.deps.length + 1 })}</span>}
         </div>
     );
 }
 
 const LINE_TONE: Record<FolderOutcome, Line["tone"]> = { replaces: "warning", emptied: "warning", empty: "success", checking: "muted", unverified: "muted", incomplete: null, out: null };
-const LINE_LABEL: Record<FolderOutcome, string> = {
-    replaces: "replaces files of the same name", emptied: "empties it first", empty: "into an empty folder", checking: "checking", unverified: "not checked", incomplete: "needs a target", out: "stays out",
-};
+const localizedLineLabel = localized<Record<FolderOutcome, string>>((t) => ({
+    replaces: t("restore.sameName"), emptied: t("restore.clear"), empty: t("restore.intoAnEmptyFolder"), checking: "checking", unverified: t("restore.unknownText"), incomplete: t("restore.needsATargetFolderStep"), out: t("restore.staysOut"),
+}));
 
 interface FolderStepProps {
     folders: RestoreFolders;
@@ -55,6 +58,7 @@ interface FolderStepProps {
  * for all of them, and how much the pick holds. As rows to change them, or as lines to look.
  */
 export function FolderStep({ folders, directories, chain, file, destinationId, canDownload, profileIdOverride, view, toolbarEnd }: FolderStepProps) {
+    const t = useTranslations();
     const { targets, change, shapeOf, presets, presetIds, setPresetIds, custom, setCustom, excludePatterns, plan, planError, selections, downloadSelection } = folders;
     const [browsing, setBrowsing] = useState<string | null>(null);
     const editing = folders.folders.find((folder) => folder.entryId === browsing);
@@ -71,20 +75,20 @@ export function FolderStep({ folders, directories, chain, file, destinationId, c
             key: folder.entryId,
             tone: LINE_TONE[outcome],
             dashed: outcome === "empty",
-            label: LINE_LABEL[outcome],
+            label: localizedLineLabel(t)[outcome],
             dim: outcome === "out",
             left: (
                 <span className="flex min-w-0 items-center gap-2">
                     <FolderOpen className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="truncate text-sm font-semibold">{folder.label}</span>
-                    {meta && <span className="truncate text-xs text-muted-foreground">{meta.fileCount.toLocaleString()} files · {formatBytes(meta.totalSize)}</span>}
+                    {meta && <span className="truncate text-xs text-muted-foreground">{meta.fileCount.toLocaleString()} {t("restore.filesFolderStep")} {formatBytes(meta.totalSize)}</span>}
                 </span>
             ),
             right: (
                 <span className="flex items-center justify-between gap-3">
                     <span className="min-w-0">
-                        <span className="block truncate text-sm font-semibold">{target?.name ?? "No target yet"}</span>
-                        <span className="block truncate font-mono text-xs text-muted-foreground">{folder.targetPath || "no path"}</span>
+                        <span className="block truncate text-sm font-semibold">{target?.name ?? t("restore.noTargetYet")}</span>
+                        <span className="block truncate font-mono text-xs text-muted-foreground">{folder.targetPath || t("restore.noPath")}</span>
                     </span>
                     <FolderOutcomeTag outcome={outcome} shape={shape} />
                 </span>
@@ -96,17 +100,17 @@ export function FolderStep({ folders, directories, chain, file, destinationId, c
         <section className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm">
             <div className="flex flex-wrap items-start gap-3 px-4 pt-4 md:px-5">
                 <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold">Folders</h3>
-                    <p className="text-sm text-muted-foreground">Back where they were by default, or anywhere a directory source reaches</p>
+                    <h3 className="font-semibold">{t("jobs.folders")}</h3>
+                    <p className="text-sm text-muted-foreground">{t("restore.backWhereTheyWereByDefault")}</p>
                 </div>
                 {toolbarEnd}
             </div>
             <div className="space-y-3 p-4 md:px-5">
                 {chain && <ChainLine chain={chain} />}
-                {planError && <Notice tone="destructive" title="These files cannot be restored">{planError}</Notice>}
+                {planError && <Notice tone="destructive" title={t("restore.theseFilesCannotBeRestored")}>{planError}</Notice>}
                 <div className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2.5">
                     <Filter className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="text-sm font-medium">Leave out</span>
+                    <span className="text-sm font-medium">{t("restore.leaveOut")}</span>
                     {presets.map((preset) => {
                         const on = presetIds.includes(preset.id);
                         return (
@@ -125,8 +129,8 @@ export function FolderStep({ folders, directories, chain, file, destinationId, c
                             </button>
                         );
                     })}
-                    <Input value={custom} onChange={(event) => setCustom(event.target.value)} placeholder="*.tmp, cache/**" className="h-7 w-48 font-mono text-xs" aria-label="More patterns to leave out" />
-                    <span className="text-xs text-muted-foreground sm:ml-auto">{excludePatterns.length > 0 ? `${excludePatterns.length} patterns, like those of a backup` : "the same patterns as a backup"}</span>
+                    <Input value={custom} onChange={(event) => setCustom(event.target.value)} placeholder="*.tmp, cache/**" className="h-7 w-48 font-mono text-xs" aria-label={t("restore.morePatternsToLeaveOut")} />
+                    <span className="text-xs text-muted-foreground sm:ml-auto">{excludePatterns.length > 0 ? t("restore.patternsLikeThoseOfABackup", { count: excludePatterns.length }) : t("restore.theSamePatternsAsABackup")}</span>
                 </div>
             </div>
             {view === "lines" ? (
@@ -153,13 +157,13 @@ export function FolderStep({ folders, directories, chain, file, destinationId, c
             )}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
                 <span className="tabular-nums">
-                    {picked} of {folders.folders.length} picked{plan ? ` · ${plan.fileCount.toLocaleString()} ${plan.fileCount === 1 ? "file" : "files"}, ${formatBytes(plan.totalBytes)}` : ""}
+                    {t("common.selectionCount", { selected: picked, total: folders.folders.length })}{plan ? ` · ${plan.fileCount.toLocaleString()} ${t.unit(plan.fileCount, "file", "files")}, ${formatBytes(plan.totalBytes)}` : ""}
                 </span>
-                {plan?.fullDownload && <span className="text-warning">This destination cannot read parts of a file, so the restore reads the whole archive once</span>}
+                {plan?.fullDownload && <span className="text-warning">{t("restore.thisDestinationCannotReadPartsOf")}</span>}
                 {canDownload && (
                     <Button variant="outline" size="sm" className="sm:ml-auto" disabled={selections.length === 0 || !!planError} onClick={() => void downloadSelection()}>
                         <Download />
-                        Download the picked files
+                        {t("restore.downloadThePickedFiles")}
                     </Button>
                 )}
             </div>

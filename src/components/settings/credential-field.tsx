@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function CredentialField({
     /** A short note beside the label, like "Optional". */
     hint?: string;
 }) {
+    const t = useTranslations();
     const id = useId();
     const [shown, setShown] = useState(false);
 
@@ -54,7 +56,7 @@ export function CredentialField({
                         variant="ghost"
                         size="icon-sm"
                         className="absolute top-1/2 right-1 size-7 -translate-y-1/2 text-muted-foreground"
-                        aria-label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+                        aria-label={shown ? t("common.hideSignInFields", { value: label.toLowerCase() }) : t("common.showSignInFields", { value: label.toLowerCase() })}
                         aria-pressed={shown}
                         onClick={() => setShown((current) => !current)}
                     >

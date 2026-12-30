@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ChevronRight, Plus } from "lucide-react";
 import { ProviderTile } from "@/components/oidc/provider-logo";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,8 @@ import { adapterCopy, GENERIC_ADAPTER, NAMED_ADAPTERS } from "./sign-in-adapters
 const CARD = "flex w-full min-w-0 items-center gap-3 rounded-lg border bg-card p-3 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50";
 
 function ChoiceCard({ adapter, className, onPick }: { adapter: SsoAdapterOption; className?: string; onPick: (adapterId: string) => void }) {
-    const copy = adapterCopy(adapter.id, adapter.name);
+    const t = useTranslations();
+    const copy = adapterCopy(adapter.id, adapter.name, t);
     return (
         <button type="button" onClick={() => onPick(adapter.id)} className={cn(CARD, className)}>
             <ProviderTile adapterId={adapter.id} size="lg" />
@@ -31,6 +33,7 @@ function ChoiceCard({ adapter, className, onPick }: { adapter: SsoAdapterOption;
  * asks for. Any other OpenID Connect provider comes last, dashed, since it asks for every endpoint.
  */
 export function SignInStart({ adapters, onPick }: { adapters: SsoAdapterOption[]; onPick: (adapterId: string) => void }) {
+    const t = useTranslations();
     const known = new Set([...NAMED_ADAPTERS, GENERIC_ADAPTER]);
     const named = [
         ...NAMED_ADAPTERS.flatMap((id) => adapters.filter((adapter) => adapter.id === id)),
@@ -41,8 +44,8 @@ export function SignInStart({ adapters, onPick }: { adapters: SsoAdapterOption[]
     return (
         <>
             <DialogHead tone="create" icon={Plus}>
-                <DialogTitle className="text-base">New sign-in provider</DialogTitle>
-                <DialogDescription className={dialogNoteClass("create")}>Pick the provider, the next step asks for what it needs</DialogDescription>
+                <DialogTitle className="text-base">{t("signin.newSignInProvider")}</DialogTitle>
+                <DialogDescription className={dialogNoteClass("create")}>{t("signin.pickTheProviderTheNextStep")}</DialogDescription>
             </DialogHead>
 
             <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-9rem)]">
@@ -53,9 +56,9 @@ export function SignInStart({ adapters, onPick }: { adapters: SsoAdapterOption[]
             </ScrollArea>
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-between gap-3")}>
-                <span className="text-xs text-muted-foreground">Step 1 of 2</span>
+                <span className="text-xs text-muted-foreground">{t("common.step1Of2")}</span>
                 <DialogClose asChild>
-                    <Button variant="outline" size="sm">Cancel</Button>
+                    <Button variant="outline" size="sm">{t("common.cancel")}</Button>
                 </DialogClose>
             </div>
         </>

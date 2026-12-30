@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { formerLabel, isFormer } from "@/components/dashboard/shared/shared-model";
 import { Tooltip, TooltipContent, TooltipHead, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ function SharedCellButton({ cell, database, format, picked, onPick }: {
     picked: boolean;
     onPick: (anchor: HTMLElement) => void;
 }) {
+    const t = useTranslations();
     const pickable = cell.runs.length > 0;
     const button = (
         <button
@@ -51,9 +53,9 @@ function SharedCellButton({ cell, database, format, picked, onPick }: {
         <Tooltip>
             <TooltipTrigger asChild>{button}</TooltipTrigger>
             <TooltipContent className="max-w-xs">
-                {cell.kind === "failed" && <TooltipHead tone="destructive">Check failed</TooltipHead>}
-                <p className={cn(cell.kind !== "failed" && "font-medium")}>{count(cell.runs.length, "backup")} of {database.databaseName} on {format.date(cell.day)}</p>
-                <p className="mt-1 text-muted-foreground">Made by {database.providerName} or with Back up now. They lie in its archive.</p>
+                {cell.kind === "failed" && <TooltipHead tone="destructive">{t("backups.checkFailed")}</TooltipHead>}
+                <p className={cn(cell.kind !== "failed" && "font-medium")}>{count(cell.runs.length, "backup", undefined, t)} {t("common.of")} {database.databaseName} {t("common.on")} {format.date(cell.day)}</p>
+                <p className="mt-1 text-muted-foreground">{t("backups.madeBy")} {database.providerName} {t("backups.orWithBackUpNowThey")}</p>
             </TooltipContent>
         </Tooltip>
     );
@@ -61,7 +63,8 @@ function SharedCellButton({ cell, database, format, picked, onPick }: {
 
 /** Days the database was not the tenant's, as one dashed bar. */
 function SharedSpanBar({ span, database, format }: { span: TimelineSpan; database: SharedDatabase; format: TimelineFormat }) {
-    const text = span.kind === "before" ? `Yours from ${format.dateOf(database.since)}` : `No longer yours since ${format.dateOf(database.until ?? database.since)}`;
+    const t = useTranslations();
+    const text = span.kind === "before" ? t("backups.yoursFrom", { value: format.dateOf(database.since) }) : t("backups.noLongerYoursSince", { value: format.dateOf(database.until ?? database.since) });
     return (
         <span
             title={text}
@@ -86,6 +89,7 @@ interface TimelineSharedRowProps {
 
 /** A shared database of the timeline, after the jobs: its name with its provider, which lists its backups in view, and a dashed cell per day. */
 export function TimelineSharedRow({ row, database, range, template, format, pick, onToggle }: TimelineSharedRowProps) {
+    const t = useTranslations();
     const key = row.job.key;
     const lanePicked = isPicked(pick, key, range.from, range.to);
     const former = isFormer(database);
@@ -102,9 +106,9 @@ export function TimelineSharedRow({ row, database, range, template, format, pick
                 <span className="min-w-0">
                     <span className="flex min-w-0 items-baseline gap-1.5">
                         <span className={cn("truncate text-sm font-medium", former && "text-muted-foreground")}>{database.databaseName}</span>
-                        <span className="shrink-0 text-[11px] text-muted-foreground">· {former ? formerLabel(database) : "Shared"}</span>
+                        <span className="shrink-0 text-[11px] text-muted-foreground">· {former ? formerLabel(database, t) : t("backups.shared")}</span>
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground">{database.serverName} · by {database.providerName}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{database.serverName} {t("common.byAssignmentColumns")} {database.providerName}</span>
                 </span>
             </button>
             {row.cells.map((cell, index) => {

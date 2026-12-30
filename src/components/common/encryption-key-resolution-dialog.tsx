@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState, useEffect } from "react";
 import { AlertTriangle, KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,8 +25,8 @@ interface VaultKey {
     jobs: number;
 }
 
-function entryOf(key: VaultKey): PickEntry {
-    const usage = key.jobs === 0 ? "Not used by a job" : key.jobs === 1 ? "Used by 1 job" : `Used by ${key.jobs} jobs`;
+function entryOf(key: VaultKey, t = english): PickEntry {
+    const usage = key.jobs === 0 ? t("common.notUsedByAJob") : key.jobs === 1 ? t("common.usedBy1Job") : t("common.usedByJobs", { jobs: key.jobs });
     return { id: key.id, name: key.name, meta: [key.description, usage].filter(Boolean).join(" · "), keywords: key.description ? [key.description] : undefined };
 }
 
@@ -75,6 +77,7 @@ export function EncryptionKeyResolutionDialog({
     loading = false,
     error,
 }: EncryptionKeyResolutionDialogProps) {
+    const t = useTranslations();
     const [profiles, setProfiles] = useState<VaultKey[]>([]);
     const [picking, setPicking] = useState(false);
     const [selectedProfileId, setSelectedProfileId] = useState<string>("");
@@ -117,7 +120,7 @@ export function EncryptionKeyResolutionDialog({
 
         const clean = rawKeyHex.trim();
         if (!/^[0-9a-fA-F]{64}$/.test(clean)) {
-            setRawKeyError("A key is 64 characters of 0 to 9 and a to f.");
+            setRawKeyError(t("common.aKeyIs64CharactersOf"));
             return;
         }
         setRawKeyError("");
@@ -132,19 +135,19 @@ export function EncryptionKeyResolutionDialog({
         try {
             const res = await recoverEncryptionKeyAction(backup!.storageConfigId, backup!.file, clean, profileName.trim() || undefined);
             if (!res.success || !res.data?.profileId) {
-                setRawKeyError(res.error ?? "This key does not open this backup.");
+                setRawKeyError(res.error ?? t("common.thisKeyDoesNotOpenThis"));
                 return;
             }
 
             toast.success(
                 res.data.status === "existing"
-                    ? `That key is already in the vault as "${res.data.profileName}".`
-                    : `Key saved to the vault as "${res.data.profileName}".`
+                    ? t("common.thatKeyIsAlreadyInThe", { profileName: res.data.profileName })
+                    : t("common.keySavedToTheVaultAs", { profileName: res.data.profileName })
             );
             // From here it is an ordinary profile, so the retry needs nothing special.
             onConfirm({ type: "profile", profileId: res.data.profileId });
         } catch (e: unknown) {
-            setRawKeyError(e instanceof Error ? e.message : "The key could not be checked.");
+            setRawKeyError(e instanceof Error ? e.message : t("common.theKeyCouldNotBeChecked"));
         } finally {
             setRecovering(false);
         }
@@ -162,15 +165,15 @@ export function EncryptionKeyResolutionDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent tone="pick" showCloseButton={false} className={cn(DIALOG_SURFACE, "sm:max-w-lg")}>
                 <DialogHead tone="pick" icon={KeyRound}>
-                    <DialogTitle className="text-base">This backup needs its key</DialogTitle>
-                    <DialogDescription className={dialogNoteClass("pick")}>DBackup found none that opens it</DialogDescription>
+                    <DialogTitle className="text-base">{t("common.thisBackupNeedsItsKey")}</DialogTitle>
+                    <DialogDescription className={dialogNoteClass("pick")}>{t("common.dBackupFoundNoneThatOpensIt")}</DialogDescription>
                 </DialogHead>
 
                 <ScrollArea className="*:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-9.5rem)]">
                     <div className="space-y-4 p-5">
                         {profileIdHint && (
                             <p className="text-sm text-muted-foreground">
-                                The backup names the key <span className="font-mono text-xs break-all text-foreground">{profileIdHint}</span>, which this Vault does not hold under that name.
+                                {t("common.theBackupNamesTheKey")} <span className="font-mono text-xs break-all text-foreground">{profileIdHint}</span>{t("common.whichThisVaultDoesNotHold")}
                             </p>
                         )}
 
@@ -185,41 +188,41 @@ export function EncryptionKeyResolutionDialog({
                             value={activeTab}
                             onValueChange={(next) => setActiveTab(next === "rawKey" ? "rawKey" : "profile")}
                             options={[
-                                { value: "profile", title: "A key of the Vault", description: "One the Vault holds, maybe under another name." },
+                                { value: "profile", title: t("common.aKeyOfTheVault"), description: t("common.oneTheVaultHoldsMaybeUnder") },
                                 {
                                     value: "rawKey",
-                                    title: "Type the key",
-                                    description: "The 64 characters from its recovery kit.",
+                                    title: t("common.typeTheKey"),
+                                    description: t("common.the64CharactersFromItsRecovery"),
                                     disabled: !canUseRawKey,
-                                    badge: canUseRawKey ? undefined : "Needs the right to write to the Vault",
+                                    badge: canUseRawKey ? undefined : t("common.needsTheRightToWriteTo"),
                                 },
                             ]}
                         />
 
                         {activeTab === "profile" ? (
                             <div className="space-y-2">
-                                <Label>The key</Label>
+                                <Label>{t("common.theKey")}</Label>
                                 {profiles.length === 0 ? (
                                     <p className="text-sm text-muted-foreground">
                                         {canUseRawKey
-                                            ? "The Vault holds no key yet. Type the key, or import it into the Vault first."
-                                            : "The Vault holds no key yet. Ask someone who may write to the Vault to import it."}
+                                            ? t("common.theVaultHoldsNoKeyYet")
+                                            : t("common.theVaultHoldsNoKeyYetEncryptionKeyResolutionDialog")}
                                     </p>
                                 ) : (
                                     <Popover open={picking} onOpenChange={setPicking} modal>
                                         <PopoverTrigger asChild>
                                             <PickTrigger icon={KeyRound} aria-expanded={picking} className="w-full flex-none">
-                                                <span className={cn("truncate", !picked && "text-muted-foreground")}>{picked ? picked.name : "Pick a key"}</span>
+                                                <span className={cn("truncate", !picked && "text-muted-foreground")}>{picked ? picked.name : t("common.pickAKey")}</span>
                                             </PickTrigger>
                                         </PopoverTrigger>
                                         <PopoverContent tone="pick" align="start" className="w-(--radix-popover-trigger-width) min-w-80 overflow-hidden p-0">
                                             <PickList
                                                 icon={KeyRound}
-                                                title="Pick from the Vault"
-                                                note="Encryption keys"
-                                                groups={[{ entries: profiles.map(entryOf) }]}
+                                                title={t("common.pickFromTheVault")}
+                                                note={t("common.encryptionKeys")}
+                                                groups={[{ entries: profiles.map((item) => entryOf(item, t)) }]}
                                                 value={selectedProfileId}
-                                                emptyText="Nothing matches."
+                                                emptyText={t("common.nothingMatches")}
                                                 onPick={(id) => {
                                                     setSelectedProfileId(id);
                                                     setPicking(false);
@@ -232,7 +235,7 @@ export function EncryptionKeyResolutionDialog({
                         ) : (
                             <>
                                 <div className="space-y-2">
-                                    <Label htmlFor="rawKeyHex">The key</Label>
+                                    <Label htmlFor="rawKeyHex">{t("common.theKey")}</Label>
                                     <Input
                                         id="rawKeyHex"
                                         value={rawKeyHex}
@@ -240,7 +243,7 @@ export function EncryptionKeyResolutionDialog({
                                             setRawKeyHex(e.target.value);
                                             setRawKeyError("");
                                         }}
-                                        placeholder="64 characters from the recovery kit"
+                                        placeholder={t("common.64CharactersFromTheRecoveryKit")}
                                         className="font-mono text-sm"
                                         autoComplete="off"
                                         spellCheck={false}
@@ -249,19 +252,19 @@ export function EncryptionKeyResolutionDialog({
                                     {rawKeyError && <p className="text-xs text-destructive">{rawKeyError}</p>}
                                     <p className="text-xs text-muted-foreground">
                                         {savesToVault
-                                            ? "It is checked against this backup and kept in the Vault, so every later step and every run in the background can use it."
-                                            : "It opens this backup once and is not kept."}
+                                            ? t("common.itIsCheckedAgainstThisBackup")
+                                            : t("common.itOpensThisBackupOnceAnd")}
                                     </p>
                                 </div>
 
                                 {savesToVault && (
                                     <div className="space-y-2">
-                                        <Label htmlFor="recoveredProfileName">Keep it as</Label>
+                                        <Label htmlFor="recoveredProfileName">{t("common.keepItAs")}</Label>
                                         <Input
                                             id="recoveredProfileName"
                                             value={profileName}
                                             onChange={(e) => setProfileName(e.target.value)}
-                                            placeholder="Named after the job of the backup"
+                                            placeholder={t("common.namedAfterTheJobOfThe")}
                                             autoComplete="off"
                                         />
                                     </div>
@@ -273,11 +276,11 @@ export function EncryptionKeyResolutionDialog({
 
                 <div className={cn(DIALOG_FOOTER, "flex justify-end gap-2")}>
                     <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-                        Cancel
+                        {t("common.cancel")}
                     </Button>
                     <Button onClick={handleConfirm} disabled={isConfirmDisabled}>
                         {busy && <Loader2 className="animate-spin" />}
-                        {recovering ? "Checking the key" : loading ? "Opening the backup" : "Use this key"}
+                        {recovering ? t("common.checkingTheKey") : loading ? t("common.openingTheBackup") : t("common.useThisKey")}
                     </Button>
                 </div>
             </DialogContent>

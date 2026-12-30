@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { CircleCheck, CircleX, LoaderCircle, MessageSquare, ScrollText, Send, TriangleAlert, Zap } from "lucide-react";
 import { ExplorerStrip } from "@/components/dashboard/storage/explorer/explorer-strip";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
@@ -13,33 +14,34 @@ const LOADING = <Skeleton className="inline-block h-4 w-10 align-middle" />;
 
 /** The numbers above the runs: the last 30 days, and what runs and waits right now. */
 export function RunsStrip({ stats }: { stats: RunStats | null }) {
+    const t = useTranslations();
     const live = stats ? stats.running.length + stats.queued.length : 0;
     const liveText = !stats || live === 0
-        ? "nothing runs right now"
-        : [stats.running[0] && `${stats.running[0]} runs`, stats.queued[0] && `${stats.queued[0]} waits`].filter(Boolean).join(", ");
+        ? t("common.nothingRunsRightNow")
+        : [stats.running[0] && t("stats.executing", { value: stats.running[0] }), stats.queued[0] && t("history.waits", { value: stats.queued[0] })].filter(Boolean).join(", ");
     // Of the runs that finished, like every success share of the app, see success-share.ts.
     const share = stats ? successShare(stats) : null;
     const finished = stats ? stats.succeeded + stats.partial + stats.failed : 0;
     return (
         <ExplorerStrip joined
             cells={[
-                { label: "Runs", icon: ScrollText, value: stats ? stats.total.toLocaleString() : LOADING, extra: "in the last 30 days" },
-                { label: "Succeeded", icon: CircleCheck, value: share !== null ? share.toLocaleString() : stats ? "-" : LOADING, unit: share !== null ? "%" : undefined, tone: share === 100 ? "success" : undefined, extra: stats ? `${stats.succeeded.toLocaleString()} of ${finished.toLocaleString()} finished runs` : " " },
+                { label: t("stats.count"), icon: ScrollText, value: stats ? stats.total.toLocaleString() : LOADING, extra: t("common.inTheLast30Days") },
+                { label: t("stats.rate"), icon: CircleCheck, value: share !== null ? share.toLocaleString() : stats ? "-" : LOADING, unit: share !== null ? "%" : undefined, tone: share === 100 ? "success" : undefined, extra: stats ? t("stats.finished", { ok: stats.succeeded.toLocaleString(), finished: finished.toLocaleString() }) : " " },
                 {
-                    label: "Failed",
+                    label: t("run.failed"),
                     icon: CircleX,
                     value: stats ? stats.failed.toLocaleString() : LOADING,
                     tone: stats && stats.failed > 0 ? "destructive" : undefined,
-                    extra: stats?.lastFailed ? <>the last <RelativeTime date={stats.lastFailed.at} />, {stats.lastFailed.name}</> : "none in 30 days",
+                    extra: stats?.lastFailed ? <>{t("common.theLast")} <RelativeTime date={stats.lastFailed.at} />, {stats.lastFailed.name}</> : t("history.noneIn30Days"),
                 },
                 {
-                    label: "Partial",
+                    label: t("run.partial"),
                     icon: TriangleAlert,
                     value: stats ? stats.partial.toLocaleString() : LOADING,
                     tone: stats && stats.partial > 0 ? "warning" : undefined,
-                    extra: stats?.lastPartial ? `a copy is missing, the last ${stats.lastPartial.name}` : "every copy stored",
+                    extra: stats?.lastPartial ? t("history.aCopyIsMissingTheLast", { name: stats.lastPartial.name }) : t("history.everyCopyStored"),
                 },
-                { label: "Running", icon: LoaderCircle, value: stats ? live.toLocaleString() : LOADING, extra: liveText },
+                { label: t("stats.live"), icon: LoaderCircle, value: stats ? live.toLocaleString() : LOADING, extra: liveText },
             ]}
         />
     );
@@ -47,19 +49,20 @@ export function RunsStrip({ stats }: { stats: RunStats | null }) {
 
 /** The numbers above the notifications, over the last 30 days. */
 export function NotificationsStrip({ stats }: { stats: NotificationStats | null }) {
+    const t = useTranslations();
     return (
         <ExplorerStrip joined
             cells={[
-                { label: "Sent", icon: Send, value: stats ? stats.sent.toLocaleString() : LOADING, extra: "in the last 30 days" },
+                { label: t("history.sent"), icon: Send, value: stats ? stats.sent.toLocaleString() : LOADING, extra: t("common.inTheLast30Days") },
                 {
-                    label: "Failed",
+                    label: t("run.failed"),
                     icon: CircleX,
                     value: stats ? stats.failed.toLocaleString() : LOADING,
                     tone: stats && stats.failed > 0 ? "destructive" : undefined,
-                    extra: stats?.lastFailed ? <>the last to {stats.lastFailed.channelName}, <RelativeTime date={stats.lastFailed.at} /></> : "every message went out",
+                    extra: stats?.lastFailed ? <>{t("history.theLastTo")} {stats.lastFailed.channelName}, <RelativeTime date={stats.lastFailed.at} /></> : t("history.everyMessageWentOut"),
                 },
-                { label: "Channels", icon: MessageSquare, value: stats ? stats.channels.length.toLocaleString() : LOADING, extra: stats && stats.channels.length > 0 ? stats.channels.join(", ") : "none sent in 30 days" },
-                { label: "Events", icon: Zap, value: stats ? stats.events.toLocaleString() : LOADING, extra: "kinds of message sent" },
+                { label: t("common.channels"), icon: MessageSquare, value: stats ? stats.channels.length.toLocaleString() : LOADING, extra: stats && stats.channels.length > 0 ? stats.channels.join(", ") : t("history.noneSentIn30Days") },
+                { label: t("common.events"), icon: Zap, value: stats ? stats.events.toLocaleString() : LOADING, extra: t("history.kindsOfMessageSent") },
             ]}
         />
     );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { AlertTriangle, Globe, LogIn, Mail } from "lucide-react";
 import { countWord } from "@/components/dashboard/groups/group-cells";
 import { UserAvatar } from "@/components/dashboard/users/user-cells";
@@ -54,6 +55,7 @@ export function PlaceCell({ provider }: { provider: SsoProviderRow }) {
 
 /** The first people linked through it as faces on top of each other, then how many. */
 export function LinkedFaces({ people, max = 3, empty = "nobody", className }: { people: SsoPerson[]; max?: number; empty?: string; className?: string }) {
+    const t = useTranslations();
     if (people.length === 0) return <span className={cn("text-sm text-muted-foreground", className)}>{empty}</span>;
     return (
         <span className={cn("flex min-w-0 items-center gap-2", className)} title={people.map((person) => person.name).join(", ")}>
@@ -64,19 +66,20 @@ export function LinkedFaces({ people, max = 3, empty = "nobody", className }: { 
                     </span>
                 ))}
             </span>
-            <span className="truncate text-sm whitespace-nowrap">{countWord(people.length, "person", "people")}</span>
+            <span className="truncate text-sm whitespace-nowrap">{countWord(people.length, "person", "people", t)}</span>
         </span>
     );
 }
 
 /** When someone last signed in through it and who, or when it was made. */
 export function LastSignInCell({ provider }: { provider: SsoProviderRow }) {
+    const t = useTranslations();
     if (!provider.lastSignIn) {
         return (
             <div className="min-w-0 text-sm">
-                <div className="text-muted-foreground">never</div>
+                <div className="text-muted-foreground">{t("common.neverApiKeyCells")}</div>
                 <div className="truncate text-xs text-muted-foreground">
-                    made <DateDisplay date={provider.createdAt} format="P" />
+                    {t("common.madeApiKeyCells")} <DateDisplay date={provider.createdAt} format="P" />
                 </div>
             </div>
         );
@@ -99,12 +102,13 @@ function GroupName({ name }: { name: string }) {
  * more than one tenant it names the tenant they land in, like Acme GmbH as Viewer.
  */
 export function NewPeopleCell({ provider, withTenant = false }: { provider: Pick<SsoProviderRow, "allowProvisioning" | "group" | "landsIn">; withTenant?: boolean }) {
-    if (!provider.allowProvisioning) return <span className="text-sm text-muted-foreground">{withTenant ? "Not added, an account first" : "Not added"}</span>;
+    const t = useTranslations();
+    if (!provider.allowProvisioning) return <span className="text-sm text-muted-foreground">{withTenant ? t("signin.notAddedAnAccountFirst") : t("signin.notAdded")}</span>;
     if (!provider.group) {
         return (
-            <span className="flex min-w-0 items-center gap-1.5 text-sm text-warning" title="They sign in, but see and do nothing until someone picks a group">
+            <span className="flex min-w-0 items-center gap-1.5 text-sm text-warning" title={t("signin.theySignInButSeeAnd")}>
                 <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{withTenant ? `Added to ${provider.landsIn.name} without a group` : "Added without a group"}</span>
+                <span className="truncate">{withTenant ? t("signin.addedToWithoutAGroup", { name: provider.landsIn.name }) : t("signin.addedWithoutAGroup")}</span>
             </span>
         );
     }
@@ -112,14 +116,14 @@ export function NewPeopleCell({ provider, withTenant = false }: { provider: Pick
         return (
             <span className="flex min-w-0 items-center gap-2 text-sm">
                 <span className="min-w-0 truncate" title={provider.landsIn.name}>{provider.landsIn.name}</span>
-                <span className="shrink-0 text-muted-foreground">as</span>
+                <span className="shrink-0 text-muted-foreground">{t("signin.as")}</span>
                 <GroupName name={provider.group.name} />
             </span>
         );
     }
     return (
         <span className="flex min-w-0 items-center gap-2 text-sm">
-            <span className="shrink-0">Added to</span>
+            <span className="shrink-0">{t("signin.addedTo")}</span>
             <GroupName name={provider.group.name} />
         </span>
     );
@@ -127,11 +131,12 @@ export function NewPeopleCell({ provider, withTenant = false }: { provider: Pick
 
 /** The platform, or the tenant that brings a provider, as a small tag with its mark. */
 export function BelongsTo({ tenant, className }: { tenant: SsoProviderRow["tenant"]; className?: string }) {
+    const t = useTranslations();
     if (!tenant) {
         return (
             <span className={cn("inline-flex h-6 max-w-48 items-center gap-1.5 rounded-md border bg-muted/50 px-2 text-xs font-medium", className)}>
                 <Globe className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                Platform
+                {t("common.platform")}
             </span>
         );
     }
@@ -152,27 +157,29 @@ export function DomainCell({ domain }: { domain: string | null }) {
 
 /** How the login page reaches a provider: a button for one of the platform, the email for one of a tenant. */
 export function LoginPageCell({ provider }: { provider: Pick<SsoProviderRow, "tenant"> }) {
+    const t = useTranslations();
     if (provider.tenant) {
         return (
             <span className="flex items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground">
                 <Mail className="size-3.5 shrink-0" aria-hidden="true" />
-                By the email
+                {t("signin.byTheEmail")}
             </span>
         );
     }
     return (
         <span className="inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-xs font-medium whitespace-nowrap">
             <LogIn className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            Button
+            {t("signin.button")}
         </span>
     );
 }
 
 /** On in green, off in gray. */
 export function ProviderStateBadge({ provider }: { provider: Pick<SsoProviderRow, "enabled"> }) {
+    const t = useTranslations();
     return provider.enabled ? (
-        <Badge variant="outline" className="border-success/30 bg-success/10 text-success">Enabled</Badge>
+        <Badge variant="outline" className="border-success/30 bg-success/10 text-success">{t("common.enabled")}</Badge>
     ) : (
-        <Badge variant="secondary" className="text-muted-foreground">Disabled</Badge>
+        <Badge variant="secondary" className="text-muted-foreground">{t("common.disabled")}</Badge>
     );
 }

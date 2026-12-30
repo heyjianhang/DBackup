@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { starterLabel } from "./starter-label";
 import Link from "next/link";
 import { Archive, Clock, KeyRound, MousePointerClick, RotateCcw, ShieldCheck, UserRound } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -84,7 +86,8 @@ export function StartedCell({ startedAt }: { startedAt: string }) {
 }
 
 export function TookCell({ row, now }: { row: RunRow; now: number }) {
-    const usual = usualText(row.usualMs);
+    const t = useTranslations();
+    const usual = usualText(row.usualMs, t);
     return (
         <div className="min-w-0 text-sm">
             <p className="tabular-nums">{tookOf(row, now)}</p>
@@ -94,8 +97,9 @@ export function TookCell({ row, now }: { row: RunRow; now: number }) {
 }
 
 export function SizeCell({ row }: { row: RunRow }) {
+    const t = useTranslations();
     const copies = row.copies;
-    const copiesText = copies ? `${copies.stored} of ${copies.total} ${copies.total === 1 ? "copy" : "copies"}` : null;
+    const copiesText = copies ? t(copies.total === 1 ? "history.oneCopy" : "history.copies", { stored: copies.stored, total: copies.total }) : null;
     return (
         <div className="min-w-0 text-sm">
             <p className="tabular-nums">{row.size !== null && row.size > 0 ? formatBytes(row.size) : "-"}</p>
@@ -112,11 +116,12 @@ const STARTER_ICONS: Record<RunStarter["kind"], React.ComponentType<{ className?
 };
 
 export function StarterCell({ starter }: { starter: RunStarter }) {
+    const t = useTranslations();
     const Icon = STARTER_ICONS[starter.kind];
     return (
         <span className="flex min-w-0 items-center gap-2 text-sm">
             <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="truncate">{starter.label}</span>
+            <span className="truncate">{starterLabel(starter.key, starter.label, t)}</span>
         </span>
     );
 }

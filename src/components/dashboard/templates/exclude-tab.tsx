@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useImperativeHandle, useMemo, useState } from "react";
 import { Filter, Trash } from "lucide-react";
 import { toast } from "sonner";
@@ -37,6 +38,7 @@ const inUse = (row: ExcludeRow) => row.folders.length > 0;
  * with its groups and patterns, and every dialog of a preset. A phone gets cards.
  */
 export function ExcludeTab({ ref, model, isLoading, refresh, afterChange, cards, canManage, initialLayout }: TemplateTabProps) {
+    const t = useTranslations();
     const layout = useTableLayout(TEMPLATE_TABLE_IDS.excludes, initialLayout);
     const [details, setDetails] = useState<{ id: string; open: boolean } | null>(null);
     const [form, setForm] = useState<{ open: boolean; preset?: ExcludeRow }>({ open: false });
@@ -53,16 +55,16 @@ export function ExcludeTab({ ref, model, isLoading, refresh, afterChange, cards,
         try {
             const result = await updateExcludePatternPreset(row.id, { isDefault: on });
             if (!result.success) {
-                toast.error(result.error || "The default could not be changed.");
+                toast.error(result.error || t("templates.theDefaultCouldNotBeChanged"));
                 return;
             }
-            toast.success(on ? `New folders start with ${row.name} now` : `New folders no longer start with ${row.name}`);
+            toast.success(on ? t("templates.newFoldersStartWithNow", { name: row.name }) : t("templates.newFoldersNoLongerStartWith", { name: row.name }));
             afterChange();
         } catch (error: unknown) {
             log.warn("The default of an exclude preset could not be changed", { presetId: row.id }, wrapError(error));
-            toast.error("The default could not be changed.");
+            toast.error(t("templates.theDefaultCouldNotBeChanged"));
         }
-    }, [afterChange]);
+    }, [afterChange, t]);
 
     const handlers = useMemo<TemplateActionHandlers<ExcludeRow>>(() => canManage ? {
         onEdit: (row) => setForm({ open: true, preset: row }),
@@ -73,30 +75,30 @@ export function ExcludeTab({ ref, model, isLoading, refresh, afterChange, cards,
     } : {}, [canManage, setDefault]);
 
     const actionsOf = useCallback(
-        (row: ExcludeRow, inPanel = false) => templateActions(row, handlers, { isDefault: row.isDefault, defaultLabel: "Default for new folders", inPanel }),
-        [handlers]
+        (row: ExcludeRow, inPanel = false) => templateActions(row, handlers, { isDefault: row.isDefault, defaultLabel: t("templates.defaultForNewFolders"), inPanel }, t),
+        [handlers, t]
     );
     const open = useCallback((row: ExcludeRow) => setDetails({ id: row.id, open: true }), []);
     // A link like the search in the header opens one with `?open=`.
     useOpenFromLink(rows, open);
-    const columns = useMemo(() => excludeColumns({ onOpen: open, renderActions: (row) => <BackupRowMenu name={row.name} groups={actionsOf(row)} /> }), [open, actionsOf]);
-    const filters = useMemo(() => excludeFilters(rows ?? [], jobs), [rows, jobs]);
+    const columns = useMemo(() => excludeColumns({ onOpen: open, renderActions: (row) => <BackupRowMenu name={row.name} groups={actionsOf(row)} /> }, t), [open, actionsOf, t]);
+    const filters = useMemo(() => excludeFilters(rows ?? [], jobs, t), [rows, jobs, t]);
     const bulkActions = useMemo<BulkAction<ExcludeRow>[]>(() => canManage ? [{
         id: "delete",
-        labels: { verb: "delete", verbPast: "deleted", noun: "exclude preset" },
+        labels: { verb: "delete", verbPast: "deleted", noun: t("templates.excludePreset") },
         icon: Trash,
         variant: "destructive",
         itemName: (row) => row.name,
-        itemDetail: (row) => (row.folders.length > 0 ? `${count(row.folders.length, "folder")} lose its patterns` : count(resolveExcludePatterns(row).length, "pattern")),
+        itemDetail: (row) => (row.folders.length > 0 ? t("templates.loseItsPatterns", { count: count(row.folders.length, "folder", undefined, t) }) : count(resolveExcludePatterns(row).length, "pattern", undefined, t)),
         // Built-in presets ship with the product and the service refuses them.
-        ineligible: (row) => (row.isSystem ? "Built in, stop it as default instead" : null),
+        ineligible: (row) => (row.isSystem ? t("templates.builtInStopItAsDefault") : null),
         confirm: {
-            title: (selected) => `Delete ${count(selected.length, "exclude preset")}?`,
-            description: (selected) => (selected.some(inUse) ? "Their folders lose these patterns and back up what they skipped from their next run." : undefined),
-            confirmLabel: "Delete",
+            title: (selected) => t("common.deleteApiKeyConfirmDialogs", { name: count(selected.length, "exclude preset", undefined, t) }),
+            description: (selected) => (selected.some(inUse) ? t("templates.theirFoldersLoseThesePatternsAnd") : undefined),
+            confirmLabel: t("common.delete"),
         },
         run: (selected) => unwrapBulkAction(bulkDeleteExcludePatternPresets(selected.map((row) => row.id))),
-    }] : [], [canManage]);
+    }] : [], [canManage, t]);
 
     const shown = details && rows ? rows.find((row) => row.id === details.id) ?? null : null;
     const done = (after: () => void) => () => {
@@ -114,9 +116,9 @@ export function ExcludeTab({ ref, model, isLoading, refresh, afterChange, cards,
                 onRefresh={refresh}
                 columns={columns}
                 filters={filters}
-                searchPlaceholder="Search presets"
+                searchPlaceholder={t("templates.searchPresets")}
                 inUse={inUse}
-                loadingLabel="Loading exclude presets"
+                loadingLabel={t("templates.loadingExcludePresets")}
                 cards={cards}
                 selectable={canManage}
                 bulkActions={bulkActions}
@@ -127,9 +129,9 @@ export function ExcludeTab({ ref, model, isLoading, refresh, afterChange, cards,
                     <TemplateCard
                         kind="exclude"
                         name={row.name}
-                        sub={row.description || sourcesOf(row)}
+                        sub={row.description || sourcesOf(row, t)}
                         badges={(row.isDefault || row.isSystem) && <>{row.isDefault && <DefaultBadge />}{row.isSystem && <BuiltInBadge />}</>}
-                        what={<span>{count(resolveExcludePatterns(row).length, "pattern")} from {sourcesOf(row)}</span>}
+                        what={<span>{count(resolveExcludePatterns(row).length, "pattern", undefined, t)} {t("common.fromServerVersions")} {sourcesOf(row, t)}</span>}
                         usage={<FolderStack row={row} />}
                         updatedAt={row.updatedAt}
                         onOpen={() => open(row)}
@@ -137,7 +139,7 @@ export function ExcludeTab({ ref, model, isLoading, refresh, afterChange, cards,
                     />
                 )}
                 renderRowMenu={(row, bulk) => (
-                    <BackupContextMenu tile={<KindTile kind="exclude" size="sm" />} title={row.name} note={count(resolveExcludePatterns(row).length, "pattern")} groups={actionsOf(row)} bulk={bulk} />
+                    <BackupContextMenu tile={<KindTile kind="exclude" size="sm" />} title={row.name} note={count(resolveExcludePatterns(row).length, "pattern", undefined, t)} groups={actionsOf(row)} bulk={bulk} />
                 )}
             />
 
@@ -158,7 +160,7 @@ export function ExcludeTab({ ref, model, isLoading, refresh, afterChange, cards,
                 usedBy={form.preset?.folders.map((folder) => ({
                     key: folder.id,
                     path: folder.path,
-                    detail: `folder of ${jobs.get(folder.jobId)?.name ?? "a job"}`,
+                    detail: t("templates.folderOf", { value: jobs.get(folder.jobId)?.name ?? t("templates.aJob") }),
                     adapterId: folder.adapterId,
                 }))}
                 onSuccess={done(() => setForm({ open: false }))}
@@ -166,9 +168,9 @@ export function ExcludeTab({ ref, model, isLoading, refresh, afterChange, cards,
             {copying && (
                 <TemplateDuplicateDialog
                     from={copying.name}
-                    noun="preset"
+                    noun={t("templates.preset")}
                     existingNames={(rows ?? []).map((row) => row.name)}
-                    facts={[{ icon: Filter, text: `The copy skips the same ${count(resolveExcludePatterns(copying).length, "pattern")}. No folder uses it until one picks it.` }]}
+                    facts={[{ icon: Filter, text: t("templates.theCopySkipsTheSameNo", { count: count(resolveExcludePatterns(copying).length, "pattern", undefined, t) }) }]}
                     create={(name) =>
                         createExcludePatternPreset({
                             name,

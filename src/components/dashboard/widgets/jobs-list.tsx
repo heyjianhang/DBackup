@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import Link from "next/link";
 import { Loader2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,14 +30,16 @@ function runDuration(run: RunSummary): string | null {
 }
 
 function NextRun({ row }: { row: DashboardJobRow }) {
-    if (!row.enabled) return <span>Paused</span>;
-    if (!row.nextRunAt) return <span>Manual</span>;
+    const t = useTranslations();
+    if (!row.enabled) return <span>{t("run.paused")}</span>;
+    if (!row.nextRunAt) return <span>{t("common.manual")}</span>;
     const soon = new Date(row.nextRunAt).getTime() - Date.now() < DAY_MS;
     return soon ? <DateDisplay date={row.nextRunAt} format="p" /> : <RelativeTime date={row.nextRunAt} />;
 }
 
 function LastRun({ run }: { run: RunSummary | null }) {
-    if (!run) return <span>Never</span>;
+    const t = useTranslations();
+    if (!run) return <span>{t("common.never")}</span>;
     const duration = runDuration(run);
     return (
         <span className="flex flex-col items-end">
@@ -54,24 +57,25 @@ function rowHref(row: DashboardJobRow, canViewHistory: boolean, canViewJobs: boo
 
 /** Jobs with their state, recent runs and next run, live runs first. */
 export function JobsList({ rows, canViewHistory, canViewJobs, canExecute }: JobsListProps) {
+    const t = useTranslations();
     const { runJob, startingJobId } = useRunJob("overview");
     // In All tenants the list holds the jobs of every tenant, so each names its tenant.
     const { allTenants } = useTenantView();
     const tenantName = useTenantName();
 
     if (rows.length === 0) {
-        return <p className="px-4 py-10 text-center text-sm text-muted-foreground md:px-5">No jobs configured yet.</p>;
+        return <p className="px-4 py-10 text-center text-sm text-muted-foreground md:px-5">{t("widgets.noJobsConfiguredYet")}</p>;
     }
 
     return (
         <div>
             <div className={cn("hidden border-b px-5 pb-2 text-xs text-muted-foreground md:grid md:gap-x-4", COLUMNS)}>
-                <span>Job</span>
-                <span>Status</span>
-                <span>Last {RUN_SLOTS} runs</span>
-                <span className="text-right">Last run</span>
-                <span className="text-right">Next</span>
-                <span className="sr-only">Actions</span>
+                <span>{t("common.job")}</span>
+                <span>{t("history.status")}</span>
+                <span>{t("widgets.lastRuns", { count: RUN_SLOTS })}</span>
+                <span className="text-right">{t("common.lastRun")}</span>
+                <span className="text-right">{t("common.next")}</span>
+                <span className="sr-only">{t("common.actions")}</span>
             </div>
             <ul className="divide-y">
                 {rows.map((row) => {
@@ -105,11 +109,11 @@ export function JobsList({ rows, canViewHistory, canViewJobs, canExecute }: Jobs
                                     {row.sourceLabel} → {row.destinationLabel}
                                 </p>
                                 <p className="truncate text-xs text-muted-foreground md:hidden">
-                                    {row.enabled && row.nextRunAt ? <>Next <NextRun row={row} /></> : <NextRun row={row} />}
+                                    {row.enabled && row.nextRunAt ? <>{t("common.next")} <NextRun row={row} /></> : <NextRun row={row} />}
                                 </p>
                             </div>
                             <div className="flex flex-col items-end gap-1.5 md:items-start">
-                                <ExecutionStatusBadge status={row.status} label={row.status ? undefined : "Never ran"} />
+                                <ExecutionStatusBadge status={row.status} label={row.status ? undefined : t("common.neverRan")} />
                                 <RunBars runs={row.runs} className="md:hidden" />
                             </div>
                             <RunBars runs={row.runs} className="hidden md:flex" />
@@ -131,8 +135,8 @@ export function JobsList({ rows, canViewHistory, canViewJobs, canExecute }: Jobs
                                         )}
                                         disabled={startingJobId !== null}
                                         onClick={() => runJob(row.id, row.name)}
-                                        aria-label={`Run ${row.name} now`}
-                                        title="Run now"
+                                        aria-label={t("common.runNow", { name: row.name })}
+                                        title={t("job.trigger")}
                                     >
                                         {isStarting ? <Loader2 className="animate-spin" /> : <Play />}
                                     </Button>

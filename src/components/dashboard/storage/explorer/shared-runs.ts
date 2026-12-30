@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { rowsOf, sharedKey, starterOf, type SharedRow } from "@/components/dashboard/shared/shared-model";
 import type { BackupRun, ExplorerFile } from "@/services/storage/explorer-types";
 import type { SharedDatabase, SharedOverview } from "@/services/tenant/shared-databases";
@@ -92,8 +93,8 @@ export function sharedStarterKey(row: Pick<SharedRow, "requestedBy" | "database"
 }
 
 /** "Schedule · Skyfay Hosting" or "Back up now · Sara Nguyen". */
-export function sharedStarterLabel(row: Pick<SharedRow, "requestedBy" | "database">): string {
-    const starter = starterOf(row);
+export function sharedStarterLabel(row: Pick<SharedRow, "requestedBy" | "database">, t = english): string {
+    const starter = starterOf(row, t);
     return `${starter.label} · ${starter.who}`;
 }
 

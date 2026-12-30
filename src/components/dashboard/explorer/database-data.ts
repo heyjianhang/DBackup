@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ColumnFiltersState, SortingState } from "@tanstack/react-table";
 import { TENANT_COLUMN_ID } from "@/components/tenant/tenant-rows";
@@ -27,7 +29,9 @@ interface Loaded<T> {
  * Loads a view of the Database Explorer. A new address starts empty, so the page shows its
  * skeleton, while `reload` keeps what is shown until the fresh answer is in.
  */
-export function useDatabaseData<T>(url: string | null, fallback = "The databases could not be loaded.") {
+export function useDatabaseData<T>(url: string | null, fallbackText?: string) {
+    const t = useTranslations();
+    const fallback = fallbackText ?? t("common.theDatabasesCouldNotBeLoaded");
     const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
     const [version, setVersion] = useState(0);
     const [reloading, setReloading] = useState(false);
@@ -94,16 +98,17 @@ function pageParams(query: PagedQuery, sorting: SortingState, timeline: boolean)
  * which a viewer who may not see jobs never gets.
  */
 export function useDatabasePage({ sorting, timeline: wantsTimeline, initialFilters, enabled = true }: { sorting: SortingState; timeline: boolean; initialFilters?: ColumnFiltersState; enabled?: boolean }) {
+    const t = useTranslations();
     const [page, setPage] = useState<DatabasePage | null>(null);
     const [error, setError] = useState<string | null>(null);
     const timeline = wantsTimeline && page?.coverage !== false;
     const load = useCallback(async (query: PagedQuery) => {
-        const data = await fetchData<DatabasePage>(`/api/databases/list?${pageParams(query, sorting, timeline).toString()}`, "The databases could not be loaded.");
+        const data = await fetchData<DatabasePage>(`/api/databases/list?${pageParams(query, sorting, timeline).toString()}`, t("common.theDatabasesCouldNotBeLoaded"));
         setPage(data);
         setError(null);
         return { rows: data.rows, total: data.total };
-    }, [sorting, timeline]);
-    const onError = useCallback((cause: unknown) => setError(cause instanceof Error ? cause.message : "The databases could not be loaded."), []);
+    }, [sorting, timeline, t]);
+    const onError = useCallback((cause: unknown) => setError(cause instanceof Error ? cause.message : t("common.theDatabasesCouldNotBeLoaded")), [t]);
     const list = usePagedList<ExplorerDatabase>({ load, enabled, pollMs: 0, onError, initialFilters });
     const { setPagination } = list;
 
@@ -117,20 +122,21 @@ export function useDatabasePage({ sorting, timeline: wantsTimeline, initialFilte
 
 /** The runs of a span as the timeline and the panel of a day need them, with the databases of each run looked up. */
 export function useDatabaseRuns(url: string | null) {
-    const loaded = useDatabaseData<DatabaseRunsData>(url, "The runs could not be loaded.");
+    const t = useTranslations();
+    const loaded = useDatabaseData<DatabaseRunsData>(url, t("common.theRunsCouldNotBeLoaded"));
     const data = useMemo(() => (loaded.data ? expandRuns(loaded.data) : null), [loaded.data]);
     return { ...loaded, data };
 }
 
 /** Reads the databases of these servers, or of all of them, from the servers now, and answers with the fresh overview. */
-export async function readNow(serverIds?: string[]): Promise<DatabaseOverview> {
+export async function readNow(serverIds?: string[], t = english): Promise<DatabaseOverview> {
     const res = await fetch("/api/databases/read", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(serverIds ? { serverIds } : {}),
     });
     const payload = await res.json().catch(() => null);
-    if (!res.ok || !payload?.success) throw new Error(payload?.error ?? "The servers could not be read.");
+    if (!res.ok || !payload?.success) throw new Error(payload?.error ?? t("explorer.theServersCouldNotBeRead"));
     return payload.data as DatabaseOverview;
 }
 

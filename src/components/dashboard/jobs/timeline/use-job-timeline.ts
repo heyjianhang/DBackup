@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useVisibleInterval } from "@/hooks/use-visible-interval";
 import { wrapError } from "@/lib/logging/errors";
@@ -23,6 +24,7 @@ export interface JobTimelineState {
  * Both views cut their range from it, so switching a zoom never loads again.
  */
 export function useJobTimeline(enabled: boolean): JobTimelineState {
+    const t = useTranslations();
     const [data, setData] = useState<JobTimeline | null>(null);
     const [error, setError] = useState<string | null>(null);
     const loading = useRef(false);
@@ -37,15 +39,15 @@ export function useJobTimeline(enabled: boolean): JobTimelineState {
                 setData(body.data as JobTimeline);
                 setError(null);
             } else {
-                setError(body?.error || "The timeline could not be loaded.");
+                setError(body?.error || t("jobs.theTimelineCouldNotBeLoaded"));
             }
         } catch (failure) {
-            setError("The timeline could not be loaded.");
+            setError(t("jobs.theTimelineCouldNotBeLoaded"));
             log.warn("Loading the job timeline failed", {}, wrapError(failure));
         } finally {
             loading.current = false;
         }
-    }, []);
+    }, [t]);
 
     useEffect(() => {
         if (enabled) void load();

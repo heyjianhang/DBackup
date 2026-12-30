@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { attentionOf, combineAttention, namesFor, type TabAttention } from "@/lib/core/tab-attention";
 import type { BackupRun, ExplorerDestination, ExplorerJob } from "@/services/storage/explorer-types";
 import { answerOf, isStale } from "./explorer-state";
@@ -85,22 +86,22 @@ export function statesOfDestination(destination: ExplorerDestination): Destinati
 }
 
 /** The names of the alerts that fire right now at a destination. */
-export function activeAlerts(destination: ExplorerDestination): string[] {
+export function activeAlerts(destination: ExplorerDestination, t = english): string[] {
     const { usageSpike, storageLimit, missingBackup } = destination.alerts;
     return [
-        ...(missingBackup.active ? ["Missing backup"] : []),
-        ...(storageLimit.active ? ["Storage limit"] : []),
-        ...(usageSpike.active ? ["Usage spike"] : []),
+        ...(missingBackup.active ? [t("common.missingBackup")] : []),
+        ...(storageLimit.active ? [t("common.storageLimit")] : []),
+        ...(usageSpike.active ? [t("backups.usageSpike")] : []),
     ];
 }
 
 /** The dot of the Backups tab: a backup that failed its integrity check is red, a missing copy amber. */
-export function backupsAttention(jobs: ExplorerJob[]): TabAttention | undefined {
+export function backupsAttention(jobs: ExplorerJob[], t = english): TabAttention | undefined {
     const failed = jobs.reduce((sum, job) => sum + job.failedChecks, 0);
     const missing = jobs.reduce((sum, job) => sum + job.missingCopies, 0);
     return combineAttention(
-        failed > 0 ? { tone: "destructive", note: failed === 1 ? "1 backup failed its integrity check" : `${failed.toLocaleString()} backups failed their integrity check` } : undefined,
-        missing > 0 ? { tone: "warning", note: missing === 1 ? "1 copy is missing" : `${missing.toLocaleString()} copies are missing` } : undefined,
+        failed > 0 ? { tone: "destructive", note: failed === 1 ? t("backups.1BackupFailedItsIntegrityCheck") : t("backups.backupsFailedTheirIntegrityCheck", { failed: failed.toLocaleString() }) } : undefined,
+        missing > 0 ? { tone: "warning", note: missing === 1 ? t("backups.1CopyIsMissing") : t("backups.copiesAreMissing", { missing: missing.toLocaleString() }) } : undefined,
     );
 }
 
@@ -108,13 +109,13 @@ export function backupsAttention(jobs: ExplorerJob[]): TabAttention | undefined 
  * The dot of the Destinations tab: one that does not answer is red, one that failed a check or has
  * an alert on amber. An air-gapped one that is not connected is meant to be away and marks nothing.
  */
-export function destinationsAttention(destinations: ExplorerDestination[]): TabAttention | undefined {
+export function destinationsAttention(destinations: ExplorerDestination[], t = english): TabAttention | undefined {
     const named = (status: string) => destinations.filter((destination) => destination.health.status === status && !destination.airGapped).map((destination) => destination.name);
-    const alerts = destinations.flatMap((destination) => activeAlerts(destination).map((name) => `${name} at ${destination.name}`));
+    const alerts = destinations.flatMap((destination) => activeAlerts(destination, t).map((name) => t("common.at", { detail: name, time: destination.name })));
     return combineAttention(
-        attentionOf("destructive", named("OFFLINE"), "does not answer", "do not answer"),
-        attentionOf("warning", named("DEGRADED"), "failed its last check", "failed their last check"),
-        alerts.length > 0 ? { tone: "warning", note: `${namesFor(alerts)} ${alerts.length === 1 ? "is active" : "are active"}` } : undefined,
+        attentionOf("destructive", named("OFFLINE"), t("common.doesNotAnswer"), t("common.doNotAnswer")),
+        attentionOf("warning", named("DEGRADED"), t("common.failedItsLastCheck"), t("common.failedTheirLastCheck")),
+        alerts.length > 0 ? { tone: "warning", note: `${namesFor(alerts)} ${alerts.length === 1 ? t("backups.isActive") : t("backups.areActive")}` } : undefined,
     );
 }
 
@@ -142,7 +143,7 @@ export interface DestinationsSummary {
     alerts: string[];
 }
 
-export function summarizeDestinations(destinations: ExplorerDestination[]): DestinationsSummary {
+export function summarizeDestinations(destinations: ExplorerDestination[], t = english): DestinationsSummary {
     const grown = destinations.filter((destination) => destination.growth !== null);
     return {
         destinations: destinations.length,
@@ -151,6 +152,6 @@ export function summarizeDestinations(destinations: ExplorerDestination[]): Dest
         size: destinations.reduce((sum, destination) => sum + destination.size, 0),
         growth: grown.length > 0 ? grown.reduce((sum, destination) => sum + (destination.growth ?? 0), 0) : null,
         backups: destinations.reduce((sum, destination) => sum + destination.count, 0),
-        alerts: destinations.flatMap((destination) => activeAlerts(destination).map((name) => `${name} at ${destination.name}`)),
+        alerts: destinations.flatMap((destination) => activeAlerts(destination, t).map((name) => t("common.at", { detail: name, time: destination.name }))),
     };
 }

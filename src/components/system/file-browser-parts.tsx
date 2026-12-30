@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Eye, EyeOff, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DIALOG_FOOTER } from "@/components/ui/confirm-dialog";
@@ -9,7 +10,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 /** Narrows the list to the names that contain the text. */
-export function FileBrowserFilter({ value, onChange, label = "Filter this folder" }: { value: string; onChange: (value: string) => void; label?: string }) {
+export function FileBrowserFilter({ value, onChange, label: labelProp }: { value: string; onChange: (value: string) => void; label?: string }) {
+    const t = useTranslations();
+    const label = labelProp ?? t("system.filterThisFolder");
     return (
         <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -36,7 +39,9 @@ interface HiddenToggleProps {
 }
 
 /** Brings back the entries left out by default, like the ones whose name starts with a dot. Nothing while there are none. */
-export function HiddenToggle({ count, shown, onToggle, labels = { show: `Show ${count} hidden`, hide: "Hide hidden files" } }: HiddenToggleProps) {
+export function HiddenToggle({ count, shown, onToggle, labels: override }: HiddenToggleProps) {
+    const t = useTranslations();
+    const labels = override ?? { show: t("system.showHidden", { count }), hide: t("system.hideHiddenFiles") };
     if (count === 0 && !shown) return <span />;
     return (
         <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" aria-pressed={shown} onClick={onToggle}>
@@ -60,7 +65,9 @@ interface FileBrowserFooterProps {
 }
 
 /** What is picked above the buttons. */
-export function FileBrowserFooter({ chosen, action, disabled = false, onUse, label = "Picked", cut = "start" }: FileBrowserFooterProps) {
+export function FileBrowserFooter({ chosen, action, disabled = false, onUse, label: labelProp, cut = "start" }: FileBrowserFooterProps) {
+    const t = useTranslations();
+    const label = labelProp ?? t("common.pickedNamingDetails");
     return (
         <div className={cn(DIALOG_FOOTER, "flex items-center gap-3")}>
             <div className="min-w-0 flex-1">
@@ -70,12 +77,12 @@ export function FileBrowserFooter({ chosen, action, disabled = false, onUse, lab
                         <bdi>{chosen}</bdi>
                     </p>
                 ) : (
-                    <p className="text-sm text-muted-foreground">Nothing picked yet</p>
+                    <p className="text-sm text-muted-foreground">{t("system.nothingPickedYet")}</p>
                 )}
             </div>
             <DialogClose asChild>
                 <Button type="button" variant="ghost">
-                    Cancel
+                    {t("common.cancel")}
                 </Button>
             </DialogClose>
             <Button type="button" disabled={!chosen || disabled} onClick={onUse}>

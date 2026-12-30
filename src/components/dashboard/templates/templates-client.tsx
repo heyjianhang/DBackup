@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Plus, type LucideIcon } from "lucide-react";
@@ -20,21 +22,21 @@ import type { TemplateTabHandle, TemplateTabProps } from "./template-tab-props";
 import { TEMPLATE_TABLE_IDS, TEMPLATE_TABS, type TemplateTab } from "./template-tables";
 import { useTemplatesModel } from "./use-templates-model";
 
-const LABELS: Record<TemplateTab, string> = {
-    retention: "Retention policies",
-    naming: "File names",
-    schedules: "Schedule presets",
-    notifications: "Notifications",
-    excludes: "Exclude patterns",
-};
+const localizedLabels = localized<Record<TemplateTab, string>>((t) => ({
+    retention: t("templates.retentionPoliciesTemplatesClient"),
+    naming: t("common.fileNames"),
+    schedules: t("common.schedulePresets"),
+    notifications: t("history.notify"),
+    excludes: t("common.excludePatterns"),
+}));
 
-const NEW: Record<TemplateTab, string> = {
-    retention: "New policy",
-    naming: "New template",
-    schedules: "New preset",
-    notifications: "New template",
-    excludes: "New preset",
-};
+const localizedNew = localized<Record<TemplateTab, string>>((t) => ({
+    retention: t("templates.newPolicy"),
+    naming: t("common.newTemplate"),
+    schedules: t("common.newPreset"),
+    notifications: t("common.newTemplate"),
+    excludes: t("common.newPreset"),
+}));
 
 const TABS: Record<TemplateTab, (props: TemplateTabProps) => React.ReactNode> = {
     retention: RetentionTab,
@@ -64,6 +66,7 @@ interface TemplatesClientProps {
  * the tabs belongs to the open one, and a phone gets cards.
  */
 export function TemplatesClient({ layouts, canManage }: TemplatesClientProps) {
+    const t = useTranslations();
     const router = useRouter();
     const searchParams = useSearchParams();
     const isMobile = useIsMobileState();
@@ -85,21 +88,21 @@ export function TemplatesClient({ layouts, canManage }: TemplatesClientProps) {
         router.refresh();
     }, [refresh, router]);
     // The dots come with the templates, so they follow every change at once.
-    const attention = model ? templatesAttention(model) : {};
+    const attention = model ? templatesAttention(model, t) : {};
 
     return (
         <Tabs value={active} onValueChange={setTab} className="w-full gap-4 md:gap-0">
             <PageHead>
                 <PageTabs
-                    tabs={TEMPLATE_TABS.map((tab) => ({ value: tab, label: LABELS[tab], icon: ICONS[tab], attention: attention[tab] }))}
+                    tabs={TEMPLATE_TABS.map((tab) => ({ value: tab, label: localizedLabels(t)[tab], icon: ICONS[tab], attention: attention[tab] }))}
                     value={active}
                     onValueChange={setTab}
-                    label="Template list"
+                    label={t("templates.templateList")}
                 />
                 {canManage && (
-                    <Button tone="create" className="ml-auto shrink-0" onClick={() => handles.current[active]?.openCreate()} aria-label={NEW[active]}>
+                    <Button tone="create" className="ml-auto shrink-0" onClick={() => handles.current[active]?.openCreate()} aria-label={localizedNew(t)[active]}>
                         <Plus />
-                        <span className="hidden sm:inline">{NEW[active]}</span>
+                        <span className="hidden sm:inline">{localizedNew(t)[active]}</span>
                     </Button>
                 )}
             </PageHead>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bell, ScrollText } from "lucide-react";
@@ -18,6 +19,7 @@ type HistoryTab = "runs" | "notifications";
  * notification it sent. The tab lives in the address, a phone gets cards.
  */
 export function HistoryClient({ access }: { access: RunsAccess }) {
+    const t = useTranslations();
     const router = useRouter();
     const searchParams = useSearchParams();
     const tab: HistoryTab = searchParams.get("tab") === "notifications" ? "notifications" : "runs";
@@ -41,12 +43,12 @@ export function HistoryClient({ access }: { access: RunsAccess }) {
                 <Tabs value={tab} onValueChange={(value) => setTab(value as HistoryTab)} className="min-w-0 flex-1">
                     <PageTabs
                         tabs={[
-                            { value: "runs", label: "Runs", icon: ScrollText, attention: attention.runs },
-                            { value: "notifications", label: "Notifications", icon: Bell, attention: attention.notifications },
+                            { value: "runs", label: t("history.runs"), icon: ScrollText, attention: attention.runs },
+                            { value: "notifications", label: t("history.notify"), icon: Bell, attention: attention.notifications },
                         ]}
                         value={tab}
                         onValueChange={(value) => setTab(value as HistoryTab)}
-                        label="History list"
+                        label={t("history.historyList")}
                     />
                 </Tabs>
             </PageHead>

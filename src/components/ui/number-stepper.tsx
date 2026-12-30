@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,14 +31,17 @@ export function NumberStepper({
     min,
     max,
     step = 1,
-    decrementLabel = "Decrease",
-    incrementLabel = "Increase",
+    decrementLabel: decrementLabelProp,
+    incrementLabel: incrementLabelProp,
     disabled,
     className,
     onBlur,
     onKeyDown,
     ...props
 }: NumberStepperProps) {
+    const t = useTranslations();
+    const decrementLabel = decrementLabelProp ?? t("common.decrease");
+    const incrementLabel = incrementLabelProp ?? t("common.increase");
     // What is typed while it is not a number in range yet, like an empty field.
     const [draft, setDraft] = React.useState<string | null>(null);
     const current = Number.isFinite(value) ? value : min;

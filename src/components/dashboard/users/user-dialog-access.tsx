@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { setUserPlatformGroup } from "@/app/actions/auth/platform-group";
@@ -67,10 +69,10 @@ export async function saveAccess(user: UserRow, edit: AccessEdit, parts: AccessP
 }
 
 /** What Edit of an account in All tenants changes, in the head of the dialog. */
-export function accessNote(parts: AccessParts, accountLocked: boolean): string {
-    const more = [...(parts.platform ? ["the platform group"] : []), ...(parts.tenants ? ["the tenants"] : [])];
-    if (accountLocked) return more.length === 0 ? "Read only, the account is not yours to change" : `Only ${more.join(" and ")}`;
-    return more.length === 0 ? "The name and the email, the panel shows the group of each tenant" : `The name, the email, ${more.join(" and ")}`;
+export function accessNote(parts: AccessParts, accountLocked: boolean, t = english): string {
+    const more = [...(parts.platform ? [t("users.thePlatformGroup")] : []), ...(parts.tenants ? [t("users.theTenants")] : [])];
+    if (accountLocked) return more.length === 0 ? t("users.readOnlyTheAccountIsNot") : t("common.onlyAuditTab", { label: more.join(t("common.and")) });
+    return more.length === 0 ? t("users.theNameAndTheEmailThe") : t("users.theNameTheEmail", { value: more.join(t("common.and")) });
 }
 
 interface AccessEditOptions {
@@ -87,6 +89,7 @@ interface AccessEditOptions {
  * the tenants, started from the account each time the dialog opens, and the line for its foot.
  */
 export function useAccessEdit({ open, user, allTenants, manageTenants, managePlatformGroup, viewerPlatformAdmin }: AccessEditOptions) {
+    const t = useTranslations();
     const nameOf = useTenantName();
     const withAccess = user !== null && allTenants;
     const withPlatform = withAccess && managePlatformGroup && user.platformGroup !== undefined;
@@ -101,13 +104,13 @@ export function useAccessEdit({ open, user, allTenants, manageTenants, managePla
     const parts: AccessParts = {
         platform: withPlatform,
         tenants: withAccess && manageTenants && user.tenants !== undefined,
-        platformLock: user && withPlatform ? platformGroupLock(user, platformModel) : null,
+        platformLock: user && withPlatform ? platformGroupLock(user, platformModel, t) : null,
         tenantLock: user && !viewerPlatformAdmin
-            ? user.isYou ? "Another admin changes your own tenants." : user.superAdmin ? "Only a platform admin changes the tenants of a platform admin." : null
+            ? user.isYou ? t("users.anotherAdminChangesYourOwnTenants") : user.superAdmin ? t("users.onlyAPlatformAdminChangesThe") : null
             : null,
     };
-    const tenantsLine = user && parts.tenants ? tenantChangeLine(tenantRoleChanges(user.tenants ?? [], access.roles), user.tenants ?? [], nameOf) : null;
-    const line = user && withAccess ? [...(platformChange(user, access, parts).changes ? ["Another platform group"] : []), ...(tenantsLine ? [tenantsLine] : [])].join(", ") : "";
+    const tenantsLine = user && parts.tenants ? tenantChangeLine(tenantRoleChanges(user.tenants ?? [], access.roles), user.tenants ?? [], nameOf, t) : null;
+    const line = user && withAccess ? [...(platformChange(user, access, parts).changes ? [t("users.anotherPlatformGroup")] : []), ...(tenantsLine ? [tenantsLine] : [])].join(", ") : "";
     return { withAccess, parts, platformModel, access, setAccess, line };
 }
 
@@ -125,11 +128,12 @@ interface UserAccessFieldsProps {
 
 /** The platform group and the tenants of an account, below its name and email in Edit user. */
 export function UserAccessFields({ user, groups, platformModel, parts, value, onChange, disabled, tenantReach }: UserAccessFieldsProps) {
+    const t = useTranslations();
     return (
         <>
             {parts.platform && (
                 <section className="space-y-2" aria-labelledby="user-platform-group">
-                    <h3 id="user-platform-group" className="text-sm font-medium">Platform group</h3>
+                    <h3 id="user-platform-group" className="text-sm font-medium">{t("common.platformGroupUserPlatformGroup")}</h3>
                     <PlatformGroupPick
                         user={user}
                         model={platformModel}
@@ -138,7 +142,7 @@ export function UserAccessFields({ user, groups, platformModel, parts, value, on
                         disabled={disabled || parts.platformLock !== null}
                     />
                     <p className="text-xs text-muted-foreground">
-                        {parts.platformLock ?? platformGroupNote({ superAdmin: value.platform === PLATFORM_ADMIN_GROUP_ID }, platformModel?.groups.find((group) => group.id === value.platform))}
+                        {parts.platformLock ?? platformGroupNote({ superAdmin: value.platform === PLATFORM_ADMIN_GROUP_ID }, platformModel?.groups.find((group) => group.id === value.platform), t)}
                     </p>
                 </section>
             )}

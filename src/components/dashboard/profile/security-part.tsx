@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldOff, Smartphone } from "lucide-react";
@@ -52,6 +53,7 @@ function Block({ icon: Icon, title, text, on = false, setting, children }: Block
  * does not allow stays visible without its buttons.
  */
 export function SecurityPart({ model }: { model: ProfileModel }) {
+    const t = useTranslations();
     const router = useRouter();
     const { data: session, refetch } = authClient.useSession();
     const { passkeys, load } = usePasskeys();
@@ -76,16 +78,16 @@ export function SecurityPart({ model }: { model: ProfileModel }) {
         try {
             const result = await togglePasskeyTwoFactor(model.user.id, checked, checked ? undefined : password);
             if (!result.success) {
-                toast.error(result.error || "That did not work.");
+                toast.error(result.error || t("common.thatDidNotWork"));
                 return;
             }
-            toast.success(checked ? "A passkey counts as the second factor" : "A passkey no longer counts as the second factor");
+            toast.success(checked ? t("profile.aPasskeyCountsAsTheSecond") : t("profile.aPasskeyNoLongerCountsAsSecurityPart"));
             setDialog(null);
             setPassword("");
             changed();
         } catch (error) {
             log.warn("Switching the passkey factor failed", {}, wrapError(error));
-            toast.error("That did not work.");
+            toast.error(t("common.thatDidNotWork"));
         } finally {
             setSwitching(false);
         }
@@ -94,44 +96,44 @@ export function SecurityPart({ model }: { model: ProfileModel }) {
     // Without an authenticator app the switch turns the second factor on or off, which the group may keep as it is.
     const keepsFactor = !app && !can.manage2FA;
     const factorHint = app
-        ? "Turn off the authenticator app first, one second factor is enough."
+        ? t("profile.turnOffTheAuthenticatorAppFirst")
         : keepsFactor
-        ? `Your group may not turn ${passkeyFactor ? "off" : "on"} your second factor.`
+        ? t("profile.yourGroupMayNotTurnYour", { detail: passkeyFactor ? t("profile.disableFactor") : t("profile.enableFactor") })
         : passkeys && passkeys.length === 0
-            ? "Add a passkey first."
-            : "Sign in with the password and a passkey instead of a code from the app.";
+            ? t("profile.addAPasskeyFirst")
+            : t("profile.signInWithThePasswordAnd");
 
     return (
         <PartFrame part="security">
             {hasPassword ? (
                 <>
                     <div className="overflow-hidden rounded-lg border">
-                        <Block icon={KeyRound} title="Password" text={can.updatePassword ? "Change it with the one you have now." : "Your group may not change your password."} setting="profile.password">
-                            {can.updatePassword && <Button type="button" variant="outline" size="sm" onClick={() => setDialog("password")}>Change password</Button>}
+                        <Block icon={KeyRound} title={t("common.password")} text={can.updatePassword ? t("profile.changeItWithTheOneYou") : t("profile.yourGroupMayNotChangeYourSecurityPart")} setting="profile.password">
+                            {can.updatePassword && <Button type="button" variant="outline" size="sm" onClick={() => setDialog("password")}>{t("profile.changePassword")}</Button>}
                         </Block>
                     </div>
                     <div className="divide-y overflow-hidden rounded-lg border">
                         <Block
                             icon={Smartphone}
-                            title="Authenticator app"
+                            title={t("common.authenticatorApp")}
                             on={app}
-                            text={app ? "On. After the password DBackup asks for a code from the app." : passkeyFactor ? "Off. A passkey is the second factor instead." : "Off. Only your password protects the account."}
+                            text={app ? t("profile.onAfterThePasswordDBackupAsks") : passkeyFactor ? t("profile.offAPasskeyIsTheSecond") : t("profile.offOnlyYourPasswordProtectsThe")}
                             setting="profile.authenticator"
                         >
                             {can.manage2FA && (app ? (
                                 <>
-                                    <Button type="button" variant="outline" size="sm" onClick={() => setDialog("codes")}>New backup codes</Button>
-                                    <Button type="button" variant="ghost-destructive" size="sm" onClick={() => setDialog("off")}>Turn off</Button>
+                                    <Button type="button" variant="outline" size="sm" onClick={() => setDialog("codes")}>{t("profile.newBackupCodes")}</Button>
+                                    <Button type="button" variant="ghost-destructive" size="sm" onClick={() => setDialog("off")}>{t("profile.turnOff")}</Button>
                                 </>
                             ) : (
-                                <Button type="button" variant="outline" size="sm" disabled={passkeyFactor} title={passkeyFactor ? "A passkey counts as the second factor already." : undefined} onClick={() => setDialog("on")}>
-                                    Turn on
+                                <Button type="button" variant="outline" size="sm" disabled={passkeyFactor} title={passkeyFactor ? t("profile.aPasskeyCountsAsTheSecondSecurityPart") : undefined} onClick={() => setDialog("on")}>
+                                    {t("profile.turnOn")}
                                 </Button>
                             ))}
                         </Block>
                         <div data-setting="profile.passkey-factor">
                             <SwitchRow
-                                title="A passkey counts as the second factor"
+                                title={t("profile.aPasskeyCountsAsTheSecond")}
                                 description={factorHint}
                                 checked={passkeyFactor}
                                 onCheckedChange={(checked) => void switchPasskeyFactor(checked)}
@@ -142,7 +144,7 @@ export function SecurityPart({ model }: { model: ProfileModel }) {
                 </>
             ) : (
                 <p className="rounded-lg border bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
-                    You sign in without a password, with a passkey or a provider, so no second factor applies.
+                    {t("profile.youSignInWithoutAPassword")}
                 </p>
             )}
 
@@ -162,14 +164,14 @@ export function SecurityPart({ model }: { model: ProfileModel }) {
                 }}
                 icon={ShieldOff}
                 destructive
-                title="Stop counting a passkey as the second factor?"
-                note="Only your password protects the account then"
-                confirmLabel="Turn off"
+                title={t("profile.stopCountingAPasskeyAsThe")}
+                note={t("profile.onlyYourPasswordProtectsTheAccount")}
+                confirmLabel={t("profile.turnOff")}
                 isPending={switching}
                 disabled={!password}
                 onConfirm={() => void switchPasskeyFactor(false)}
             >
-                <SecretField label="Your password" value={password} onChange={setPassword} autoFocus />
+                <SecretField label={t("profile.yourPassword")} value={password} onChange={setPassword} autoFocus />
             </ConfirmDialog>
         </PartFrame>
     );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { Check, Copy, KeyRound, Loader2, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -83,6 +84,7 @@ function Pending({ busy }: { busy: boolean }) {
 
 /** The backup codes, each in mono, with Copy for all of them. */
 function BackupCodes({ codes }: { codes: string[] }) {
+    const t = useTranslations();
     const [copied, setCopied] = useState(false);
     return (
         <div className="grid gap-2">
@@ -106,7 +108,7 @@ function BackupCodes({ codes }: { codes: string[] }) {
                 }}
             >
                 {copied ? <Check /> : <Copy />}
-                Copy the codes
+                {t("profile.copyTheCodes")}
             </Button>
         </div>
     );
@@ -125,6 +127,7 @@ interface PasswordDialogProps {
  * and Change password waits until every rule holds and both fields match.
  */
 export function PasswordDialog({ open, onOpenChange, rules, owner }: PasswordDialogProps) {
+    const t = useTranslations();
     const [current, setCurrent] = useState("");
     const [next, setNext] = useState("");
     const [again, setAgain] = useState("");
@@ -147,15 +150,15 @@ export function PasswordDialog({ open, onOpenChange, rules, owner }: PasswordDia
         try {
             const result = await updateOwnPassword(current, next);
             if (!result.success) {
-                toast.error(result.error || "The password could not be changed.");
+                toast.error(result.error || t("profile.thePasswordCouldNotBeChanged"));
                 return;
             }
             const ended = result.data?.signedOut ?? 0;
-            toast.success(ended > 0 ? `Password changed, ${ended} other ${ended === 1 ? "session" : "sessions"} ended` : "Password changed");
+            toast.success(ended > 0 ? t("profile.passwordChangedOtherEnded", { ended, value: t.unit(ended, "session", "sessions") }) : t("profile.passwordChanged"));
             close(false);
         } catch (error) {
             log.warn("Changing the own password failed", {}, wrapError(error));
-            toast.error("The password could not be changed.");
+            toast.error(t("profile.thePasswordCouldNotBeChanged"));
         } finally {
             setBusy(false);
         }
@@ -167,30 +170,30 @@ export function PasswordDialog({ open, onOpenChange, rules, owner }: PasswordDia
             onOpenChange={close}
             tone="edit"
             icon={KeyRound}
-            title="Change your password"
-            note="With the one you have now"
+            title={t("profile.changeYourPassword")}
+            note={t("profile.withTheOneYouHaveNow")}
             busy={busy}
             onSubmit={() => void submit()}
             footer={
                 <>
-                    <Button type="button" variant="outline" onClick={() => close(false)} disabled={busy}>Cancel</Button>
+                    <Button type="button" variant="outline" onClick={() => close(false)} disabled={busy}>{t("common.cancel")}</Button>
                     <Button type="submit" disabled={busy || !ready}>
                         <Pending busy={busy} />
-                        Change password
+                        {t("profile.changePassword")}
                     </Button>
                 </>
             }
         >
-            <SecretField label="Current password" value={current} onChange={setCurrent} autoFocus />
+            <SecretField label={t("profile.currentPassword")} value={current} onChange={setCurrent} autoFocus />
             <div className="grid gap-2">
-                <SecretField label="New password" value={next} onChange={setNext} autoComplete="new-password" />
+                <SecretField label={t("profile.newPassword")} value={next} onChange={setNext} autoComplete="new-password" />
                 <PasswordChecklist rules={rules} password={next} owner={owner} />
             </div>
             <div className="grid gap-2">
-                <SecretField label="New password again" value={again} onChange={setAgain} autoComplete="new-password" />
-                {mismatch && <p className="text-xs text-destructive">The two do not match.</p>}
+                <SecretField label={t("profile.newPasswordAgain")} value={again} onChange={setAgain} autoComplete="new-password" />
+                {mismatch && <p className="text-xs text-destructive">{t("profile.theTwoDoNotMatch")}</p>}
             </div>
-            <p className="text-xs text-muted-foreground">An admin sets these rules under Settings › Passwords. A new password signs you out of every other browser.</p>
+            <p className="text-xs text-muted-foreground">{t("profile.anAdminSetsTheseRulesUnder")}</p>
         </StepDialog>
     );
 }
@@ -199,6 +202,7 @@ type OnStep = "password" | "scan" | "codes";
 
 /** Turns the authenticator app on: the password, the code to scan, then the backup codes. */
 export function TwoFactorOnDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: () => void }) {
+    const t = useTranslations();
     const [step, setStep] = useState<OnStep>("password");
     const [password, setPassword] = useState("");
     const [uri, setUri] = useState<string | null>(null);
@@ -224,7 +228,7 @@ export function TwoFactorOnDialog({ open, onOpenChange, onDone }: { open: boolea
         try {
             const result = await authClient.twoFactor.enable({ password });
             if (result.error) {
-                toast.error(result.error.message || "The authenticator app could not be set up.");
+                toast.error(result.error.message || t("profile.theAuthenticatorAppCouldNotBe"));
                 return;
             }
             // The authenticator app is the method asked for, the default, which alone answers with a URI and codes.
@@ -234,7 +238,7 @@ export function TwoFactorOnDialog({ open, onOpenChange, onDone }: { open: boolea
             setStep("scan");
         } catch (error) {
             log.warn("Starting the authenticator app failed", {}, wrapError(error));
-            toast.error("The authenticator app could not be set up.");
+            toast.error(t("profile.theAuthenticatorAppCouldNotBe"));
         } finally {
             setBusy(false);
         }
@@ -245,40 +249,40 @@ export function TwoFactorOnDialog({ open, onOpenChange, onDone }: { open: boolea
         try {
             const result = await authClient.twoFactor.verifyTotp({ code });
             if (result.error) {
-                toast.error(result.error.message || "That code does not fit.");
+                toast.error(result.error.message || t("profile.thatCodeDoesNotFit"));
                 return;
             }
-            toast.success("The authenticator app is on");
+            toast.success(t("profile.theAuthenticatorAppIsOn"));
             setStep("codes");
         } catch (error) {
             log.warn("Checking the first code failed", {}, wrapError(error));
-            toast.error("That code does not fit.");
+            toast.error(t("profile.thatCodeDoesNotFit"));
         } finally {
             setBusy(false);
         }
     };
 
-    const notes: Record<OnStep, string> = { password: "Step 1 of 3", scan: "Step 2 of 3", codes: "Step 3 of 3" };
+    const notes: Record<OnStep, string> = { password: t("profile.step1Of3"), scan: t("profile.step2Of3"), codes: t("profile.step3Of3") };
     const footer = {
         password: (
             <>
-                <Button type="button" variant="outline" onClick={() => close(false)} disabled={busy}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => close(false)} disabled={busy}>{t("common.cancel")}</Button>
                 <Button type="submit" disabled={busy || !password}>
                     <Pending busy={busy} />
-                    Continue
+                    {t("common.continue")}
                 </Button>
             </>
         ),
         scan: (
             <>
-                <Button type="button" variant="outline" onClick={() => close(false)} disabled={busy}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => close(false)} disabled={busy}>{t("common.cancel")}</Button>
                 <Button type="submit" disabled={busy || code.length !== 6}>
                     <Pending busy={busy} />
-                    Turn on
+                    {t("profile.turnOn")}
                 </Button>
             </>
         ),
-        codes: <Button type="button" onClick={() => close(false)}>Done</Button>,
+        codes: <Button type="button" onClick={() => close(false)}>{t("common.doneRunLogLines")}</Button>,
     }[step];
 
     return (
@@ -287,7 +291,7 @@ export function TwoFactorOnDialog({ open, onOpenChange, onDone }: { open: boolea
             onOpenChange={close}
             tone="create"
             icon={Smartphone}
-            title="Turn on the authenticator app"
+            title={t("profile.turnOnTheAuthenticatorApp")}
             note={notes[step]}
             busy={busy}
             onSubmit={() => void (step === "password" ? start() : step === "scan" ? verify() : undefined)}
@@ -295,8 +299,8 @@ export function TwoFactorOnDialog({ open, onOpenChange, onDone }: { open: boolea
         >
             {step === "password" && (
                 <>
-                    <p className="text-sm text-muted-foreground">After your password, DBackup then asks for a code from an app like 1Password, Google Authenticator or Authy.</p>
-                    <SecretField label="Your password" value={password} onChange={setPassword} autoFocus />
+                    <p className="text-sm text-muted-foreground">{t("profile.afterYourPasswordDBackupThenAsks")}</p>
+                    <SecretField label={t("profile.yourPassword")} value={password} onChange={setPassword} autoFocus />
                 </>
             )}
             {step === "scan" && uri && (
@@ -305,24 +309,24 @@ export function TwoFactorOnDialog({ open, onOpenChange, onDone }: { open: boolea
                         <div className="rounded-lg border bg-white p-2">
                             <QRCodeSVG value={uri} size={160} />
                         </div>
-                        <p className="text-center text-sm text-muted-foreground">Scan the code with the app, or enter the key below by hand.</p>
+                        <p className="text-center text-sm text-muted-foreground">{t("profile.scanTheCodeWithTheApp")}</p>
                     </div>
                     {/* The whole key, in groups of four like the apps show it. The code above holds it anyway, so it is not hidden. */}
                     <div className="flex items-center gap-2 rounded-lg border bg-muted/40 py-1.5 pr-1.5 pl-3">
                         <code className="min-w-0 flex-1 font-mono text-sm tracking-wide break-words">{key.match(/.{1,4}/g)?.join(" ")}</code>
-                        <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" onClick={() => void copyToClipboard(key).then((copied) => (copied ? toast.success("Key copied") : toast.error(COPY_FAILED)))} aria-label="Copy the key">
+                        <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" onClick={() => void copyToClipboard(key).then((copied) => (copied ? toast.success(t("profile.keyCopied")) : toast.error(COPY_FAILED)))} aria-label={t("profile.copyTheKey")}>
                             <Copy />
                         </Button>
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor={codeId}>The code the app shows</Label>
+                        <Label htmlFor={codeId}>{t("profile.theCodeTheAppShows")}</Label>
                         <Input id={codeId} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" className="text-center font-mono text-lg tracking-widest" value={code} onChange={(event) => setCode(formatTwoFactorCode(event.target.value))} autoFocus />
                     </div>
                 </>
             )}
             {step === "codes" && (
                 <>
-                    <p className="text-sm text-muted-foreground">Keep these codes somewhere safe. Each signs you in once when the phone is gone.</p>
+                    <p className="text-sm text-muted-foreground">{t("profile.keepTheseCodesSomewhereSafeEach")}</p>
                     <BackupCodes codes={codes} />
                 </>
             )}
@@ -332,6 +336,7 @@ export function TwoFactorOnDialog({ open, onOpenChange, onDone }: { open: boolea
 
 /** Turns the authenticator app off with the password. */
 export function TwoFactorOffDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: () => void }) {
+    const t = useTranslations();
     const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
 
@@ -345,15 +350,15 @@ export function TwoFactorOffDialog({ open, onOpenChange, onDone }: { open: boole
         try {
             const result = await authClient.twoFactor.disable({ password });
             if (result.error) {
-                toast.error(result.error.message || "The authenticator app could not be turned off.");
+                toast.error(result.error.message || t("profile.theAuthenticatorAppCouldNotBeSecurityDialogs"));
                 return;
             }
-            toast.success("The authenticator app is off");
+            toast.success(t("profile.theAuthenticatorAppIsOff"));
             onDone();
             close(false);
         } catch (error) {
             log.warn("Turning the authenticator app off failed", {}, wrapError(error));
-            toast.error("The authenticator app could not be turned off.");
+            toast.error(t("profile.theAuthenticatorAppCouldNotBeSecurityDialogs"));
         } finally {
             setBusy(false);
         }
@@ -365,20 +370,21 @@ export function TwoFactorOffDialog({ open, onOpenChange, onDone }: { open: boole
             onOpenChange={close}
             icon={ShieldOff}
             destructive
-            title="Turn off the authenticator app?"
-            note="Only your password protects the account then"
-            confirmLabel="Turn off"
+            title={t("profile.turnOffTheAuthenticatorApp")}
+            note={t("profile.onlyYourPasswordProtectsTheAccount")}
+            confirmLabel={t("profile.turnOff")}
             isPending={busy}
             disabled={!password}
             onConfirm={() => void submit()}
         >
-            <SecretField label="Your password" value={password} onChange={setPassword} autoFocus />
+            <SecretField label={t("profile.yourPassword")} value={password} onChange={setPassword} autoFocus />
         </ConfirmDialog>
     );
 }
 
 /** New backup codes for the authenticator app, which replace the ones before. */
 export function BackupCodesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+    const t = useTranslations();
     const [password, setPassword] = useState("");
     const [codes, setCodes] = useState<string[] | null>(null);
     const [busy, setBusy] = useState(false);
@@ -396,13 +402,13 @@ export function BackupCodesDialog({ open, onOpenChange }: { open: boolean; onOpe
         try {
             const result = await authClient.twoFactor.generateBackupCodes({ password });
             if (result.error) {
-                toast.error(result.error.message || "No new codes could be made.");
+                toast.error(result.error.message || t("profile.noNewCodesCouldBeMade"));
                 return;
             }
             setCodes(result.data?.backupCodes ?? []);
         } catch (error) {
             log.warn("Making new backup codes failed", {}, wrapError(error));
-            toast.error("No new codes could be made.");
+            toast.error(t("profile.noNewCodesCouldBeMade"));
         } finally {
             setBusy(false);
         }
@@ -414,29 +420,29 @@ export function BackupCodesDialog({ open, onOpenChange }: { open: boolean; onOpe
             onOpenChange={close}
             tone="warning"
             icon={ShieldCheck}
-            title="New backup codes"
-            note={codes ? "The codes before no longer work" : "They replace the codes you have"}
+            title={t("profile.newBackupCodes")}
+            note={codes ? t("profile.theCodesBeforeNoLongerWork") : t("profile.theyReplaceTheCodesYouHave")}
             busy={busy}
             onSubmit={() => void (codes ? close(false) : submit())}
             footer={codes ? (
-                <Button type="submit">Done</Button>
+                <Button type="submit">{t("common.doneRunLogLines")}</Button>
             ) : (
                 <>
-                    <Button type="button" variant="outline" onClick={() => close(false)} disabled={busy}>Cancel</Button>
+                    <Button type="button" variant="outline" onClick={() => close(false)} disabled={busy}>{t("common.cancel")}</Button>
                     <Button type="submit" disabled={busy || !password}>
                         <Pending busy={busy} />
-                        Make new codes
+                        {t("profile.makeNewCodes")}
                     </Button>
                 </>
             )}
         >
             {codes ? (
                 <>
-                    <p className="text-sm text-muted-foreground">Keep these codes somewhere safe. Each signs you in once when the phone is gone.</p>
+                    <p className="text-sm text-muted-foreground">{t("profile.keepTheseCodesSomewhereSafeEach")}</p>
                     <BackupCodes codes={codes} />
                 </>
             ) : (
-                <SecretField label="Your password" value={password} onChange={setPassword} autoFocus />
+                <SecretField label={t("profile.yourPassword")} value={password} onChange={setPassword} autoFocus />
             )}
         </StepDialog>
     );

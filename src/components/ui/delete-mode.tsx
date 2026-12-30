@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import * as React from "react";
 import { Hourglass, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -21,7 +23,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long a toast with Undo stays, longer than a plain one so there is time to click it. */
 const UNDO_MS = 10_000;
 
-export const daysText = (days: number) => (days === 1 ? "1 day" : `${days} days`);
+export const daysText = (days: number, t = english) => (days === 1 ? t("common.1Day") : t("common.days", { days }));
 
 /** The day Recently deleted lets go of what is deleted now, in the format of the viewer. */
 export function useTrashUntil(days: number): string {
@@ -41,13 +43,14 @@ interface TrashNoteProps {
 
 /** Where a deleted record goes and for how long. */
 export function TrashNote({ days, many = false, subject, children }: TrashNoteProps) {
+    const t = useTranslations();
     const until = useTrashUntil(days);
     return (
         <div className="flex items-start gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
             <Hourglass className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <p className="min-w-0">
-                {subject ?? (many ? "They" : "It")} {many ? "move" : "moves"} to <span className="font-medium text-foreground">Settings › Recently deleted</span> for {daysText(days)}.{" "}
-                {children ?? `Restore ${many ? "them" : "it"} until ${until} from there.`}
+                {t("common.moveToTrash", { name: subject ?? (many ? t("common.they") : t("common.itDeleteMode")), suffix: many ? "" : "s" })} <span className="font-medium text-foreground">{t("common.settingsRecentlyDeleted")}</span> {t("common.trashDuration", { duration: daysText(days, t) })}{" "}
+                {children ?? t("common.restoreUntilFromThere", { inflection: many ? "them" : "it", until })}
             </p>
         </div>
     );
@@ -63,13 +66,14 @@ interface PermanentTickProps {
 
 /** The tick that skips Recently deleted. Once ticked it frames itself in red, like the dialog around it. */
 export function PermanentTick({ checked, onCheckedChange, many = false, children }: PermanentTickProps) {
+    const t = useTranslations();
     const id = React.useId();
     return (
         <div className={cn("flex items-start gap-3 rounded-lg border p-3 transition-colors", checked && "border-destructive/40 bg-destructive/5")}>
             <Checkbox id={id} checked={checked} onCheckedChange={(value) => onCheckedChange(value === true)} className="mt-0.5" />
             <div className="grid min-w-0 gap-1">
                 <Label htmlFor={id} className="text-sm leading-snug font-semibold">
-                    {many ? "Delete them permanently now" : "Delete it permanently now"}
+                    {many ? t("common.deleteThemPermanentlyNow") : t("common.deleteItPermanentlyNow")}
                 </Label>
                 {children && <p className="text-xs leading-relaxed text-muted-foreground">{children}</p>}
             </div>
@@ -79,11 +83,12 @@ export function PermanentTick({ checked, onCheckedChange, many = false, children
 
 /** The red notice of a delete that skips Recently deleted. */
 export function PermanentNotice({ children }: { children: React.ReactNode }) {
+    const t = useTranslations();
     return (
         <div className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
             <div className="grid min-w-0 gap-0.5">
-                <p className="font-medium">This cannot be undone</p>
+                <p className="font-medium">{t("common.thisCannotBeUndone")}</p>
                 <p className="text-muted-foreground">{children}</p>
             </div>
         </div>
@@ -91,11 +96,11 @@ export function PermanentNotice({ children }: { children: React.ReactNode }) {
 }
 
 /** The toast after a delete into Recently deleted, with Undo while it shows. */
-export function toastMovedToTrash(title: string, days: number, undo: () => void) {
+export function toastMovedToTrash(title: string, days: number, undo: () => void, t = english) {
     toast.success(title, {
-        description: `Under Settings, for ${daysText(days)}`,
+        description: t("common.underSettingsFor", { daysText: daysText(days, t) }),
         duration: UNDO_MS,
-        action: { label: "Undo", onClick: undo },
+        action: { label: t("common.undo"), onClick: undo },
     });
 }
 
@@ -143,6 +148,7 @@ export function TrashConfirmDialog({
     onConfirm,
     ...props
 }: TrashConfirmDialogProps) {
+    const t = useTranslations();
     const [permanently, setPermanently] = React.useState(false);
     const tick = canDeletePermanently && (
         <PermanentTick checked={permanently} onCheckedChange={setPermanently}>
@@ -154,9 +160,9 @@ export function TrashConfirmDialog({
         <ConfirmDialog
             {...props}
             open
-            title={permanently ? permanentTitle(title) : title}
-            note={permanently ? "It skips Recently deleted" : note}
-            confirmLabel={permanently ? `${confirmLabel} permanently` : confirmLabel}
+            title={permanently ? permanentTitle(title, t) : title}
+            note={permanently ? t("common.itSkipsRecentlyDeleted") : note}
+            confirmLabel={permanently ? t("common.permanentlyDeleteMode", { confirmLabel }) : confirmLabel}
             destructive={permanently}
             tone={permanently ? "destructive" : "warning"}
             onConfirm={() => onConfirm(permanently)}
@@ -179,6 +185,6 @@ export function TrashConfirmDialog({
 }
 
 /** "Delete job?" as "Delete job permanently?". */
-export function permanentTitle(title: string): string {
-    return title.endsWith("?") ? `${title.slice(0, -1)} permanently?` : `${title} permanently`;
+export function permanentTitle(title: string, t = english): string {
+    return title.endsWith("?") ? t("common.permanentlyDeleteModeAlt", { value: title.slice(0, -1) }) : t("common.permanentlyDeleteMode", { confirmLabel: title });
 }

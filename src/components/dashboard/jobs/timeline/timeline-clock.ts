@@ -1,18 +1,19 @@
 "use client";
 
+import { english } from "@/i18n/translate";
 import { useMemo } from "react";
 import { formatInTimeZone, fromZonedTime, getTimezoneOffset } from "date-fns-tz";
 import { useDateFormatter } from "@/hooks/use-date-formatter";
 import { HOUR_MS } from "./job-timeline-model";
 
 /** A length the way the views say it: "3 s", "24 min", "1 h 10 min". */
-export function aboutLength(ms: number): string {
+export function aboutLength(ms: number, t = english): string {
     const seconds = Math.max(1, Math.round(ms / 1000));
     if (seconds < 60) return `${seconds} s`;
     const minutes = Math.round(seconds / 60);
-    if (minutes < 60) return `${minutes} min`;
+    if (minutes < 60) return t("common.min", { minutes });
     const rest = minutes % 60;
-    return rest === 0 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 60)} h ${rest} min`;
+    return rest === 0 ? `${Math.floor(minutes / 60)} h` : t("common.hMin", { hours: Math.floor(minutes / 60), value: rest });
 }
 
 /**

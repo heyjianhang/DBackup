@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type { AdapterConfig } from "./types";
 import { isAirGapped } from "@/lib/core/air-gap";
 
@@ -14,13 +15,13 @@ const needsAttention = (config: AdapterConfig) => (config.lastStatus === "OFFLIN
  * The list of the split view: problems first under their own heading, the rest after them
  * in the order the table would show. Without problems the list needs no headings.
  */
-export function splitGroups(configs: AdapterConfig[], withHealth: boolean): SplitGroup[] {
+export function splitGroups(configs: AdapterConfig[], withHealth: boolean, t = english): SplitGroup[] {
     const issues = withHealth ? configs.filter(needsAttention) : [];
     if (issues.length === 0) return [{ label: null, items: configs }];
     const rest = configs.filter((config) => !needsAttention(config));
     return [
-        { label: "Needs attention", items: issues },
-        ...(rest.length > 0 ? [{ label: "Everything else", items: rest }] : []),
+        { label: t("common.needsAttention"), items: issues },
+        ...(rest.length > 0 ? [{ label: t("common.everythingElse"), items: rest }] : []),
     ];
 }
 

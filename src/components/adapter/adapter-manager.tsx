@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState, useEffect, useCallback, useMemo, useImperativeHandle, type Ref } from "react";
 import { STORAGE_ROLES, storageRoleLabel, supportsStorageRole, type StorageRole } from "@/lib/core/storage-roles";
 import { toast } from "sonner";
@@ -25,7 +27,7 @@ import { useTableLayout } from "@/hooks/use-table-layout";
 import { useVisibleInterval } from "@/hooks/use-visible-interval";
 import { connectionColumns, type ConnectionKind } from "./connection-columns";
 import { ConnectionStrip } from "./connection-strip";
-import { EMPTY_TABS as EMPTY } from "./connection-empty";
+import { localizedEmptyTabs } from "./connection-empty";
 import { ConnectionRowActions } from "./connection-row-actions";
 import { ConnectionContextMenu } from "./connection-context-menu";
 import type { ConnectionActionHandlers } from "./connection-actions";
@@ -71,6 +73,7 @@ const TAB_OF: Record<ConnectionKind, string> = {
 const tenantOfConfig = (config: AdapterConfig) => config.tenantId;
 
 export function AdapterManager({ ref, type, canManage = true, permissions = [], roleFilter, defaultRole, tableId, initialLayout = null, view, onCreate, canAdd = canManage }: AdapterManagerProps & { ref?: Ref<AdapterManagerHandle> }) {
+    const t = useTranslations();
     const [configs, setConfigs] = useState<AdapterConfig[]>([]);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -150,15 +153,15 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
                 setConfigs(applyRoleFilter(data));
             } else {
                  const data = await res.json();
-                 toast.error(data.error || "Failed to load configurations");
+                 toast.error(data.error || t("adapter.failedToLoadConfigurations"));
             }
         } catch (_error) {
-            toast.error("Failed to load configurations");
+            toast.error(t("adapter.failedToLoadConfigurations"));
         } finally {
             setIsLoading(false);
             setHasLoaded(true);
         }
-    }, [listUrl, applyRoleFilter]);
+    }, [listUrl, applyRoleFilter, t]);
 
     // Silent polling refresh (no loading spinner, no error toasts)
     const silentRefresh = useCallback(async () => {
@@ -186,7 +189,7 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
 
     // The dialogs used to say "Destination" for every storage adapter, so the Directory
     // Sources page invited you to add a destination and then filed it under sources.
-    const storageNoun = pickerRole ? storageRoleLabel(pickerRole) : "Storage connection";
+    const storageNoun = pickerRole ? storageRoleLabel(pickerRole) : t("adapter.storageConnection");
 
     const openCreate = useCallback(() => {
         setEditingId(null);
@@ -233,14 +236,14 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
                 // A counterpart lands in the other role, so it will not show up in this
                 // list - say where it went instead of leaving the user looking for it.
                 toast.success(role
-                    ? `Created "${name}" as a ${storageRoleLabel(role).toLowerCase()}. Adjust its path there.`
-                    : "Configuration cloned successfully");
+                    ? t("adapter.createdAsAAdjustItsPath", { name, value: storageRoleLabel(role).toLowerCase() })
+                    : t("adapter.configurationClonedSuccessfully"));
                 afterChange();
             } else {
-                toast.error(data.error || "Failed to clone configuration");
+                toast.error(data.error || t("adapter.failedToCloneConfiguration"));
             }
         } catch (_error) {
-            toast.error("Error cloning configuration");
+            toast.error(t("adapter.errorCloningConfiguration"));
         } finally {
             setCloningId(null);
             setCloneTarget(null);
@@ -262,7 +265,7 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
             const counterpart = counterpartRole(config, { directorySources: mayAddSources, destinations: mayAddDestinations });
             if (!counterpart) return undefined;
             return {
-                label: `Create as ${storageRoleLabel(counterpart).toLowerCase()}`,
+                label: t("adapter.createAs", { value: storageRoleLabel(counterpart).toLowerCase() }),
                 onSelect: () => setCloneTarget({ id: config.id, name: config.name, role: counterpart }),
             };
         };
@@ -279,7 +282,7 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
             onExplore: !inPanel && type === "database" ? () => router.push(`/dashboard/explorer?sourceId=${config.id}`) : undefined,
             onHistory: isDestination && canViewStorage ? () => setHistoryAdapter({ id: config.id, name: config.name, adapterId: config.adapterId }) : undefined,
             openInTenant: tenantName
-                ? { label: `Open in ${tenantName}`, onSelect: () => openRecord(config.tenantId, `/dashboard/connections?tab=${TAB_OF[kind]}&open=${encodeURIComponent(config.id)}`, () => undefined) }
+                ? { label: t("common.openIn", { tenantNameOf: tenantName }), onSelect: () => openRecord(config.tenantId, `/dashboard/connections?tab=${TAB_OF[kind]}&open=${encodeURIComponent(config.id)}`, () => undefined) }
                 : undefined,
             onEdit: !inPanel && canManage ? () => openEdit(config) : undefined,
             // A copy is a new connection, which the platform may not let the tenant add itself.
@@ -289,14 +292,14 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
             onDelete: canManage ? () => {
                 // The row already knows whether a job or a template still holds the connection.
                 const locked = configBackupLock(config, isPlatformAdmin);
-                const blocker = deleteBlocker(config);
+                const blocker = deleteBlocker(config, t);
                 if (locked) toast.error(locked);
-                else if (blocker) toast.error(`${config.name} cannot be deleted. ${blocker}.`);
+                else if (blocker) toast.error(t("adapter.cannotBeDeleted", { name: config.name, blocker }));
                 else setDeletingId(config.id);
             } : undefined,
             busy: cloningId === config.id,
         };
-    }, [type, kind, canViewStorage, canManage, canAdd, mayAddSources, mayAddDestinations, shareable, shareAccess.share, cloningId, router, inAllTenants, tenantNameOf, openRecord, openEdit, isPlatformAdmin, mayReachServer]);
+    }, [type, kind, canViewStorage, canManage, canAdd, mayAddSources, mayAddDestinations, shareable, shareAccess.share, cloningId, router, inAllTenants, tenantNameOf, openRecord, openEdit, isPlatformAdmin, mayReachServer, t]);
 
     const renderActions = useCallback(
         (config: AdapterConfig, inPanel = false) => (config.sharedServer
@@ -313,8 +316,8 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
     const withFrom = configs.some(isProvidedRow);
     const withShared = shareable && shareAccess.see;
     const columns = useMemo(
-        () => withTenantColumn(connectionColumns({ kind, canViewHealth, renderActions: (config) => renderActions(config), onOpen: openDetails, withFrom, withShared }), tenant.column),
-        [kind, canViewHealth, renderActions, openDetails, tenant.column, withFrom, withShared]
+        () => withTenantColumn(connectionColumns({ kind, canViewHealth, renderActions: (config) => renderActions(config), onOpen: openDetails, withFrom, withShared }, t), tenant.column),
+        [kind, canViewHealth, renderActions, openDetails, tenant.column, withFrom, withShared, t]
     );
 
     // A deleted connection has no row left to show, so its panel closes with it.
@@ -351,11 +354,11 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
 
         const tenantFilter = tenant.filter ? [tenant.filter] : [];
         if (options.length <= 1) return tenantFilter;
-        return [{ id: "adapterId", title: "Type", options }, ...tenantFilter];
-    }, [configs, availableAdapters, tenant.filter]);
+        return [{ id: "adapterId", title: t("common.type"), options }, ...tenantFilter];
+    }, [configs, availableAdapters, tenant.filter, t]);
 
     const trash = useTrash("connection", afterChange);
-    const bulkActions = useMemo(() => connectionBulkActions(kind, canManage, trash, isPlatformAdmin), [kind, canManage, trash, isPlatformAdmin]);
+    const bulkActions = useMemo(() => connectionBulkActions(kind, canManage, trash, isPlatformAdmin, t), [kind, canManage, trash, isPlatformAdmin, t]);
 
     // The connection the form edits, or the type picked for a new one.
     const editingConfig = editingId ? configs.find((config) => config.id === editingId) : undefined;
@@ -368,7 +371,7 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
         <div className="flex flex-col gap-4 md:gap-0">
             {!hasLoaded || !view ? (
                 <div className={cn("space-y-3 rounded-xl border bg-card p-4 shadow-sm", JOIN_END)} aria-busy="true">
-                    <span className="sr-only">Loading connections</span>
+                    <span className="sr-only">{t("adapter.loadingConnections")}</span>
                     <div className="flex gap-2">
                         <Skeleton className="h-8 w-60" />
                         <Skeleton className="h-8 w-24" />
@@ -379,10 +382,10 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
                 </div>
             ) : configs.length === 0 ? (
                 <ListEmpty
-                    icon={EMPTY[kind].icon}
-                    title={EMPTY[kind].title}
-                    description={EMPTY[kind].description}
-                    action={onCreate ? { label: EMPTY[kind].action, onClick: onCreate } : canAdd ? { label: EMPTY[kind].action, onClick: openCreate } : undefined}
+                    icon={localizedEmptyTabs(t)[kind].icon}
+                    title={localizedEmptyTabs(t)[kind].title}
+                    description={localizedEmptyTabs(t)[kind].description}
+                    action={onCreate ? { label: localizedEmptyTabs(t)[kind].action, onClick: onCreate } : canAdd ? { label: localizedEmptyTabs(t)[kind].action, onClick: openCreate } : undefined}
                 />
             ) : (
                 <>
@@ -392,7 +395,7 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
                         columns={columns}
                         data={visibleConfigs}
                         searchKey="name"
-                        searchPlaceholder={`Search ${SEARCH_NOUNS[kind]}`}
+                        searchPlaceholder={t("common.search", { value: SEARCH_NOUNS[kind] })}
                         onRefresh={fetchConfigs}
                         isLoading={isLoading}
                         filterableColumns={typeFilterColumns}
@@ -443,7 +446,7 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
                 <DialogContent tone="create" showCloseButton={false} className={cn(DIALOG_SURFACE, "sm:max-w-lg")}>
                     <AdapterPickerDialog
                         adapters={availableAdapters}
-                        title={type === 'notification' ? "New channel" : (type === 'database' ? "New database" : `New ${storageNoun.toLowerCase()}`)}
+                        title={type === 'notification' ? t("common.newChannel") : (type === 'database' ? t("adapter.newDatabase") : t("common.new", { value: storageNoun.toLowerCase() }))}
                         onSelect={(adapter) => {
                             setSelectedAdapterForNew(adapter.id);
                             setIsPickerOpen(false);
@@ -462,7 +465,7 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
                             adapter={formAdapter}
                             initialData={editingConfig}
                             defaultRole={pickerRole}
-                            step="Step 2 of 2"
+                            step={t("adapter.step2Of2")}
                             onBack={editingId ? undefined : backToPicker}
                             onSaved={afterSave}
                         />
@@ -496,8 +499,8 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
 
             {cloneTarget && (
                 <CloneDialog
-                    {...cloneCopy(cloneTarget)}
-                    noun="connection"
+                    {...cloneCopy(cloneTarget, t)}
+                    noun={t("adapter.connection")}
                     existingNames={configs.map((c) => c.name)}
                     isLoading={!!cloningId}
                     onConfirm={(name) => cloneAdapter(cloneTarget.id, name, cloneTarget.role)}
@@ -512,28 +515,28 @@ export function AdapterManager({ ref, type, canManage = true, permissions = [], 
  * What the clone dialog says for a copy of a connection, or for the same connection in the other
  * storage role, which lands in the other list with the path of this one.
  */
-function cloneCopy({ name, role }: { name: string; role?: StorageRole }) {
+function cloneCopy({ name, role }: { name: string; role?: StorageRole }, t = english) {
     if (!role) {
         return {
-            title: "Clone connection",
+            title: t("adapter.cloneConnection"),
             from: name,
-            confirmLabel: "Clone connection",
+            confirmLabel: t("adapter.cloneConnection"),
             facts: [
-                { icon: ListChecks, text: `The copy has every setting of ${name}, its saved logins included.` },
-                { icon: Activity, text: "Its health checks start from scratch." },
+                { icon: ListChecks, text: t("adapter.theCopyHasEverySettingOf", { name }) },
+                { icon: Activity, text: t("adapter.itsHealthChecksStartFromScratch") },
             ],
         };
     }
     const noun = storageRoleLabel(role).toLowerCase();
     return {
-        title: `Create as ${noun}`,
+        title: t("adapter.createAs", { value: noun }),
         from: name,
-        label: role === STORAGE_ROLES.SOURCE ? "Source" : "Destination",
+        label: role === STORAGE_ROLES.SOURCE ? t("job.source") : t("job.destination"),
         icon: ArrowLeftRight,
-        confirmLabel: `Create ${noun}`,
+        confirmLabel: t("common.create", { noun }),
         facts: [
-            { icon: ListChecks, text: `The same server and login as ${name}, set up as a ${noun}.` },
-            { icon: FolderOpen, text: "Check its path afterwards, since the files to back up and the backups rarely share a folder." },
+            { icon: ListChecks, text: t("adapter.theSameServerAndLoginAs", { name, noun }) },
+            { icon: FolderOpen, text: t("adapter.checkItsPathAfterwardsSinceThe") },
         ],
     };
 }

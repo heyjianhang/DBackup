@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Building2, Loader2 } from "lucide-react";
@@ -21,6 +22,7 @@ interface AllTenantsNoticeProps {
  * Outside All tenants it shows nothing.
  */
 export function AllTenantsNotice({ tenantId, href, className }: AllTenantsNoticeProps) {
+    const t = useTranslations();
     const { allTenants } = useTenantView();
     const nameOf = useTenantName();
     const openInTenant = useOpenInTenant();
@@ -29,7 +31,7 @@ export function AllTenantsNotice({ tenantId, href, className }: AllTenantsNotice
     const [opening, setOpening] = useState(false);
 
     if (!allTenants || !tenantId) return null;
-    const name = nameOf(tenantId) ?? "its tenant";
+    const name = nameOf(tenantId) ?? t("common.itsTenant");
     const target = href ?? `${pathname}${query ? `?${query}` : ""}`;
 
     const open = async () => {
@@ -50,13 +52,13 @@ export function AllTenantsNotice({ tenantId, href, className }: AllTenantsNotice
                         <Building2 className="size-5" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 flex-1 space-y-0.5">
-                        <p className="font-semibold leading-snug">You look at this in All tenants</p>
-                        <p className="text-sm text-muted-foreground">Open it in {name} to change it.</p>
+                        <p className="font-semibold leading-snug">{t("tenant.youLookAtThisInAll")}</p>
+                        <p className="text-sm text-muted-foreground">{t("tenant.openItIn")} {name} {t("tenant.toChangeIt")}</p>
                     </div>
                 </div>
                 <Button variant="outline" size="sm" className="w-full shrink-0 sm:ml-auto sm:w-auto" onClick={() => void open()} disabled={opening}>
                     {opening ? <Loader2 className="animate-spin" /> : <Building2 />}
-                    <span className="truncate">Open in {name}</span>
+                    <span className="truncate">{t("common.openInDestinationDetails")} {name}</span>
                 </Button>
             </div>
         </div>

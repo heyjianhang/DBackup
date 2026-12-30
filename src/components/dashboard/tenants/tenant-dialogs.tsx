@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useRef, useState } from "react";
 import { Building2, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -30,6 +31,7 @@ interface NewTenantDialogProps {
  * starts with the built-in templates and without members, and Edit of it changes everything else.
  */
 export function NewTenantDialog({ onClose, onSaved }: NewTenantDialogProps) {
+    const t = useTranslations();
     const tone = "create";
     const [name, setName] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -50,12 +52,12 @@ export function NewTenantDialog({ onClose, onSaved }: NewTenantDialogProps) {
                 setError(result.error);
                 return;
             }
-            toast.success(`${result.data.name} is created`);
+            toast.success(t("tenants.isCreated", { name: result.data.name }));
             onSaved(result.data);
         } catch (failure: unknown) {
             // Without the platform admin role the actions throw instead of answering.
             log.warn("Creating a tenant failed", {}, wrapError(failure));
-            setError("The tenant could not be created.");
+            setError(t("tenants.theTenantCouldNotBeCreated"));
         } finally {
             setPending(false);
         }
@@ -75,19 +77,19 @@ export function NewTenantDialog({ onClose, onSaved }: NewTenantDialogProps) {
             >
                 <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
                     <DialogHead tone={tone} icon={Building2}>
-                        <DialogTitle className="truncate text-base">New tenant</DialogTitle>
-                        <DialogDescription className={dialogNoteClass(tone)}>A customer with its own connections, jobs and people</DialogDescription>
+                        <DialogTitle className="truncate text-base">{t("common.newTenant")}</DialogTitle>
+                        <DialogDescription className={dialogNoteClass(tone)}>{t("tenants.aCustomerWithItsOwnConnections")}</DialogDescription>
                     </DialogHead>
 
                     <div className="space-y-4 p-5">
                         <div className="space-y-2">
-                            <Label htmlFor={nameId}>Name</Label>
+                            <Label htmlFor={nameId}>{t("common.name")}</Label>
                             <Input
                                 ref={field}
                                 id={nameId}
                                 value={name}
                                 maxLength={NAME_MAX}
-                                placeholder="Acme Corp"
+                                placeholder={t("tenants.acmeCorp")}
                                 onChange={(event) => {
                                     setName(event.target.value);
                                     setError(null);
@@ -98,25 +100,25 @@ export function NewTenantDialog({ onClose, onSaved }: NewTenantDialogProps) {
                                 aria-describedby={`${nameId}-message`}
                             />
                             <p id={`${nameId}-message`} className={cn("text-xs", error ? "text-destructive" : "text-muted-foreground")}>
-                                {error ?? "It starts with the built-in templates and without members. Add them in the next step."}
+                                {error ?? t("tenants.itStartsWithTheBuiltIn")}
                             </p>
                         </div>
                         <div className="flex items-start gap-3 rounded-lg border p-3">
                             <Checkbox id={sharesId} checked={shares} onCheckedChange={(value) => setShares(value === true)} className="mt-0.5" disabled={pending} />
                             <div className="space-y-0.5">
-                                <Label htmlFor={sharesId} className="text-sm leading-snug font-medium">Shares with customers</Label>
-                                <p className="text-xs text-muted-foreground">A tenant of the MSP. It can give single databases, destinations and notification channels to other tenants.</p>
+                                <Label htmlFor={sharesId} className="text-sm leading-snug font-medium">{t("common.sharesWithCustomers")}</Label>
+                                <p className="text-xs text-muted-foreground">{t("tenants.aTenantOfTheMSPIt")}</p>
                             </div>
                         </div>
                     </div>
 
                     <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                         <DialogClose asChild>
-                            <Button type="button" variant="outline" disabled={pending}>Cancel</Button>
+                            <Button type="button" variant="outline" disabled={pending}>{t("common.cancel")}</Button>
                         </DialogClose>
                         <Button type="submit" disabled={pending || !trimmed}>
                             {pending ? <Loader2 className="animate-spin" /> : <Plus />}
-                            Create tenant
+                            {t("tenants.createTenant")}
                         </Button>
                     </div>
                 </form>
@@ -137,6 +139,7 @@ interface TenantDeleteDialogProps {
  * Its backups on destinations other tenants share with it go with it.
  */
 export function TenantDeleteDialog({ tenant, onClose, onDeleted }: TenantDeleteDialogProps) {
+    const t = useTranslations();
     const [understood, setUnderstood] = useState(false);
     const [pending, setPending] = useState(false);
     const tickId = useId();
@@ -150,11 +153,11 @@ export function TenantDeleteDialog({ tenant, onClose, onDeleted }: TenantDeleteD
                 toast.error(result.error);
                 return;
             }
-            toast.success(removalText(result.data));
+            toast.success(removalText(result.data, t));
             onDeleted();
         } catch (error: unknown) {
             log.warn("Deleting a tenant failed", { tenantId: tenant.id }, wrapError(error));
-            toast.error("The tenant could not be deleted.");
+            toast.error(t("tenants.theTenantCouldNotBeDeleted"));
         } finally {
             setPending(false);
         }
@@ -166,30 +169,30 @@ export function TenantDeleteDialog({ tenant, onClose, onDeleted }: TenantDeleteD
             onOpenChange={(open) => !open && onClose()}
             icon={Trash2}
             destructive
-            title={`Delete ${tenant.name}?`}
-            note="Cannot be undone"
-            description="It goes with everything it holds. Nothing of it waits in Recently deleted."
-            confirmLabel="Delete tenant"
+            title={t("common.deleteApiKeyConfirmDialogs", { name: tenant.name })}
+            note={t("restore.undo")}
+            description={t("tenants.itGoesWithEverythingItHolds")}
+            confirmLabel={t("tenants.deleteTenant")}
             isPending={pending}
             disabled={!understood}
             onConfirm={() => void remove()}
             className="sm:max-w-lg"
         >
-            <DialogItemList items={deletionLoss(tenant)} />
+            <DialogItemList items={deletionLoss(tenant, t)} />
             <ul className="grid gap-1.5 text-sm text-muted-foreground">
-                <li>The backups stay at its own destinations, DBackup does not touch them.</li>
+                <li>{t("tenants.theBackupsStayAtItsOwn")}</li>
                 {tenant.provided.destinations > 0 && (
                     <li>
-                        Its backups on the {tenant.provided.destinations === 1 ? "destination" : `${tenant.provided.destinations} destinations`} other tenants share with it are deleted.
+                        {t("tenants.itsBackupsOnThe")} {tenant.provided.destinations === 1 ? t("common.destination") : t("common.destinations", { destinations: tenant.provided.destinations })} {t("tenants.otherTenantsShareWithItAre")}
                     </li>
                 )}
-                <li>Its encryption keys are gone with it, so those backups only open with a recovery kit.</li>
-                <li>The accounts stay. They only lose their place in {tenant.name}.</li>
+                <li>{t("tenants.itsEncryptionKeysAreGoneWith")}</li>
+                <li>{t("tenants.theAccountsStayTheyOnlyLose")} {tenant.name}.</li>
             </ul>
             <div className={cn("flex items-start gap-3 rounded-lg border p-3 transition-colors", understood && "border-destructive/40 bg-destructive/5")}>
                 <Checkbox id={tickId} checked={understood} onCheckedChange={(value) => setUnderstood(value === true)} className="mt-0.5" disabled={pending} />
                 <Label htmlFor={tickId} className="text-sm leading-snug font-medium">
-                    I have the recovery kits of its keys, or do not need its backups
+                    {t("tenants.iHaveTheRecoveryKitsOf")}
                 </Label>
             </div>
         </ConfirmDialog>

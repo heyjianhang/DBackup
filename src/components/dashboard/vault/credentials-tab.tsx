@@ -1,11 +1,13 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import { LockKeyhole, Trash } from "lucide-react";
 import { BackupContextMenu, BackupRowMenu } from "@/components/dashboard/storage/explorer/backup-menus";
 import { CredentialProfileDialog, type CredentialProfileSummary } from "@/components/settings/credential-profile-dialog";
-import { CREDENTIAL_TYPE_INFO } from "@/components/settings/credential-types";
+import { localizedCredentialTypeInfo } from "@/components/settings/credential-types";
 import { DataTable, type BulkAction } from "@/components/ui/data-table";
 import { JOIN_END } from "@/components/ui/page-head";
 import { QuickFilter } from "@/components/ui/quick-filter";
@@ -55,17 +57,18 @@ function summaryOf(profile: VaultCredential): CredentialProfileSummary {
     return { id, name, type, description, createdAt, updatedAt, secretStatus, publicKey, fingerprint };
 }
 
-const QUICK_OPTIONS: { value: CredentialQuick; label: string }[] = [
-    { value: "all", label: "All" },
-    { value: "used", label: "In use" },
-    { value: "unused", label: "Unused" },
-];
+const localizedQuickOptions = localized<{ value: CredentialQuick; label: string }[]>((t) => [
+    { value: "all", label: t("history.all") },
+    { value: "used", label: t("common.inUse") },
+    { value: "unused", label: t("common.unused") },
+]);
 
 /**
  * The credential profiles of the Vault: the numbers, then the list with its filters, a panel with
  * the details of a profile, and every dialog of a profile. A phone gets cards.
  */
 export function CredentialsTab({ ref, cards, access, initialLayout }: CredentialsTabProps) {
+    const t = useTranslations();
     const router = useRouter();
     const { model, isLoading, refresh } = useVaultModel<VaultCredentialsModel>("/api/vault/credentials");
     const layout = useTableLayout(VAULT_TABLE_IDS.credentials, initialLayout);
@@ -88,10 +91,10 @@ export function CredentialsTab({ ref, cards, access, initialLayout }: Credential
     // The dialog opens at once and fills in when the server answers. A refusal closes it again.
     const reveal = useCallback((profile: VaultCredential) => {
         setRevealing({ profile, payload: null });
-        void revealSecret(profile).then((payload) =>
+        void revealSecret(profile, t).then((payload) =>
             setRevealing((current) => (current?.profile.id !== profile.id ? current : payload ? { profile, payload } : null))
         );
-    }, []);
+    }, [t]);
 
     // The logins of the destination of the configuration backup are revealed and changed by a platform admin alone.
     const { isPlatformAdmin } = useTenantView();
@@ -109,37 +112,37 @@ export function CredentialsTab({ ref, cards, access, initialLayout }: Credential
     // A link like the search in the header opens one with `?open=`.
     useOpenFromLink(model?.profiles, open);
     const columns = useMemo(
-        () => credentialColumns({ onOpen: open, renderActions: (profile) => <BackupRowMenu name={profile.name} groups={credentialActions(profile, handlers)} /> }),
-        [open, handlers]
+        () => credentialColumns({ onOpen: open, renderActions: (profile) => <BackupRowMenu name={profile.name} groups={credentialActions(profile, handlers, undefined, t)} /> }, t),
+        [open, handlers, t]
     );
 
     const profiles = useMemo(() => model?.profiles ?? [], [model]);
     const rows = useMemo(() => profiles.filter((profile) => matchesCredential(profile, quick)), [profiles, quick]);
-    const filters = useMemo(() => credentialFilters(profiles), [profiles]);
+    const filters = useMemo(() => credentialFilters(profiles, t), [profiles, t]);
     const trash = useTrash("credential", afterChange);
     const bulkActions = useMemo<BulkAction<VaultCredential>[]>(() => access.canDelete ? [{
         id: "delete",
-        labels: { verb: "delete", verbPast: "deleted", noun: "credential profile" },
+        labels: { verb: "delete", verbPast: "deleted", noun: t("vault.credentialProfile") },
         icon: Trash,
         variant: "destructive",
         itemName: (profile) => profile.name,
-        itemIcon: (profile) => CREDENTIAL_TYPE_INFO[profile.type].icon,
-        itemDetail: (profile) => CREDENTIAL_TYPE_INFO[profile.type].title,
+        itemIcon: (profile) => localizedCredentialTypeInfo(t)[profile.type].icon,
+        itemDetail: (profile) => localizedCredentialTypeInfo(t)[profile.type].title,
         // Profiles that connections still log in with are listed apart and never sent.
-        ineligible: credentialBlocker,
+        ineligible: (item) => credentialBlocker(item, t),
         confirm: {
-            title: (selected) => `Delete ${selected.length} credential profile${selected.length === 1 ? "" : "s"}?`,
-            confirmLabel: "Delete",
+            title: (selected) => t("vault.deleteCredentialProfile", { count: selected.length, suffix: selected.length === 1 ? "" : "s" }),
+            confirmLabel: t("common.delete"),
         },
         trash: {
             ...trash,
             permanentLine: (selected) => (selected.length === 1
-                ? "For a login that leaked. It skips Recently deleted with the secret it holds."
-                : "For logins that leaked. They skip Recently deleted with the secrets they hold."),
+                ? t("vault.forALoginThatLeakedIt")
+                : t("vault.forLoginsThatLeakedTheySkip")),
         },
         run: (selected, { permanently }) =>
             requestBulk("/api/credentials/bulk", { action: "delete", ids: selected.map((profile) => profile.id), ...(permanently ? { permanently } : {}) }),
-    }] : [], [access.canDelete, trash]);
+    }] : [], [access.canDelete, trash, t]);
 
     const shown = details ? profiles.find((profile) => profile.id === details.id) ?? null : null;
 
@@ -149,7 +152,7 @@ export function CredentialsTab({ ref, cards, access, initialLayout }: Credential
 
             {!model ? (
                 <div className={cn("space-y-3 rounded-xl border bg-card p-4 shadow-sm", JOIN_END)} aria-busy="true">
-                    <span className="sr-only">Loading credential profiles</span>
+                    <span className="sr-only">{t("vault.loadingCredentialProfiles")}</span>
                     <div className="flex gap-2">
                         <Skeleton className="h-8 w-60" />
                         <Skeleton className="h-8 w-24" />
@@ -159,9 +162,9 @@ export function CredentialsTab({ ref, cards, access, initialLayout }: Credential
             ) : profiles.length === 0 ? (
                 <ListEmpty
                     icon={LockKeyhole}
-                    title="No credential profiles yet"
-                    description="A profile keeps a login, an SSH key or a token in one place, and every connection that needs it signs in with it."
-                    action={access.canWrite ? { label: "New profile", onClick: () => setForm({ open: true, profile: null }) } : undefined}
+                    title={t("vault.noCredentialProfilesYet")}
+                    description={t("vault.aProfileKeepsALoginAn")}
+                    action={access.canWrite ? { label: t("vault.newProfile"), onClick: () => setForm({ open: true, profile: null }) } : undefined}
                 />
             ) : (
                 <DataTable
@@ -169,14 +172,14 @@ export function CredentialsTab({ ref, cards, access, initialLayout }: Credential
                     columns={columns}
                     data={rows}
                     searchKey="name"
-                    searchPlaceholder="Search profiles"
+                    searchPlaceholder={t("vault.searchProfiles")}
                     filterableColumns={filters}
                     toolbarExtra={
                         <QuickFilter
-                            aria-label="Filter by use"
+                            aria-label={t("common.filterByUse")}
                             value={quick}
                             onChange={setQuick}
-                            options={QUICK_OPTIONS.map((option) => ({ ...option, count: profiles.filter((profile) => matchesCredential(profile, option.value)).length }))}
+                            options={localizedQuickOptions(t).map((option) => ({ ...option, count: profiles.filter((profile) => matchesCredential(profile, option.value)).length }))}
                         />
                     }
                     onRefresh={refresh}
@@ -192,15 +195,15 @@ export function CredentialsTab({ ref, cards, access, initialLayout }: Credential
                         <CredentialCard
                             profile={row.original}
                             onOpen={open}
-                            actions={<BackupRowMenu name={row.original.name} groups={credentialActions(row.original, handlers)} />}
+                            actions={<BackupRowMenu name={row.original.name} groups={credentialActions(row.original, handlers, undefined, t)} />}
                         />
                     )}
                     renderRowMenu={(profile, bulk) => (
                         <BackupContextMenu
                             tile={<TypeTile type={profile.type} />}
                             title={profile.name}
-                            note={CREDENTIAL_TYPE_INFO[profile.type].title}
-                            groups={credentialActions(profile, handlers)}
+                            note={localizedCredentialTypeInfo(t)[profile.type].title}
+                            groups={credentialActions(profile, handlers, undefined, t)}
                             bulk={bulk}
                         />
                     )}
@@ -214,7 +217,7 @@ export function CredentialsTab({ ref, cards, access, initialLayout }: Credential
                 onClose={() => setDetails((current) => current && { ...current, open: false })}
                 onEdit={handlers.onEdit}
                 onReveal={handlers.onReveal}
-                groups={shown ? credentialActions(shown, handlers, true) : []}
+                groups={shown ? credentialActions(shown, handlers, true, t) : []}
             />
 
             <CredentialProfileDialog

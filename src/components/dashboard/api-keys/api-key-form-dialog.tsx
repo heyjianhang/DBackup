@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Pencil, Plus, UserRound } from "lucide-react";
 import { toast } from "sonner";
@@ -132,19 +134,20 @@ interface EditorFormProps {
 }
 
 /** What the editor starts with: the key itself, a task, a copy or nothing. */
-function initialOf(mode: ApiKeyFormMode, start: ApiKeyStartChoice | null, taken: string[], viewer: ReadonlySet<string>, presetName?: string) {
+function initialOf(mode: ApiKeyFormMode, start: ApiKeyStartChoice | null, taken: string[], viewer: ReadonlySet<string>, presetName?: string, t = english) {
     if (mode.kind === "edit") {
         const { key } = mode;
         return { name: key.name, permissions: key.permissions, choice: (key.expiresAt ? "date" : "never") as ExpiryChoice, date: key.expiresAt ? new Date(key.expiresAt) : null };
     }
     const fresh = { choice: "90d" as ExpiryChoice, date: null };
     if (start?.kind === "template") return { name: freeGroupName(presetName ?? start.template.keyName, taken), permissions: start.template.permissions, ...fresh };
-    if (start?.kind === "copy") return { name: freeGroupName(`${start.key.name} copy`, taken), permissions: start.key.effective.filter((permission) => viewer.has(permission)), ...fresh };
+    if (start?.kind === "copy") return { name: freeGroupName(t("common.copyApiKeyFormDialog", { name: start.key.name }), taken), permissions: start.key.effective.filter((permission) => viewer.has(permission)), ...fresh };
     return { name: "", permissions: [] as string[], ...fresh };
 }
 
 /** The second step: the name, when the key runs out and its permissions. */
 function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIsPlatformAdmin, onBack, onClose, onSavingChange, onDone }: EditorFormProps) {
+    const t = useTranslations();
     const key = mode.kind === "edit" ? mode.key : null;
     // A key of someone else acts as its owner, so anyone but its owner and a platform admin only
     // renames it or lets it run out sooner, like `updateApiKey`.
@@ -152,7 +155,7 @@ function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIs
     const { formatDate } = useDateFormatter();
     const viewer = useMemo(() => new Set(viewerPermissions), [viewerPermissions]);
     const taken = useMemo(() => keys.filter((entry) => entry.id !== key?.id).map((entry) => entry.name), [keys, key]);
-    const [initial] = useState(() => initialOf(mode, start, taken, viewer, presetName));
+    const [initial] = useState(() => initialOf(mode, start, taken, viewer, presetName, t));
     const [name, setName] = useState(initial.name);
     // A key in a tenant that shares databases may share them too, for a hosting panel, and a key of
     // the home tenant may manage the tenants and the accounts, for the automation of an MSP, see `keyAreas`.
@@ -177,8 +180,8 @@ function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIs
     const [problem, setProblem] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const lockedReason = (permission: string) => {
-        if (!ownerAllows.has(permission)) return key && !key.isMine ? `The group of ${owner?.name} may not, so the key may not either` : "Your group may not, so no key of yours may";
-        if (!viewer.has(permission)) return "Your group may not, so you cannot give it to a key";
+        if (!ownerAllows.has(permission)) return key && !key.isMine ? t("apikeys.theGroupOfMayNotSo", { name: owner?.name }) : t("apikeys.yourGroupMayNotSoNo");
+        if (!viewer.has(permission)) return t("apikeys.yourGroupMayNotSoYou");
         return null;
     };
 
@@ -191,12 +194,12 @@ function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIs
     const unchanged = key !== null && !renamed && changes.length === 0 && !expiryChanged;
     const tone = key ? "edit" : "create";
 
-    const runsOut = expiresAt ? `runs out ${formatDate(expiresAt, "P")}` : "never runs out";
+    const runsOut = expiresAt ? t("apikeys.runsOutApiKeyFormDialog", { formatDate: formatDate(expiresAt, "P") }) : t("apikeys.neverRunsOut");
     const summary = key
         ? unchanged
-            ? "No changes yet"
-            : ["Changed:", [...(renamed ? ["the name"] : []), ...(expiryChanged ? ["when it runs out"] : []), ...changes.map((change) => describeChange(change, before, held))].join(", ")].join(" ")
-        : `${held.size} of ${TOTAL_PERMISSIONS} permissions · ${runsOut}`;
+            ? t("common.noChangesYet")
+            : [t("common.changed"), [...(renamed ? [t("common.theName")] : []), ...(expiryChanged ? [t("apikeys.whenItRunsOut")] : []), ...changes.map((change) => describeChange(change, before, held))].join(", ")].join(" ")
+        : t("apikeys.ofPermissions", { size: held.size, PERMISSIONS: TOTAL_PERMISSIONS, runsOut });
 
     const busy = (next: boolean) => {
         setSaving(next);
@@ -206,10 +209,10 @@ function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIs
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
         const trimmed = name.trim();
-        if (!trimmed) return setProblem("Give the key a name.");
+        if (!trimmed) return setProblem(t("common.giveTheKeyAName"));
         // Runs name the key they came from by its name, so two keys never share one.
-        if (taken.some((entry) => entry.toLowerCase() === trimmed.toLowerCase())) return setProblem("A key by this name exists already.");
-        if (held.size === 0) return setProblem("Give the key at least one permission.");
+        if (taken.some((entry) => entry.toLowerCase() === trimmed.toLowerCase())) return setProblem(t("apikeys.aKeyByThisNameExists"));
+        if (held.size === 0) return setProblem(t("apikeys.giveTheKeyAtLeastOne"));
         if (unchanged) return onClose();
 
         busy(true);
@@ -218,11 +221,11 @@ function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIs
             if (key) {
                 const result = await updateApiKey(key.id, fields);
                 if (!result.success) {
-                    toast.error(result.error || "The key could not be saved.");
+                    toast.error(result.error || t("common.theKeyCouldNotBeSaved"));
                     busy(false);
                     return;
                 }
-                toast.success(`${trimmed} saved`);
+                toast.success(t("common.saved", { trimmed }));
                 busy(false);
                 onDone(null);
                 onClose();
@@ -230,7 +233,7 @@ function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIs
             }
             const result = await createApiKey({ ...fields, ...(start?.kind === "template" ? { template: start.template.id } : {}) });
             if (!result.success || !result.data) {
-                toast.error(result.error || "The key could not be created.");
+                toast.error(result.error || t("common.theKeyCouldNotBeCreated"));
                 busy(false);
                 return;
             }
@@ -240,26 +243,26 @@ function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIs
         } catch (error) {
             // Without the right to change API keys the actions throw instead of answering.
             log.warn("Saving an API key failed", { apiKeyId: key?.id }, wrapError(error));
-            toast.error("The key could not be saved.");
+            toast.error(t("common.theKeyCouldNotBeSaved"));
             busy(false);
         }
     };
 
     const note = restricted
-        ? "You may rename it or let it run out sooner, it acts as its owner"
+        ? t("apikeys.youMayRenameItOrLet")
         : key
-        ? "A change applies to the next request of the key"
+        ? t("apikeys.aChangeAppliesToTheNext")
         : start?.kind === "template"
-          ? `Starts as ${start.template.label}, it acts as you`
+          ? t("apikeys.startsAsItActsAsYou", { label: start.template.label })
           : start?.kind === "copy"
-            ? `Starts as a copy of ${start.key.name}, it acts as you`
-            : "Starts with no permission, it acts as you";
+            ? t("apikeys.startsAsACopyOfIt", { name: start.key.name })
+            : t("apikeys.startsWithNoPermissionItActs");
 
     const ownerNote = restricted
-        ? `The key acts as ${owner?.name}, so only they or a platform admin change what it may do, let it run longer or rotate it.`
+        ? t("apikeys.theKeyActsAsSoOnly", { name: owner?.name })
         : key && !key.isMine
-        ? `The key acts as ${owner?.name}. The group ${owner?.groupName ?? "of the owner"} decides the most it may get, and the locked ones are beyond it.`
-        : "The key acts as you. It never gets more than your group may do, and loses what your group loses.";
+        ? t("apikeys.theKeyActsAsTheGroup", { name: owner?.name, value: owner?.groupName ?? t("apikeys.ofTheOwner") })
+        : t("apikeys.theKeyActsAsYouIt");
 
     return (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -268,11 +271,11 @@ function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIs
                 icon={key ? Pencil : Plus}
                 action={onBack && (
                     <DialogBackButton onClick={onBack} disabled={saving}>
-                        Change task
+                        {t("apikeys.changeTask")}
                     </DialogBackButton>
                 )}
             >
-                <DialogTitle className="truncate text-base">{key ? `Edit ${key.name}` : "New API key"}</DialogTitle>
+                <DialogTitle className="truncate text-base">{key ? t("common.editConnectionForm", { noun: key.name }) : t("common.newAPIKey")}</DialogTitle>
                 <DialogDescription className={dialogNoteClass(tone)}>{note}</DialogDescription>
             </DialogHead>
 
@@ -289,7 +292,7 @@ function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIs
                                     setProblem(null);
                                 }}
                                 error={problem}
-                                placeholder="Like Deploy pipeline"
+                                placeholder={t("apikeys.likeDeployPipeline")}
                             />
                             <ExpiryField
                                 choice={expiry.choice}
@@ -305,7 +308,7 @@ function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIs
                         setProblem(null);
                     }}
                     lockedReason={lockedReason}
-                    readOnly={restricted ? "Only its owner or a platform admin changes what the key may do" : undefined}
+                    readOnly={restricted ? t("apikeys.onlyItsOwnerOrAPlatformApiKeyFormDialog") : undefined}
                     withNeeds={false}
                     areas={areas}
                     changedAreas={key ? new Set(changes.map((change) => change.area.id)) : undefined}
@@ -321,13 +324,13 @@ function EditorForm({ mode, start, presetName, keys, viewerPermissions, viewerIs
             {/* On a phone the summary takes a line of its own above the buttons. */}
             <div className={cn(DIALOG_FOOTER, "flex flex-col gap-2 sm:flex-row sm:items-center")}>
                 <span className="min-w-0 truncate text-xs text-muted-foreground sm:mr-auto" title={summary}>
-                    {!key && onBack ? `Step 2 of 2 · ${summary}` : summary}
+                    {!key && onBack ? t("common.step2Of2", { summary }) : summary}
                 </span>
                 <div className="flex shrink-0 items-center justify-end gap-2">
-                    <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>
+                    <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
                     <Button type="submit" disabled={saving || unchanged}>
                         {saving && <Loader2 className="animate-spin" />}
-                        {key ? "Save changes" : "Create key"}
+                        {key ? t("jobs.save") : t("common.createKey")}
                     </Button>
                 </div>
             </div>

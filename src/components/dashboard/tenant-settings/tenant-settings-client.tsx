@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -16,19 +17,20 @@ import { useIsMobileState } from "@/hooks/use-mobile";
 import type { TenantSettingsModel } from "@/services/tenant/tenant-settings-model";
 import { TenantNotificationsPart } from "./tenant-notifications-part";
 import { TenantProfilePart } from "./tenant-profile-part";
-import { TENANT_SETTINGS_PART_IDS, tenantPartFromAddress, tenantPartOf, tenantPartStates, tenantSettingsGroups, tenantSettingsIndex, type TenantSettingsPartId } from "./tenant-settings-parts";
+import { localizedTenantSettingsPartIds, tenantPartFromAddress, tenantPartOf, tenantPartStates, tenantSettingsGroups, tenantSettingsIndex, type TenantSettingsPartId } from "./tenant-settings-parts";
 
 /** The ring a setting the search picked shows for a moment. */
 const MARK = ["ring-2", "ring-ring/60", "ring-offset-4", "ring-offset-card"];
 
 /** The tenant above the parts, so the page says whose settings these are. */
 function RailHead({ model }: { model: TenantSettingsModel }) {
+    const t = useTranslations();
     return (
         <div className="flex w-64 min-w-0 items-center gap-3 px-3 pt-4 lg:w-72">
             <TenantTileMark name={model.tenant.name} logo={model.tenant.logo?.url ?? null} className="size-9 rounded-lg text-xs" />
             <div className="min-w-0 leading-tight">
-                <p className="truncate text-sm font-semibold">Tenant settings</p>
-                <p className="truncate text-xs text-muted-foreground">{model.tenant.name}, only this tenant</p>
+                <p className="truncate text-sm font-semibold">{t("common.tenantSettings")}</p>
+                <p className="truncate text-xs text-muted-foreground">{model.tenant.name}{t("tenantsettings.onlyThisTenant")}</p>
             </div>
         </div>
     );
@@ -41,11 +43,12 @@ function RailHead({ model }: { model: TenantSettingsModel }) {
  * one with unsaved changes asks first.
  */
 export function TenantSettingsClient({ model }: { model: TenantSettingsModel }) {
+    const t = useTranslations();
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const isMobile = useIsMobileState();
-    const addressed = tenantPartFromAddress(searchParams.get("part"));
+    const addressed = tenantPartFromAddress(searchParams.get("part"), t);
     const current: TenantSettingsPartId = addressed ?? "profile";
     const [term, setTerm] = useState("");
     const [mark, setMark] = useState<string | null>(null);
@@ -60,9 +63,9 @@ export function TenantSettingsClient({ model }: { model: TenantSettingsModel }) 
     const frame = useMemo(() => ({
         readOnly: !model.canManage,
         setDirty,
-        describe: tenantPartOf,
-        readOnlyNote: "You may look at the settings of the tenant. Changing them needs a group that may change the tenant settings.",
-    }), [model.canManage, setDirty]);
+        describe: (item: string) => tenantPartOf(item, t),
+        readOnlyNote: t("tenantsettings.youMayLookAtTheSettings"),
+    }), [model.canManage, setDirty, t]);
 
     // Closing the tab or reloading with unsaved changes asks the browser's own question.
     useEffect(() => {
@@ -111,10 +114,10 @@ export function TenantSettingsClient({ model }: { model: TenantSettingsModel }) 
         });
     const clearOpenEvent = useCallback(() => setOpenEventId(null), []);
 
-    const groups = useMemo(() => tenantSettingsGroups(model.tenant.name), [model.tenant.name]);
-    const index = useMemo(() => tenantSettingsIndex(), []);
-    const search = useMemo(() => searchSettings(index, term, TENANT_SETTINGS_PART_IDS), [index, term]);
-    const states = useMemo(() => tenantPartStates(model), [model]);
+    const groups = useMemo(() => tenantSettingsGroups(model.tenant.name, t), [model.tenant.name, t]);
+    const index = useMemo(() => tenantSettingsIndex(t), [t]);
+    const search = useMemo(() => searchSettings(index, term, localizedTenantSettingsPartIds(t)), [index, term, t]);
+    const states = useMemo(() => tenantPartStates(model, t), [model, t]);
     const searching = term.trim().length > 0;
 
     if (isMobile === undefined) return <SettingsSkeleton />;
@@ -126,21 +129,21 @@ export function TenantSettingsClient({ model }: { model: TenantSettingsModel }) 
             case "recently-deleted": return <RecentlyDeletedFrame trash={model.trash} />;
         }
     })();
-    const results = <SettingsResults term={term} search={search} onPick={pick} describe={tenantPartOf} where="the tenant settings" />;
+    const results = <SettingsResults term={term} search={search} onPick={pick} describe={(item: string) => tenantPartOf(item, t)} where={t("tenantsettings.theTenantSettings")} />;
 
     return (
         <SettingsFrameContext.Provider value={frame}>
             {isMobile ? (
                 searching || !addressed ? (
                     <div className="space-y-4">
-                        <SettingsSearchField value={term} onChange={setTerm} placeholder="Search the tenant settings" />
+                        <SettingsSearchField value={term} onChange={setTerm} placeholder={t("tenantsettings.searchTheTenantSettings")} />
                         {searching ? <div className="overflow-clip rounded-xl border bg-card shadow-sm">{results}</div> : <SettingsPhoneList groups={groups} states={states} onOpen={open} />}
                     </div>
                 ) : (
                     <div className="space-y-3">
                         <Button variant="ghost" size="sm" className="-ml-2" onClick={() => guarded(() => navigate(null))}>
                             <ArrowLeft />
-                            Settings
+                            {t("nav.settings")}
                         </Button>
                         <div className="flex min-h-[calc(100svh-9.25rem)] flex-col overflow-clip rounded-xl border bg-card text-card-foreground shadow-sm">{part}</div>
                     </div>
@@ -153,8 +156,8 @@ export function TenantSettingsClient({ model }: { model: TenantSettingsModel }) 
                             <RailHead model={model} />
                             <SettingsNav
                                 groups={groups}
-                                label="Tenant settings"
-                                searchPlaceholder="Search the tenant settings"
+                                label={t("common.tenantSettings")}
+                                searchPlaceholder={t("tenantsettings.searchTheTenantSettings")}
                                 current={current}
                                 states={states}
                                 term={term}
@@ -171,11 +174,11 @@ export function TenantSettingsClient({ model }: { model: TenantSettingsModel }) 
             <ConfirmDialog
                 open={leaving !== null}
                 onOpenChange={(next) => !next && setLeaving(null)}
-                title="Leave without saving?"
-                note="The changes are lost"
-                description={`${tenantPartOf(current).label} holds changes that are not saved yet.`}
+                title={t("common.leaveWithoutSaving")}
+                note={t("common.theChangesAreLost")}
+                description={t("common.holdsChangesThatAreNotSaved", { value: tenantPartOf(current, t).label })}
                 tone="warning"
-                confirmLabel="Discard and leave"
+                confirmLabel={t("common.discardAndLeave")}
                 onConfirm={() => {
                     const go = leaving;
                     dirty.current.delete(current);

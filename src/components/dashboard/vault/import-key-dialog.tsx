@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useId, useRef, useState } from "react";
 import { CircleCheck, FileKey, Import, Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -37,6 +38,7 @@ interface ImportKeyDialogProps {
  * key the Vault lacks open with it once it fits, the restore finds it by itself.
  */
 export function ImportKeyDialog({ taken, onClose, onImported }: ImportKeyDialogProps) {
+    const t = useTranslations();
     const [name, setName] = useState("");
     const [key, setKey] = useState("");
     const [description, setDescription] = useState("");
@@ -84,11 +86,11 @@ export function ImportKeyDialog({ taken, onClose, onImported }: ImportKeyDialogP
     const readFile = async (file: File | undefined) => {
         if (!file) return;
         try {
-            const keys = await keysFromFile(file);
+            const keys = await keysFromFile(file, t);
             if (keys.length === 1) pickKey(keys[0]);
             else setChoices(keys);
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "The file could not be read.");
+            toast.error(error instanceof Error ? error.message : t("common.theFileCouldNotBeRead"));
         }
     };
 
@@ -96,10 +98,10 @@ export function ImportKeyDialog({ taken, onClose, onImported }: ImportKeyDialogP
         event.preventDefault();
         const trimmed = name.trim();
         const next: typeof problems = {};
-        if (!trimmed) next.name = "Give the key a name.";
-        else if (taken.includes(trimmed)) next.name = "The Vault holds a key by this name already.";
-        if (!complete) next.key = `A key is ${KEY_LENGTH} hex characters, this one has ${clean.length}.`;
-        else if (current && "existing" in current && current.existing) next.key = `This key is in the Vault already, as ${current.existing.name}.`;
+        if (!trimmed) next.name = t("common.giveTheKeyAName");
+        else if (taken.includes(trimmed)) next.name = t("common.theVaultHoldsAKeyBy");
+        if (!complete) next.key = t("vault.aKeyIsHexCharactersThis", { LENGTH: KEY_LENGTH, count: clean.length });
+        else if (current && "existing" in current && current.existing) next.key = t("vault.thisKeyIsInTheVault", { name: current.existing.name });
         setProblems(next);
         if (next.name || next.key) return;
 
@@ -108,42 +110,42 @@ export function ImportKeyDialog({ taken, onClose, onImported }: ImportKeyDialogP
             const standsFor = former && former.key === clean ? [former.profileId] : [];
             const result = await importEncryptionProfile(trimmed, clean, description.trim() || undefined, standsFor);
             if (result.success) {
-                toast.success("Key imported");
+                toast.success(t("vault.keyImported"));
                 onImported();
                 return;
             }
-            toast.error(result.error || "The key could not be imported.");
+            toast.error(result.error || t("vault.theKeyCouldNotBeImported"));
         } catch (error) {
             // Without the right to write to the Vault the action throws instead of answering.
             log.warn("Importing a key failed", {}, wrapError(error));
-            toast.error("The key could not be imported.");
+            toast.error(t("vault.theKeyCouldNotBeImported"));
         }
         setSaving(false);
     };
 
     const keyHint = !complete
-        ? `${clean.length} of ${KEY_LENGTH} characters`
+        ? t("vault.ofCharacters", { count: clean.length, LENGTH: KEY_LENGTH })
         : current && "error" in current
             ? current.error
             : current?.existing
-                ? `This key is in the Vault already, as ${current.existing.name}.`
+                ? t("vault.thisKeyIsInTheVault", { name: current.existing.name })
                 : current
-                    ? `Key ID ${current.keyId}, a hex key of 256 bits`
-                    : "Checking the key";
+                    ? t("vault.keyIDAHexKeyOf", { keyId: current.keyId })
+                    : t("common.checkingTheKey");
 
     return (
         <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
             <DialogContent tone="create" showCloseButton={false} className={DIALOG_SURFACE}>
                 <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
                     <DialogHead tone="create" icon={Import}>
-                        <DialogTitle className="text-base">Import key</DialogTitle>
-                        <DialogDescription className={dialogNoteClass("create")}>From a recovery kit or another install</DialogDescription>
+                        <DialogTitle className="text-base">{t("vault.importKey")}</DialogTitle>
+                        <DialogDescription className={dialogNoteClass("create")}>{t("vault.fromARecoveryKitOrAnother")}</DialogDescription>
                     </DialogHead>
 
                     <ScrollArea className={BODY_SCROLL}>
                         <div className="space-y-5 p-5">
                             <div className="space-y-2">
-                                <Label htmlFor={nameId}>Name</Label>
+                                <Label htmlFor={nameId}>{t("common.name")}</Label>
                                 <Input
                                     id={nameId}
                                     value={name}
@@ -152,7 +154,7 @@ export function ImportKeyDialog({ taken, onClose, onImported }: ImportKeyDialogP
                                         setProblems((previous) => ({ ...previous, name: undefined }));
                                     }}
                                     maxLength={100}
-                                    placeholder="Like Old production"
+                                    placeholder={t("vault.likeOldProduction")}
                                     autoComplete="off"
                                     aria-invalid={problems.name ? true : undefined}
                                 />
@@ -161,11 +163,11 @@ export function ImportKeyDialog({ taken, onClose, onImported }: ImportKeyDialogP
 
                             <div className="space-y-2">
                                 <div className="flex items-baseline justify-between gap-3">
-                                    <Label htmlFor={keyId}>Key</Label>
+                                    <Label htmlFor={keyId}>{t("common.key")}</Label>
                                     {complete && (
                                         <span className="flex items-center gap-1 text-xs text-success tabular-nums">
                                             <CircleCheck className="size-3.5" aria-hidden="true" />
-                                            {KEY_LENGTH} of {KEY_LENGTH}
+                                            {KEY_LENGTH} {t("common.of")} {KEY_LENGTH}
                                         </span>
                                     )}
                                 </div>
@@ -179,7 +181,7 @@ export function ImportKeyDialog({ taken, onClose, onImported }: ImportKeyDialogP
                                     rows={2}
                                     spellCheck={false}
                                     autoComplete="off"
-                                    placeholder="The 64 hex characters of the key"
+                                    placeholder={t("vault.the64HexCharactersOfThe")}
                                     className="min-h-0 resize-none font-mono text-xs break-all"
                                     aria-invalid={problems.key ? true : undefined}
                                     aria-describedby={`${keyId}-hint`}
@@ -219,8 +221,8 @@ export function ImportKeyDialog({ taken, onClose, onImported }: ImportKeyDialogP
                             >
                                 <FileKey className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                                 <div className="min-w-0">
-                                    <p className="text-sm font-medium">Or drop the key file of its recovery kit</p>
-                                    <p className="text-xs text-muted-foreground">master.key or keys/Name.key from the .zip, or the whole .zip</p>
+                                    <p className="text-sm font-medium">{t("vault.orDropTheKeyFileOf")}</p>
+                                    <p className="text-xs text-muted-foreground">{t("vault.masterKeyOrKeysNameKey")}</p>
                                 </div>
                                 <input
                                     ref={fileInput}
@@ -236,7 +238,7 @@ export function ImportKeyDialog({ taken, onClose, onImported }: ImportKeyDialogP
 
                             {choices.length > 0 && (
                                 <div className="space-y-2">
-                                    <p className="text-sm">This kit holds {choices.length} keys. Which one?</p>
+                                    <p className="text-sm">{t("vault.thisKitHolds")} {choices.length} {t("vault.keysWhichOne")}</p>
                                     <div className="flex flex-wrap gap-2">
                                         {choices.map((choice) => (
                                             <Button key={choice.key} type="button" variant="outline" size="sm" onClick={() => pickKey(choice)}>
@@ -248,31 +250,31 @@ export function ImportKeyDialog({ taken, onClose, onImported }: ImportKeyDialogP
                             )}
 
                             <div className="space-y-2">
-                                <Label htmlFor={descriptionId}>Description</Label>
+                                <Label htmlFor={descriptionId}>{t("common.description")}</Label>
                                 <Input
                                     id={descriptionId}
                                     value={description}
                                     onChange={(event) => setDescription(event.target.value)}
                                     maxLength={500}
-                                    placeholder="Optional, like where it came from"
+                                    placeholder={t("vault.optionalLikeWhereItCameFrom")}
                                     autoComplete="off"
                                 />
                             </div>
 
                             <div className="flex gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm">
                                 <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                                <span>Backups that name a key the Vault lacks open with this one when it fits. Jobs keep their own key.</span>
+                                <span>{t("vault.backupsThatNameAKeyThe")}</span>
                             </div>
                         </div>
                     </ScrollArea>
 
                     <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                         <DialogClose asChild>
-                            <Button type="button" variant="ghost" disabled={saving}>Cancel</Button>
+                            <Button type="button" variant="ghost" disabled={saving}>{t("common.cancel")}</Button>
                         </DialogClose>
                         <Button type="submit" disabled={saving}>
                             {saving ? <Loader2 className="animate-spin" /> : <Import />}
-                            Import key
+                            {t("vault.importKey")}
                         </Button>
                     </div>
                 </form>

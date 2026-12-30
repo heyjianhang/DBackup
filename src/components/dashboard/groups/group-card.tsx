@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
 import { isPlainClick } from "@/components/ui/row-click";
 import type { GroupRow } from "@/services/user/groups-types";
@@ -14,6 +15,7 @@ interface GroupCardProps {
 
 /** A group as a card: what its members may do, the level of every area, who is in it. */
 export function GroupCard({ group, onOpen, actions }: GroupCardProps) {
+    const t = useTranslations();
     return (
         <div
             onClick={(event) => isPlainClick(event) && onOpen(group)}
@@ -35,15 +37,15 @@ export function GroupCard({ group, onOpen, actions }: GroupCardProps) {
                 </div>
                 <div className="-mt-1 -mr-2">{actions}</div>
             </div>
-            <p className="min-h-10 text-sm">{groupLine(group)}</p>
+            <p className="min-h-10 text-sm">{groupLine(group, t)}</p>
             <LevelStrip permissions={group.permissions} fullAccess={group.superAdmin} />
             <div className="flex items-center gap-3 border-t pt-3">
                 <MemberFaces members={group.members} />
                 <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {permissionCount(group)} of {TOTAL_PERMISSIONS}
+                    {permissionCount(group)} {t("common.of")} {TOTAL_PERMISSIONS}
                     {group.changed && (
                         <>
-                            {" · changed "}
+                            {t("groups.changed")}
                             <RelativeTime date={group.changed.at} />
                         </>
                     )}

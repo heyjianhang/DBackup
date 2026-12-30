@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import {
     ColumnDef,
@@ -191,6 +192,7 @@ export function DataTable<TData, TValue>({
     manualSorting = false,
     manualFiltering = false,
 }: DataTableProps<TData, TValue>) {
+    const t = useTranslations();
     // The rows per page and the row height of the profile, unless the table keeps its own.
     const defaults = useTableDefaults();
 
@@ -217,8 +219,8 @@ export function DataTable<TData, TValue>({
     // The select column is prepended here rather than by each consumer, so its position is
     // the same everywhere and permission gating stays a single boolean.
     const tableColumns = React.useMemo(
-        () => (enableRowSelection ? [selectColumn<TData>() as ColumnDef<TData, TValue>, ...columns] : columns),
-        [enableRowSelection, columns]
+        () => (enableRowSelection ? [selectColumn<TData>(t) as ColumnDef<TData, TValue>, ...columns] : columns),
+        [enableRowSelection, columns, t]
     );
     const layout = useColumnLayout(columns, columnLayout, enableRowSelection);
     const density = layout?.density ?? defaults.density;
@@ -446,7 +448,7 @@ export function DataTable<TData, TValue>({
                             colSpan={table.getVisibleLeafColumns().length}
                             className="h-24 text-center text-muted-foreground"
                         >
-                            No results.
+                            {t("common.noResults")}
                         </TableCell>
                     </TableRow>
                 )}
@@ -489,7 +491,7 @@ export function DataTable<TData, TValue>({
                         {Array.from({ length: LOADING_ROWS }, (_, index) => <Skeleton key={index} className="h-28 rounded-xl" />)}
                     </div>
                 ) : (
-                    <div className="rounded-xl border border-dashed px-4 py-12 text-center text-sm text-muted-foreground">No results.</div>
+                    <div className="rounded-xl border border-dashed px-4 py-12 text-center text-sm text-muted-foreground">{t("common.noResults")}</div>
                 )}
                 <DataTablePagination table={table} totalRows={totalRows} loading={loadingRows && table.getRowModel().rows.length === 0} />
                 {bulkDialogs}

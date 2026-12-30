@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { flexRender, type Row } from "@tanstack/react-table";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { isPlainClick } from "@/components/ui/row-click";
@@ -30,6 +31,7 @@ interface ConnectionCardProps {
  * plus the health strip while its column is on.
  */
 export function ConnectionCard({ row, onOpen, tenantName = null }: ConnectionCardProps) {
+    const t = useTranslations();
     const config = row.original;
     const cells = row.getVisibleCells();
     const byId = new Map(cells.map((cell) => [cell.column.id, cell]));
@@ -60,7 +62,7 @@ export function ConnectionCard({ row, onOpen, tenantName = null }: ConnectionCar
                     </button>
                     <p className="truncate text-xs text-muted-foreground">
                         {/* A server of another tenant says how many of its databases are this tenant's. */}
-                        {config.sharedServer ? kindLine(config) : <>{kindNames.get(config.adapterId) ?? config.adapterId}{version && ` ${version}`}</>}
+                        {config.sharedServer ? kindLine(config, t) : <>{kindNames.get(config.adapterId) ?? config.adapterId}{version && ` ${version}`}</>}
                     </p>
                     <TenantLine name={tenantName} className="mt-0.5" />
                 </div>
@@ -95,8 +97,8 @@ export function ConnectionCard({ row, onOpen, tenantName = null }: ConnectionCar
                         ))}
                     </div>
                     <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
-                        <span>Health, last 24 hours</span>
-                        <span className="tabular-nums">{overview.checksPassed}% passed</span>
+                        <span>{t("adapter.healthLast24Hours")}</span>
+                        <span className="tabular-nums">{overview.checksPassed}{t("adapter.passed")}</span>
                     </div>
                 </div>
             )}

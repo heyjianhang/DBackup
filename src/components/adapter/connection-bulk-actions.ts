@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { Bell, BellOff, Eye, EyeOff, Plug, ShieldCheck, ShieldOff, Trash, Unplug } from "lucide-react";
 import type { BulkAction, BulkTrash } from "@/components/ui/data-table";
 import { requestBulk } from "@/lib/bulk-request";
@@ -30,19 +31,19 @@ const ITEM = {
  * through it. A job that only sends its own notifications through a channel does not hold it.
  * The server checks again, so a use added meanwhile still shows up in the failure list.
  */
-export function deleteBlocker(config: AdapterConfig): string | null {
+export function deleteBlocker(config: AdapterConfig, t = english): string | null {
     // Another tenant shares it, so only that tenant deletes it.
-    if (config.provided) return `${config.provided.providerName} shares it with this tenant`;
+    if (config.provided) return t("adapter.sharesItWithThisTenant", { providerName: config.provided.providerName });
     // Its customers name it in their jobs and templates, which they lose when sharing stops.
-    if (config.share) return "It is shared with other tenants. Stop sharing it first";
+    if (config.share) return t("adapter.itIsSharedWithOtherTenants");
     const usedBy = config.overview?.usedBy;
     if (!usedBy) return null;
     const jobs = config.type === "notification" ? 0 : usedBy.jobs;
     const parts = [
-        ...(jobs > 0 ? [`${jobs} job${jobs === 1 ? "" : "s"}`] : []),
-        ...(usedBy.templates > 0 ? [`${usedBy.templates} notification template${usedBy.templates === 1 ? "" : "s"}`] : []),
+        ...(jobs > 0 ? [t("adapter.job", { jobs, suffix: jobs === 1 ? "" : "s" })] : []),
+        ...(usedBy.templates > 0 ? [t("adapter.notificationTemplate", { templates: usedBy.templates, suffix: usedBy.templates === 1 ? "" : "s" })] : []),
     ];
-    return parts.length > 0 ? `Used by ${parts.join(" and ")}` : null;
+    return parts.length > 0 ? t("common.usedBy", { value: parts.join(t("common.and")) }) : null;
 }
 
 const run = (action: string) => (rows: AdapterConfig[], { permanently }: { permanently: boolean } = { permanently: false }) =>
@@ -76,7 +77,7 @@ function settingOf(
 }
 
 /** An air-gapped destination sends no health alerts at all, so its form shows the switch off and locked. */
-const noHealthAlerts = (config: AdapterConfig) => (isAirGapped(config) ? "It is air-gapped and sends no health alerts" : null);
+const noHealthAlerts = (config: AdapterConfig, t = english) => (isAirGapped(config) ? t("adapter.itIsAirGappedAndSends") : null);
 
 /**
  * What a selection of connections can do together. Every list can delete, into Recently deleted
@@ -85,7 +86,7 @@ const noHealthAlerts = (config: AdapterConfig) => (isAirGapped(config) ? "It is 
  * checks and whether they are air-gapped, the switches of the Behavior part every adapter of the
  * kind has. Notification channels keep to deleting.
  */
-export function connectionBulkActions(kind: ConnectionKind, canManage: boolean, trash: Omit<BulkTrash<AdapterConfig>, "permanentLine">, isPlatformAdmin = false): BulkAction<AdapterConfig>[] {
+export function connectionBulkActions(kind: ConnectionKind, canManage: boolean, trash: Omit<BulkTrash<AdapterConfig>, "permanentLine">, isPlatformAdmin = false, t = english): BulkAction<AdapterConfig>[] {
     if (!canManage) return [];
     // The destination of the configuration backup stays out of every change, unless a platform admin makes it.
     const locked = (config: AdapterConfig) => configBackupLock(config, isPlatformAdmin);
@@ -99,16 +100,16 @@ export function connectionBulkActions(kind: ConnectionKind, canManage: boolean, 
         variant: "destructive",
         ...ITEM,
         // Connections still in use are listed apart in the confirmation and never sent.
-        ineligible: (config) => locked(config) ?? deleteBlocker(config),
+        ineligible: (config) => locked(config) ?? deleteBlocker(config, t),
         confirm: {
-            title: (rows) => `Delete ${rows.length} connection${rows.length === 1 ? "" : "s"}?`,
-            confirmLabel: "Delete",
+            title: (rows) => t("adapter.deleteConnection", { count: rows.length, suffix: rows.length === 1 ? "" : "s" }),
+            confirmLabel: t("common.delete"),
         },
         trash: {
             ...trash,
             permanentLine: (rows) => (rows.length === 1
-                ? "It skips Recently deleted, with the login it holds. Backups it stored stay where they are."
-                : "They skip Recently deleted, with the logins they hold. Backups they stored stay where they are."),
+                ? t("adapter.itSkipsRecentlyDeletedWithThe")
+                : t("adapter.theySkipRecentlyDeletedWithThe")),
         },
         run: run("delete"),
     };
@@ -116,25 +117,25 @@ export function connectionBulkActions(kind: ConnectionKind, canManage: boolean, 
     if (kind === "notification") return [remove];
 
     const healthAlerts = [
-        setting("disable-health-alerts", "Turn off notifications", "Health check notifications", BellOff, (config) => !flags(config).healthNotificationsDisabled, noHealthAlerts),
-        setting("enable-health-alerts", "Turn on notifications", "Health check notifications", Bell, (config) => flags(config).healthNotificationsDisabled === true, noHealthAlerts),
+        setting("disable-health-alerts", t("adapter.turnOffNotifications"), t("adapter.healthCheckNotifications"), BellOff, (config) => !flags(config).healthNotificationsDisabled, (item) => noHealthAlerts(item, t)),
+        setting("enable-health-alerts", t("adapter.turnOnNotifications"), t("adapter.healthCheckNotifications"), Bell, (config) => flags(config).healthNotificationsDisabled === true, (item) => noHealthAlerts(item, t)),
     ];
     if (kind === "source") return [remove, ...healthAlerts];
     if (kind === "destination") {
         return [
             remove,
             ...healthAlerts,
-            setting("disable-integrity-checks", "Turn off integrity checks", "Integrity checks", ShieldOff, (config) => !flags(config).skipVerification),
-            setting("enable-integrity-checks", "Turn on integrity checks", "Integrity checks", ShieldCheck, (config) => flags(config).skipVerification === true),
-            setting("mark-air-gapped", "Mark as air-gapped", "Air-gapped", Unplug, (config) => !flags(config).airGapped),
-            setting("unmark-air-gapped", "Mark as not air-gapped", "Air-gapped", Plug, (config) => flags(config).airGapped === true),
+            setting("disable-integrity-checks", t("adapter.turnOffIntegrityChecks"), t("common.integrityChecks"), ShieldOff, (config) => !flags(config).skipVerification),
+            setting("enable-integrity-checks", t("adapter.turnOnIntegrityChecks"), t("common.integrityChecks"), ShieldCheck, (config) => flags(config).skipVerification === true),
+            setting("mark-air-gapped", t("adapter.markAsAirGapped"), t("adapter.airGapped"), Unplug, (config) => !flags(config).airGapped),
+            setting("unmark-air-gapped", t("adapter.markAsNotAirGapped"), t("adapter.airGapped"), Plug, (config) => flags(config).airGapped === true),
         ];
     }
 
     return [
         remove,
         ...healthAlerts,
-        setting("exclude-from-restore", "Exclude from restore", "Restore", EyeOff, (config) => !flags(config).isRestoreExcluded),
-        setting("include-in-restore", "Include in restore", "Restore", Eye, (config) => flags(config).isRestoreExcluded === true),
+        setting("exclude-from-restore", t("adapter.excludeFromRestore"), t("restore.data"), EyeOff, (config) => !flags(config).isRestoreExcluded),
+        setting("include-in-restore", t("adapter.includeInRestore"), t("restore.data"), Eye, (config) => flags(config).isRestoreExcluded === true),
     ];
 }

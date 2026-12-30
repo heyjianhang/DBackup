@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Check, ChevronRight, Database, File, Folder, type LucideIcon } from "lucide-react";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,6 +31,7 @@ interface FileBrowserListProps {
  * Tab reaches the list, the arrow keys move within it and Backspace goes one folder up.
  */
 export function FileBrowserList({ entries, loading, picked, accept, emptyText, onOpen, onPick, onUse, onUp, details = true, itemIcon }: FileBrowserListProps) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
 
     const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -99,7 +101,7 @@ export function FileBrowserList({ entries, loading, picked, accept, emptyText, o
                         ) : isPicked ? (
                             <>
                                 <Check className="size-4 shrink-0 text-tone-control" aria-hidden="true" />
-                                <span className="sr-only">Picked</span>
+                                <span className="sr-only">{t("common.pickedNamingDetails")}</span>
                             </>
                         ) : (
                             <span className="size-4 shrink-0" aria-hidden="true" />

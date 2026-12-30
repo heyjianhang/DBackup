@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { Database, Download, FileLock2, FolderOpen, RotateCw } from "lucide-react";
 import type { KeyResolutionResult } from "@/components/common/encryption-key-resolution-dialog";
@@ -50,6 +51,7 @@ interface DownloadDialogProps {
  * this computer or, as a command with a link for one download, to another host.
  */
 export function DownloadDialog({ open, onOpenChange, destinationId, file, keyOverride, interceptKeyRequest, onStored, onDecrypted, onSingleFiles }: DownloadDialogProps) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const seekable = !!file.hasFileIndex;
     // LEGACY-FORMAT(shared): A backup without a file index, an older database backup or a config backup,
@@ -81,16 +83,16 @@ export function DownloadDialog({ open, onOpenChange, destinationId, file, keyOve
             destinationId,
             body: { file: file.path, ...requestOf(databases, folders), ...(resolved ? keyOverrideBody(resolved) : keyOverride) },
             intercept: (res) => interceptKeyRequest(res, (result) => downloadPicked(result)),
-            preparingLabel: `Preparing ${pickTitle(databases, folders, { databases: contents.databases.length, folders: contents.folders.length })}...`,
-        });
+            preparingLabel: t("common.preparing", { name: pickTitle(databases, folders, { databases: contents.databases.length, folders: contents.folders.length }, t) }),
+        }, t);
     };
 
     const action = mode === "unpacked"
         ? {
-            title: pickTitle(databases, folders, { databases: contents.databases.length, folders: contents.folders.length }),
-            note: pickNote(databases, folders, bytes),
-            blocked: output === null ? "Tick what you need first." : null,
-            hereLabel: output === "dump" ? `Download ${databases[0].name}` : "Download as one tar.gz",
+            title: pickTitle(databases, folders, { databases: contents.databases.length, folders: contents.folders.length }, t),
+            note: pickNote(databases, folders, bytes, t),
+            blocked: output === null ? t("download.tickWhatYouNeedFirst") : null,
+            hereLabel: output === "dump" ? t("download.download", { value: databases[0].name }) : t("download.downloadAsOneTarGz"),
             onHere: () => void downloadPicked(),
             onLink: () => void link.create({ ...requestOf(databases, folders), ...keyOverride }),
             fileName: output === "dump" ? `${databases[0].name}.dump` : `${plainName.replace(/\.tar$/, "")}.tar.gz`,
@@ -98,28 +100,28 @@ export function DownloadDialog({ open, onOpenChange, destinationId, file, keyOve
         : mode === "decrypted"
             ? {
                 title: plainName,
-                note: `${bytes(file.size)} · the whole backup, decrypted`,
+                note: t("download.theWholeBackupDecrypted", { bytes: bytes(file.size) }),
                 blocked: null,
-                hereLabel: "Download decrypted",
+                hereLabel: t("download.downloadDecrypted"),
                 onHere: onDecrypted,
                 onLink: () => void link.create({ decrypt: true }),
                 fileName: plainName,
             }
             : {
                 title: file.name,
-                note: `${bytes(file.size)} · exactly the file at the destination${file.isEncrypted ? ", encrypted" : ""}`,
+                note: t("download.exactlyTheFileAtTheDestination", { bytes: bytes(file.size), detail: file.isEncrypted ? t("download.encrypted") : "" }),
                 blocked: null,
-                hereLabel: "Download as stored",
+                hereLabel: t("download.downloadAsStored"),
                 onHere: onStored,
                 onLink: () => void link.create({ decrypt: false }),
                 fileName: file.name,
             };
 
-    const modeLabel = (value: Mode) => (value === "unpacked" ? "Unpacked" : value === "decrypted" ? "Decrypted" : file.isEncrypted ? "As stored, encrypted" : "As stored");
+    const modeLabel = (value: Mode) => (value === "unpacked" ? t("download.unpacked") : value === "decrypted" ? t("download.decrypted") : file.isEncrypted ? t("download.asStoredEncrypted") : t("download.asStored"));
     const modeNote = {
-        unpacked: "Tick what you need. One database comes as its dump, more as one tar.gz.",
-        decrypted: "An older backup, decrypted as a whole.",
-        stored: file.isEncrypted ? "The file as the destination holds it. The Recovery Kit opens it with the key." : "The file as the destination holds it.",
+        unpacked: t("download.tickWhatYouNeedOneDatabase"),
+        decrypted: t("download.anOlderBackupDecryptedAsA"),
+        stored: file.isEncrypted ? t("download.theFileAsTheDestinationHolds") : t("download.theFileAsTheDestinationHoldsDownloadDialog"),
     }[mode];
     const made = Date.parse(madeAt(file));
 
@@ -128,9 +130,9 @@ export function DownloadDialog({ open, onOpenChange, destinationId, file, keyOve
             <DialogContent showCloseButton={false} className={cn(DIALOG_SURFACE, "sm:max-w-2xl")}>
                 <div className="flex max-h-[90dvh] min-h-0 flex-col">
                     <DialogHead tone="neutral" icon={Download}>
-                        <DialogTitle className="truncate text-base">Download {file.jobName ?? file.name}</DialogTitle>
+                        <DialogTitle className="truncate text-base">{t("common.download")} {file.jobName ?? file.name}</DialogTitle>
                         <DialogDescription className={cn(dialogNoteClass("neutral"), "truncate")}>
-                            {[Number.isFinite(made) ? formatDate(new Date(made), "Pp") : null, bytes(file.size), file.isEncrypted ? "Encrypted" : null].filter(Boolean).join(" · ")}
+                            {[Number.isFinite(made) ? formatDate(new Date(made), "Pp") : null, bytes(file.size), file.isEncrypted ? t("common.encrypted") : null].filter(Boolean).join(" · ")}
                         </DialogDescription>
                     </DialogHead>
 
@@ -139,7 +141,7 @@ export function DownloadDialog({ open, onOpenChange, destinationId, file, keyOve
                             {modes.length > 1 && (
                                 <div className="flex flex-wrap items-center gap-3">
                                     <Tabs value={mode} onValueChange={(value) => change(setMode)(value as Mode)} className="gap-0">
-                                        <TabsList className="h-8" aria-label="What to download">
+                                        <TabsList className="h-8" aria-label={t("download.whatToDownload")}>
                                             {modes.map((value) => (
                                                 <TabsTrigger key={value} value={value} className="px-2.5 text-xs">{modeLabel(value)}</TabsTrigger>
                                             ))}
@@ -183,7 +185,7 @@ export function DownloadDialog({ open, onOpenChange, destinationId, file, keyOve
                     <div className={cn(DIALOG_FOOTER, "flex justify-end")}>
                         {/* Nothing to confirm here, so it closes like the other dialogs that only show something. */}
                         <DialogClose asChild>
-                            <Button type="button" variant="outline">Close</Button>
+                            <Button type="button" variant="outline">{t("common.close")}</Button>
                         </DialogClose>
                     </div>
                 </div>
@@ -203,9 +205,10 @@ interface ContentsProps {
 
 /** The databases and folders of the backup, as groups to tick. */
 function Contents({ contents, pickedDatabases, pickedFolders, onDatabases, onFolders, onSingleFiles }: ContentsProps) {
+    const t = useTranslations();
     if (contents.loading) {
         return (
-            <div className="space-y-2" aria-busy="true" aria-label="Reading what the backup holds">
+            <div className="space-y-2" aria-busy="true" aria-label={t("common.readingWhatTheBackupHolds")}>
                 <Skeleton className="h-12 w-full rounded-lg" />
                 <Skeleton className="h-32 w-full rounded-lg" />
             </div>
@@ -213,23 +216,23 @@ function Contents({ contents, pickedDatabases, pickedFolders, onDatabases, onFol
     }
     if (contents.error) {
         return (
-            <Notice tone="destructive" title="This backup could not be read">
+            <Notice tone="destructive" title={t("common.thisBackupCouldNotBeRead")}>
                 {contents.error}{" "}
                 <Button variant="link" className="h-auto p-0" onClick={contents.retry}>
                     <RotateCw className="size-3.5" />
-                    Try again
+                    {t("common.tryAgain")}
                 </Button>
             </Notice>
         );
     }
     if (contents.databases.length === 0 && contents.folders.length === 0) {
-        return <p className="rounded-lg border px-3 py-2.5 text-sm text-muted-foreground">This backup lists nothing to pick. Download it as stored instead.</p>;
+        return <p className="rounded-lg border px-3 py-2.5 text-sm text-muted-foreground">{t("download.thisBackupListsNothingToPick")}</p>;
     }
     const single = (item: DownloadItem) => (onSingleFiles ? <SingleFilesButton name={item.name} onOpen={onSingleFiles} /> : null);
     return (
         <div className="space-y-3">
-            {contents.databases.length > 0 && <PickGroup label="Databases" icon={Database} items={contents.databases} picked={pickedDatabases} onPicked={onDatabases} />}
-            {contents.folders.length > 0 && <PickGroup label="Folders" icon={FolderOpen} items={contents.folders} picked={pickedFolders} onPicked={onFolders} rowAction={single} />}
+            {contents.databases.length > 0 && <PickGroup label={t("common.databases")} icon={Database} items={contents.databases} picked={pickedDatabases} onPicked={onDatabases} />}
+            {contents.folders.length > 0 && <PickGroup label={t("jobs.folders")} icon={FolderOpen} items={contents.folders} picked={pickedFolders} onPicked={onFolders} rowAction={single} />}
         </div>
     );
 }

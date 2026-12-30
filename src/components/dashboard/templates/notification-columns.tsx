@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { OutcomeChips } from "@/components/dashboard/jobs/notification-overview";
@@ -19,7 +21,8 @@ export function sendersOf(row: NotificationRow, jobs: Map<string, TemplateJob>):
 
 /** Each channel of a template with the runs it hears about. */
 export function ChannelRuns({ row }: { row: NotificationRow }) {
-    if (row.channels.length === 0) return <span className="text-sm text-muted-foreground">no channel</span>;
+    const t = useTranslations();
+    if (row.channels.length === 0) return <span className="text-sm text-muted-foreground">{t("templates.noChannel")}</span>;
     return (
         <ul className="min-w-0 space-y-1">
             {row.channels.map((channel) => (
@@ -44,17 +47,17 @@ interface ColumnOptions {
 }
 
 /** The columns of the notification templates. Name and actions stay put, the rest can move and hide. */
-export function notificationColumns({ jobs, onOpen, renderActions }: ColumnOptions): ColumnDef<NotificationRow>[] {
+export function notificationColumns({ jobs, onOpen, renderActions }: ColumnOptions, t = english): ColumnDef<NotificationRow>[] {
     return [
         {
             accessorKey: "name",
-            header: "Template",
+            header: t("templates.template"),
             meta: { pin: "start" },
             cell: ({ row, table }) => (
                 <NameCell
                     kind="notification"
                     name={row.original.name}
-                    sub={row.original.description || count(row.original.channels.length, "channel")}
+                    sub={row.original.description || count(row.original.channels.length, "channel", undefined, t)}
                     badges={row.original.isSystem ? <BuiltInBadge /> : undefined}
                     compact={table.options.meta?.density === "compact"}
                     onOpen={() => onOpen(row.original)}
@@ -63,7 +66,7 @@ export function notificationColumns({ jobs, onOpen, renderActions }: ColumnOptio
         },
         {
             id: "channels",
-            header: "Channels and runs",
+            header: t("templates.channelsAndRuns"),
             // A template counts once for each channel in the numbers of the filter.
             accessorFn: channelIdsOf,
             getUniqueValues: channelIdsOf,
@@ -72,7 +75,7 @@ export function notificationColumns({ jobs, onOpen, renderActions }: ColumnOptio
         },
         {
             id: "usedBy",
-            header: "Used by",
+            header: t("common.usedByConnectionColumns"),
             accessorFn: (row) => row.jobIds,
             getUniqueValues: (row) => row.jobIds,
             filterFn: (row, id, value: string[]) => (row.getValue(id) as string[]).some((jobId) => value.includes(jobId)),
@@ -81,37 +84,37 @@ export function notificationColumns({ jobs, onOpen, renderActions }: ColumnOptio
                 return (
                     <div className="min-w-0 max-w-72">
                         <JobsStack jobs={senders} />
-                        {senders.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{count(senders.length, "job")}</p>}
+                        {senders.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{count(senders.length, "job", undefined, t)}</p>}
                     </div>
                 );
             },
         },
         {
             id: "default",
-            header: "Default",
+            header: t("common.default"),
             cell: ({ row }) =>
                 row.original.isDefault ? (
                     <div className="min-w-0">
                         <DefaultBadge />
-                        <p className="mt-1 text-xs whitespace-nowrap text-muted-foreground">new jobs start with it</p>
+                        <p className="mt-1 text-xs whitespace-nowrap text-muted-foreground">{t("templates.newJobsStartWithIt")}</p>
                     </div>
                 ) : null,
         },
         {
             id: "changed",
-            header: "Changed",
+            header: t("common.changedGroupColumns"),
             cell: ({ row }) => <RelativeTime date={row.original.updatedAt} className="text-sm whitespace-nowrap text-muted-foreground" />,
         },
         {
             id: "created",
-            header: "Created",
+            header: t("common.createdExcludeColumns"),
             meta: { defaultHidden: true },
             cell: ({ row }) => <span className="text-sm whitespace-nowrap"><DateDisplay date={row.original.createdAt} format="P" /></span>,
         },
         {
             id: "actions",
-            header: () => <span className="sr-only">Actions</span>,
-            meta: { pin: "end", label: "Actions" },
+            header: () => <span className="sr-only">{t("common.actions")}</span>,
+            meta: { pin: "end", label: t("common.actions") },
             enableHiding: false,
             cell: ({ row }) => <div className="flex justify-end">{renderActions(row.original)}</div>,
         },
@@ -119,14 +122,14 @@ export function notificationColumns({ jobs, onOpen, renderActions }: ColumnOptio
 }
 
 /** The Channel and Used by filters, with only the values some template has. */
-export function notificationFilters(rows: NotificationRow[], jobs: Map<string, TemplateJob>): DataTableFilterableColumn<NotificationRow>[] {
-    const shared = { note: "The numbers count the templates", unavailableLabel: "No templates with the other filters" };
+export function notificationFilters(rows: NotificationRow[], jobs: Map<string, TemplateJob>, t = english): DataTableFilterableColumn<NotificationRow>[] {
+    const shared = { note: t("templates.theNumbersCountTheTemplates"), unavailableLabel: t("templates.noTemplatesWithTheOtherFilters") };
     const channels = new Map(rows.flatMap((row) => row.channels.map((channel) => [channel.configId, channel.config] as const)));
     const senders = [...new Set(rows.flatMap((row) => row.jobIds))].map((id) => jobs.get(id)).filter((job): job is TemplateJob => job !== undefined);
     return [
         {
             id: "channels",
-            title: "Channel",
+            title: t("common.channel"),
             ...shared,
             contentClassName: "w-72",
             options: [...channels.values()]
@@ -135,7 +138,7 @@ export function notificationFilters(rows: NotificationRow[], jobs: Map<string, T
         },
         {
             id: "usedBy",
-            title: "Used by",
+            title: t("common.usedByConnectionColumns"),
             ...shared,
             contentClassName: "w-72",
             options: senders

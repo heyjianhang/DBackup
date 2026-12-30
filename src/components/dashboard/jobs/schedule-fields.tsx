@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { Clock, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,7 @@ interface TimeFieldProps {
  * so a time changed from outside, like a suggestion, starts the field over.
  */
 function TimeField({ hour, minute, label, onCommit, onRemove }: TimeFieldProps) {
+    const t = useTranslations();
     const [text, setText] = useState(timeText(hour, minute));
     const [invalid, setInvalid] = useState(false);
     const messageId = useId();
@@ -114,7 +116,7 @@ function TimeField({ hour, minute, label, onCommit, onRemove }: TimeFieldProps) 
                     <button
                         type="button"
                         onClick={onRemove}
-                        aria-label={`Remove ${timeText(hour, minute)}`}
+                        aria-label={t("common.remove", { name: timeText(hour, minute) })}
                         className="absolute right-1.5 rounded-sm p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
                         <X className="size-3.5" />
@@ -123,7 +125,7 @@ function TimeField({ hour, minute, label, onCommit, onRemove }: TimeFieldProps) 
             </span>
             {invalid && (
                 <span id={messageId} className="text-xs text-destructive">
-                    Use a time like 03:00.
+                    {t("jobs.useATimeLike0300")}
                 </span>
             )}
         </span>
@@ -141,6 +143,7 @@ interface TimeListProps {
  * minute typed into one time moves all of them, which a short line says right then.
  */
 export function TimeList({ hours, minute, onChange }: TimeListProps) {
+    const t = useTranslations();
     const [movedTo, setMovedTo] = useState<number | null>(null);
     const add = () => {
         const last = hours[hours.length - 1] ?? 0;
@@ -155,7 +158,7 @@ export function TimeList({ hours, minute, onChange }: TimeListProps) {
                     key={`${index}-${hour}-${minute}`}
                     hour={hour}
                     minute={minute}
-                    label={hours.length > 1 ? `Time ${index + 1}` : "Time"}
+                    label={hours.length > 1 ? t("jobs.time", { value: index + 1 }) : t("common.time")}
                     onCommit={(nextHour, nextMinute) => {
                         const rest = hours.filter((_, at) => at !== index);
                         setMovedTo(rest.length > 0 && nextMinute !== minute ? nextMinute : null);
@@ -167,12 +170,12 @@ export function TimeList({ hours, minute, onChange }: TimeListProps) {
             {hours.length < MAX_TIMES && (
                 <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={add}>
                     <Plus />
-                    Add time
+                    {t("jobs.addTime")}
                 </Button>
             )}
             {movedTo !== null && hours.length > 1 && (
                 <span className="basis-full text-xs text-muted-foreground">
-                    Every time starts at :{String(movedTo).padStart(2, "0")} now, since cron has one minute for all of them.
+                    {t("jobs.everyTimeStartsAt")}{String(movedTo).padStart(2, "0")} {t("jobs.nowSinceCronHasOneMinute")}
                 </span>
             )}
         </>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect } from "react";
 import Link from "next/link";
 import { RotateCw, TriangleAlert } from "lucide-react";
@@ -15,6 +16,7 @@ const log = logger.child({ component: "dashboard-error" });
  * other page. The message of an error on the server stays there, its id finds it in the log.
  */
 export default function DashboardError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+    const t = useTranslations();
     useEffect(() => {
         log.error("A page of the dashboard failed", { digest: error.digest }, wrapError(error));
     }, [error]);
@@ -22,21 +24,21 @@ export default function DashboardError({ error, retry }: { error: Error & { dige
     return (
         <PageProblem
             icon={TriangleAlert}
-            title="This page could not be loaded"
-            detail={error.digest ? `Error ID ${error.digest}` : undefined}
+            title={t("common.thisPageCouldNotBeLoaded")}
+            detail={error.digest ? t("common.errorID", { digest: error.digest }) : undefined}
             actions={
                 <>
                     <Button onClick={() => retry()}>
                         <RotateCw />
-                        Try again
+                        {t("common.tryAgain")}
                     </Button>
                     <Button variant="outline" asChild>
-                        <Link href="/dashboard">Go to the overview</Link>
+                        <Link href="/dashboard">{t("common.goToTheOverview")}</Link>
                     </Button>
                 </>
             }
         >
-            Try again. If it keeps failing, the log of DBackup names the cause under the error ID below.
+            {t("common.tryAgainIfItKeepsFailing")}
         </PageProblem>
     );
 }

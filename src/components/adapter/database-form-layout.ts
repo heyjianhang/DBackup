@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type { AdapterDefinition } from "@/lib/adapters/definitions";
 import { PREFIXED_SSH_KEYS } from "@/lib/adapters/ssh-key-convention";
 import { credentialManagedKeys, loginRequired } from "./connection-form-schema";
@@ -67,21 +68,21 @@ function optionKeys(adapter: AdapterDefinition, config: Record<string, unknown>)
     return [...keys, ...unlisted];
 }
 
-function sshDescription(adapterId: string): string {
-    if (adapterId === "mssql") return "DBackup logs in here and reaches SQL Server through it. The backup file comes back the same way.";
-    return `DBackup logs in here and runs ${sshToolOf(adapterId) ?? "the backup"} on this machine.`;
+function sshDescription(adapterId: string, t = english): string {
+    if (adapterId === "mssql") return t("adapter.dBackupLogsInHereAndReaches");
+    return t("adapter.dBackupLogsInHereAndRuns", { value: sshToolOf(adapterId) ?? t("adapter.theBackup") });
 }
 
-function behavior(): SectionLayout {
-    return { id: "behavior", label: "Behavior", keys: [], expects: [] };
+function behavior(t = english): SectionLayout {
+    return { id: "behavior", label: t("common.behavior"), keys: [], expects: [] };
 }
 
-function sqliteLayout(config: Record<string, unknown>): SectionLayout[] {
+function sqliteLayout(config: Record<string, unknown>, t = english): SectionLayout[] {
     const mode = config.mode;
     const connection: SectionLayout = {
         id: "connection",
-        label: "Connection",
-        description: "What to call it and where the database file is.",
+        label: t("common.connection"),
+        description: t("adapter.whatToCallItAndWhere"),
         keys: [NAME_KEY, "mode"],
         expects: [NAME_KEY, "mode"],
     };
@@ -92,27 +93,27 @@ function sqliteLayout(config: Record<string, unknown>): SectionLayout[] {
     const sections = [connection];
     if (mode === "ssh") {
         sections.push(
-            { id: "ssh", label: "SSH server", description: sshDescription("sqlite"), keys: ["host", "port", SSH_LOGIN_KEY], expects: ["host", SSH_LOGIN_KEY] },
-            { id: "file", label: "Database file", description: "Where the file and sqlite3 are on the SSH server.", keys: ["path", "sqliteBinaryPath"], expects: ["path"] },
+            { id: "ssh", label: t("adapter.sSHServer"), description: sshDescription("sqlite", t), keys: ["host", "port", SSH_LOGIN_KEY], expects: ["host", SSH_LOGIN_KEY] },
+            { id: "file", label: t("adapter.databaseFile"), description: t("adapter.whereTheFileAndSqlite3Are"), keys: ["path", "sqliteBinaryPath"], expects: ["path"] },
         );
     }
-    return [...sections, behavior()];
+    return [...sections, behavior(t)];
 }
 
 /** Cloudflare D1 has no server to reach, its connection is an account and a token. */
-function d1Layout(adapter: AdapterDefinition, config: Record<string, unknown>): SectionLayout[] {
+function d1Layout(adapter: AdapterDefinition, config: Record<string, unknown>, t = english): SectionLayout[] {
     const sections: SectionLayout[] = [{
         id: "connection",
-        label: "Connection",
-        description: "The Cloudflare account that holds the D1 databases, and an API token with the permission D1 Edit.",
+        label: t("common.connection"),
+        description: t("adapter.theCloudflareAccountThatHoldsThe"),
         keys: [NAME_KEY, "accountId", LOGIN_KEY],
         expects: [NAME_KEY, "accountId", LOGIN_KEY],
     }];
     const options = optionKeys(adapter, config);
     if (options.length > 0) {
-        sections.push({ id: "options", label: "Options", description: "Only needed when the defaults do not fit.", keys: options, expects: [] });
+        sections.push({ id: "options", label: t("adapter.options"), description: t("adapter.onlyNeededWhenTheDefaultsDo"), keys: options, expects: [] });
     }
-    return [...sections, behavior()];
+    return [...sections, behavior(t)];
 }
 
 /**
@@ -121,9 +122,9 @@ function d1Layout(adapter: AdapterDefinition, config: Record<string, unknown>): 
  * Until a mode is picked, the parts that depend on it are left out and the rest stays, so
  * the list does not jump about more than it has to.
  */
-export function databaseLayout(adapter: AdapterDefinition, config: Record<string, unknown>): SectionLayout[] {
-    if (adapter.id === "sqlite") return sqliteLayout(config);
-    if (adapter.id === "cloudflare-d1") return d1Layout(adapter, config);
+export function databaseLayout(adapter: AdapterDefinition, config: Record<string, unknown>, t = english): SectionLayout[] {
+    if (adapter.id === "sqlite") return sqliteLayout(config, t);
+    if (adapter.id === "cloudflare-d1") return d1Layout(adapter, config, t);
 
     const shape = adapter.configSchema.shape as Record<string, unknown>;
     const hasMode = "connectionMode" in shape;
@@ -133,32 +134,32 @@ export function databaseLayout(adapter: AdapterDefinition, config: Record<string
 
     const connection: SectionLayout = {
         id: "connection",
-        label: "Connection",
+        label: t("common.connection"),
         keys: hasMode ? [NAME_KEY, "connectionMode"] : [NAME_KEY],
         expects: hasMode ? [NAME_KEY, "connectionMode"] : [NAME_KEY],
     };
     if (mode === "direct") {
-        connection.description = "Where the database runs and how DBackup logs in.";
+        connection.description = t("adapter.whereTheDatabaseRunsAndHow");
         connection.keys.push("host", "port", ...login);
         connection.expects.push("host", "port", ...expectedLogin);
     } else {
-        connection.description = "What to call it and how DBackup reaches it.";
+        connection.description = t("adapter.whatToCallItAndHow");
     }
 
     const sections: SectionLayout[] = [connection];
 
     if (mode === "ssh") {
         sections.push(
-            { id: "ssh", label: "SSH server", description: sshDescription(adapter.id), keys: ["sshHost", "sshPort", SSH_LOGIN_KEY], expects: ["sshHost", SSH_LOGIN_KEY] },
-            { id: "database", label: "Database", description: "As seen from the SSH server, usually 127.0.0.1.", keys: ["host", "port", ...login], expects: ["host", "port", ...expectedLogin] },
+            { id: "ssh", label: t("adapter.sSHServer"), description: sshDescription(adapter.id, t), keys: ["sshHost", "sshPort", SSH_LOGIN_KEY], expects: ["sshHost", SSH_LOGIN_KEY] },
+            { id: "database", label: t("common.database"), description: t("adapter.asSeenFromTheSSHServer"), keys: ["host", "port", ...login], expects: ["host", "port", ...expectedLogin] },
         );
     }
 
     if ("databases" in shape) {
         sections.push({
             id: "aliases",
-            label: "Aliases",
-            description: "Firebird cannot list its databases, so give each one a name and its path on the server.",
+            label: t("adapter.aliases"),
+            description: t("adapter.firebirdCannotListItsDatabasesSo"),
             keys: ["databases"],
             expects: ["databases"],
         });
@@ -170,8 +171,8 @@ export function databaseLayout(adapter: AdapterDefinition, config: Record<string
         const transfer = config.fileTransferMode;
         sections.push({
             id: "transfer",
-            label: "Backup file",
-            description: "SQL Server writes the backup file on its own machine. This is how DBackup gets to it.",
+            label: t("adapter.backupFile"),
+            description: t("adapter.sQLServerWritesTheBackupFile"),
             keys: ["backupPath", "fileTransferMode", "localBackupPath", "sshHost", "sshPort", SSH_LOGIN_KEY],
             expects: ["backupPath", ...(transfer === "ssh" ? [SSH_LOGIN_KEY] : transfer === "local" ? ["localBackupPath"] : [])],
         });
@@ -179,8 +180,8 @@ export function databaseLayout(adapter: AdapterDefinition, config: Record<string
 
     const options = optionKeys(adapter, config);
     if (options.length > 0) {
-        sections.push({ id: "options", label: "Options", description: "Only needed when the defaults do not fit.", keys: options, expects: [] });
+        sections.push({ id: "options", label: t("adapter.options"), description: t("adapter.onlyNeededWhenTheDefaultsDo"), keys: options, expects: [] });
     }
 
-    return [...sections, behavior()];
+    return [...sections, behavior(t)];
 }

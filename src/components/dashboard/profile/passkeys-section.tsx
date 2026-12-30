@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Fingerprint, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -57,6 +58,7 @@ function NameDialog({ open, onOpenChange, title, note, tone, confirm, initial, o
     initial: string;
     onSave: (name: string) => Promise<boolean>;
 }) {
+    const t = useTranslations();
     const [name, setName] = useState(initial);
     const [busy, setBusy] = useState(false);
     const id = useId();
@@ -85,7 +87,7 @@ function NameDialog({ open, onOpenChange, title, note, tone, confirm, initial, o
             onSubmit={() => void submit()}
             footer={
                 <>
-                    <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
+                    <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>{t("common.cancel")}</Button>
                     <Button type="submit" disabled={busy || !name.trim()}>
                         {busy && <Loader2 className="animate-spin" />}
                         {confirm}
@@ -94,9 +96,9 @@ function NameDialog({ open, onOpenChange, title, note, tone, confirm, initial, o
             }
         >
             <div className="grid gap-2">
-                <Label htmlFor={id}>Name</Label>
-                <Input id={id} value={name} maxLength={60} placeholder="Like MacBook Pro or YubiKey" autoFocus onChange={(event) => setName(event.target.value)} />
-                <p className="text-xs text-muted-foreground">Where it lives, so you tell your passkeys apart.</p>
+                <Label htmlFor={id}>{t("common.name")}</Label>
+                <Input id={id} value={name} maxLength={60} placeholder={t("profile.likeMacBookProOrYubiKey")} autoFocus onChange={(event) => setName(event.target.value)} />
+                <p className="text-xs text-muted-foreground">{t("profile.whereItLivesSoYouTell")}</p>
             </div>
         </StepDialog>
     );
@@ -118,6 +120,7 @@ interface PasskeysSectionProps {
 
 /** The passkeys of the viewer with Add a passkey, and Rename and Delete on each. */
 export function PasskeysSection({ userId, canManage, canEndFactor, passkeyFactor, hasPassword, passkeys, reload, onFactorChanged }: PasskeysSectionProps) {
+    const t = useTranslations();
     const [adding, setAdding] = useState(false);
     const [renaming, setRenaming] = useState<PasskeyRow | null>(null);
     const [removing, setRemoving] = useState<PasskeyRow | null>(null);
@@ -134,15 +137,15 @@ export function PasskeysSection({ userId, canManage, canEndFactor, passkeyFactor
         try {
             const result = await authClient.passkey.addPasskey({ name });
             if (result?.error) {
-                toast.error(String(result.error.message || "") || "The passkey could not be added.");
+                toast.error(String(result.error.message || "") || t("profile.thePasskeyCouldNotBeAdded"));
                 return false;
             }
-            toast.success("Passkey added");
+            toast.success(t("profile.passkeyAdded"));
             await reload();
             return true;
         } catch (error) {
             log.warn("Adding a passkey failed", {}, wrapError(error));
-            toast.error("The passkey could not be added.");
+            toast.error(t("profile.thePasskeyCouldNotBeAdded"));
             return false;
         }
     };
@@ -152,14 +155,14 @@ export function PasskeysSection({ userId, canManage, canEndFactor, passkeyFactor
         try {
             const result = await authClient.passkey.updatePasskey({ id: renaming.id, name });
             if (result?.error) {
-                toast.error(result.error.message || "The passkey could not be renamed.");
+                toast.error(result.error.message || t("profile.thePasskeyCouldNotBeRenamed"));
                 return false;
             }
             await reload();
             return true;
         } catch (error) {
             log.warn("Renaming a passkey failed", {}, wrapError(error));
-            toast.error("The passkey could not be renamed.");
+            toast.error(t("profile.thePasskeyCouldNotBeRenamed"));
             return false;
         }
     };
@@ -170,22 +173,22 @@ export function PasskeysSection({ userId, canManage, canEndFactor, passkeyFactor
         try {
             const result = await authClient.passkey.deletePasskey({ id: removing.id, ...(asksPassword ? { password } : {}) });
             if (result?.error) {
-                toast.error(result.error.message || "The passkey could not be deleted.");
+                toast.error(result.error.message || t("profile.thePasskeyCouldNotBeDeleted"));
                 return;
             }
-            toast.success("Passkey deleted");
+            toast.success(t("profile.passkeyDeleted"));
             const rest = await reload();
             // Without a passkey none can count as the second factor any more.
             if (rest.length === 0 && passkeyFactor) {
                 const toggled = await togglePasskeyTwoFactor(userId, false, asksPassword ? password : undefined);
                 if (toggled.success) {
-                    toast.info("A passkey no longer counts as the second factor, the last one is gone.");
+                    toast.info(t("profile.aPasskeyNoLongerCountsAs"));
                     onFactorChanged();
                 }
             }
         } catch (error) {
             log.warn("Deleting a passkey failed", {}, wrapError(error));
-            toast.error("The passkey could not be deleted.");
+            toast.error(t("profile.thePasskeyCouldNotBeDeleted"));
         } finally {
             setBusy(false);
             setRemoving(null);
@@ -196,12 +199,12 @@ export function PasskeysSection({ userId, canManage, canEndFactor, passkeyFactor
     return (
         <div data-setting="profile.passkeys" className="overflow-hidden rounded-lg border">
             <div className="flex items-center gap-2 px-4 py-3">
-                <span className="text-sm font-semibold">Passkeys</span>
+                <span className="text-sm font-semibold">{t("profile.passkeys")}</span>
                 {passkeys && <span className="text-xs text-muted-foreground tabular-nums">{passkeys.length}</span>}
                 {canManage && (
                     <Button type="button" tone="create" size="sm" className="ml-auto" onClick={() => setAdding(true)}>
                         <Plus />
-                        Add a passkey
+                        {t("profile.addAPasskey")}
                     </Button>
                 )}
             </div>
@@ -210,7 +213,7 @@ export function PasskeysSection({ userId, canManage, canEndFactor, passkeyFactor
                     <Skeleton className="h-9 w-full" />
                 </div>
             ) : passkeys.length === 0 ? (
-                <p className="border-t px-4 py-3 text-sm text-muted-foreground">No passkey yet. One signs you in with a fingerprint, a face or a security key.</p>
+                <p className="border-t px-4 py-3 text-sm text-muted-foreground">{t("profile.noPasskeyYetOneSignsYou")}</p>
             ) : (
                 <ul className="divide-y border-t">
                     {passkeys.map((passkey) => (
@@ -219,18 +222,18 @@ export function PasskeysSection({ userId, canManage, canEndFactor, passkeyFactor
                                 <Fingerprint className="size-4 text-muted-foreground" />
                             </span>
                             <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium">{passkey.name || "Unnamed passkey"}</p>
+                                <p className="truncate text-sm font-medium">{passkey.name || t("profile.unnamedPasskey")}</p>
                                 <p className="truncate text-xs text-muted-foreground">
-                                    {passkey.backedUp ? "Synced between your devices" : "On one device"}
-                                    {passkey.createdAt && <> · added <DateDisplay date={passkey.createdAt} format="P" /></>}
+                                    {passkey.backedUp ? t("profile.syncedBetweenYourDevices") : t("profile.onOneDevice")}
+                                    {passkey.createdAt && <> {t("profile.added")} <DateDisplay date={passkey.createdAt} format="P" /></>}
                                 </p>
                             </div>
                             {canManage && (
                                 <BackupRowMenu
-                                    name={passkey.name || "Unnamed passkey"}
+                                    name={passkey.name || t("profile.unnamedPasskey")}
                                     groups={[
-                                        { actions: [{ id: "rename", label: "Rename", icon: Pencil, onSelect: () => setRenaming(passkey), tone: "edit" }] },
-                                        { actions: [{ id: "delete", label: "Delete", icon: Trash2, onSelect: () => setRemoving(passkey), tone: "destructive", ...(keepsLast ? { disabled: true, note: "Your group may not turn off your second factor." } : {}) }] },
+                                        { actions: [{ id: "rename", label: t("profile.rename"), icon: Pencil, onSelect: () => setRenaming(passkey), tone: "edit" }] },
+                                        { actions: [{ id: "delete", label: t("common.delete"), icon: Trash2, onSelect: () => setRemoving(passkey), tone: "destructive", ...(keepsLast ? { disabled: true, note: t("profile.yourGroupMayNotTurnOff") } : {}) }] },
                                     ]}
                                 />
                             )}
@@ -239,8 +242,8 @@ export function PasskeysSection({ userId, canManage, canEndFactor, passkeyFactor
                 </ul>
             )}
 
-            <NameDialog open={adding} onOpenChange={setAdding} title="Add a passkey" note="Your browser asks for it next" tone="create" confirm="Add a passkey" initial="" onSave={add} />
-            <NameDialog open={renaming !== null} onOpenChange={(open) => !open && setRenaming(null)} title="Rename the passkey" note={renaming?.name || "Unnamed passkey"} tone="edit" confirm="Save" initial={renaming?.name ?? ""} onSave={rename} />
+            <NameDialog open={adding} onOpenChange={setAdding} title={t("profile.addAPasskey")} note={t("profile.yourBrowserAsksForItNext")} tone="create" confirm={t("profile.addAPasskey")} initial="" onSave={add} />
+            <NameDialog open={renaming !== null} onOpenChange={(open) => !open && setRenaming(null)} title={t("profile.renameThePasskey")} note={renaming?.name || t("profile.unnamedPasskey")} tone="edit" confirm={t("common.save")} initial={renaming?.name ?? ""} onSave={rename} />
             <ConfirmDialog
                 open={removing !== null}
                 onOpenChange={(open) => {
@@ -250,16 +253,16 @@ export function PasskeysSection({ userId, canManage, canEndFactor, passkeyFactor
                 }}
                 icon={Trash2}
                 destructive
-                title="Delete the passkey?"
-                note="It no longer signs you in"
-                description={endsFactor ? "It is your last one, so a passkey no longer counts as the second factor." : undefined}
-                confirmLabel="Delete passkey"
+                title={t("profile.deleteThePasskey")}
+                note={t("profile.itNoLongerSignsYouIn")}
+                description={endsFactor ? t("profile.itIsYourLastOneSo") : undefined}
+                confirmLabel={t("profile.deletePasskey")}
                 isPending={busy}
                 disabled={asksPassword && !password}
                 onConfirm={() => void remove()}
             >
-                {removing && <DialogItemList items={[{ name: removing.name || "Unnamed passkey", icon: Fingerprint }]} />}
-                {asksPassword && <SecretField label="Your password" value={password} onChange={setPassword} autoFocus />}
+                {removing && <DialogItemList items={[{ name: removing.name || t("profile.unnamedPasskey"), icon: Fingerprint }]} />}
+                {asksPassword && <SecretField label={t("profile.yourPassword")} value={password} onChange={setPassword} autoFocus />}
             </ConfirmDialog>
         </div>
     );

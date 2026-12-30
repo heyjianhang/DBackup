@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId } from "react";
 import { Check, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -77,6 +78,7 @@ interface DoneSectionProps {
 
 /** A part done or skipped, in one line with what it made. */
 export function DoneSection({ number, step, value, skipped = false, onChange }: DoneSectionProps) {
+    const t = useTranslations();
     return (
         <section aria-label={step.title} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-4 py-3 text-card-foreground shadow-sm md:px-5">
             <Marker number={number} state={skipped ? "skipped" : "done"} />
@@ -86,7 +88,7 @@ export function DoneSection({ number, step, value, skipped = false, onChange }: 
             </span>
             {onChange && (
                 <Button type="button" variant="ghost" size="sm" onClick={onChange}>
-                    Change
+                    {t("common.change")}
                 </Button>
             )}
         </section>
@@ -95,6 +97,7 @@ export function DoneSection({ number, step, value, skipped = false, onChange }: 
 
 /** A part still to come, dashed, with what it will ask for. One reached before can be opened again. */
 export function TodoSection({ number, step, onOpen }: { number: number; step: SetupStep; onOpen?: () => void }) {
+    const t = useTranslations();
     return (
         <section aria-label={step.title} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-dashed px-4 py-3 md:px-5">
             <Marker number={number} state="todo" />
@@ -102,7 +105,7 @@ export function TodoSection({ number, step, onOpen }: { number: number; step: Se
             <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{step.todo}</span>
             {onOpen && (
                 <Button type="button" variant="ghost" size="sm" onClick={onOpen}>
-                    Open
+                    {t("common.open")}
                 </Button>
             )}
         </section>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { DIALOG_SURFACE } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -31,6 +32,7 @@ interface AddConnectionDialogsProps {
  * form: the list of types first, then the connection form, the same two dialogs as on that page.
  */
 export function AddConnectionDialogs({ open, onOpenChange, type, role, title, onSaved, start = null }: AddConnectionDialogsProps) {
+    const t = useTranslations();
     const [picked, setPicked] = useState<AdapterDefinition | null>(null);
     const adapter = start ?? picked;
     // A type that cannot serve the role is left out, the server would refuse it anyway.
@@ -55,7 +57,7 @@ export function AddConnectionDialogs({ open, onOpenChange, type, role, title, on
                             adapter={adapter}
                             defaultRole={role}
                             lockRole={!!role}
-                            step={start ? undefined : "Step 2 of 2"}
+                            step={start ? undefined : t("adapter.step2Of2")}
                             onBack={() => (start ? close() : setPicked(null))}
                             onSaved={(saved) => {
                                 close();

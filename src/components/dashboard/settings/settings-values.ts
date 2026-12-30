@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type { PartChange } from "./settings-frame";
 
 /**
@@ -15,18 +16,18 @@ export const MAX_RUN_CHOICES = [0, 360, 720, 1440, 2880, 4320, 10080] as const;
 export const SESSION_CHOICES = [3600, 28800, 86400, 259200, 604800, 1209600, 2592000, 7776000] as const;
 
 /** "Never", "30 minutes", "1 hour", "6 hours". */
-export function minutesText(minutes: number): string {
-    if (minutes === 0) return "Never";
-    if (minutes % 60 !== 0) return `${minutes} minutes`;
+export function minutesText(minutes: number, t = english): string {
+    if (minutes === 0) return t("settings.noTimeout");
+    if (minutes % 60 !== 0) return t("settings.minutes", { minutes });
     const hours = minutes / 60;
-    return hours === 1 ? "1 hour" : `${hours} hours`;
+    return hours === 1 ? t("settings.1Hour") : t("settings.hours", { hours });
 }
 
 /** "1 hour", "8 hours", "1 day", "7 days". */
-export function secondsText(seconds: number): string {
-    if (seconds % 86400 === 0) return seconds === 86400 ? "1 day" : `${seconds / 86400} days`;
-    if (seconds % 3600 === 0) return seconds === 3600 ? "1 hour" : `${seconds / 3600} hours`;
-    return `${seconds} seconds`;
+export function secondsText(seconds: number, t = english): string {
+    if (seconds % 86400 === 0) return seconds === 86400 ? t("common.1Day") : t("common.days", { days: seconds / 86400 });
+    if (seconds % 3600 === 0) return seconds === 3600 ? t("settings.1Hour") : t("settings.hours", { hours: seconds / 3600 });
+    return t("settings.seconds", { duration: seconds });
 }
 
 /** The choices of a select, with the saved value among them even when it is none of them. */
@@ -64,22 +65,22 @@ export function offsetLabel(zone: string, at = new Date()): string {
 }
 
 /** "03:00 here is 01:00 UTC.", or that it is UTC itself. */
-export function zoneExample(zone: string, at = new Date()): string {
+export function zoneExample(zone: string, at = new Date(), t = english): string {
     const offset = offsetMinutes(zone, at);
-    if (offset === 0) return "Its clock is the one of UTC.";
+    if (offset === 0) return t("settings.itsClockIsTheOneOf");
     const utc = (((3 * 60 - offset) % 1440) + 1440) % 1440;
     const time = `${String(Math.floor(utc / 60)).padStart(2, "0")}:${String(utc % 60).padStart(2, "0")}`;
-    return `03:00 here is ${time} UTC.`;
+    return t("settings.0300HereIsUTC", { time });
 }
 
 /** The fields that differ between two readings of a part, in its words. */
-export function changesOf<T extends object>(before: T, after: T, fields: { [K in keyof T]?: { label: string; show?: (value: T[K]) => string } }): PartChange[] {
+export function changesOf<T extends object>(before: T, after: T, fields: { [K in keyof T]?: { label: string; show?: (value: T[K]) => string } }, t = english): PartChange[] {
     const changes: PartChange[] = [];
     for (const key of Object.keys(fields) as (keyof T)[]) {
         const field = fields[key];
         if (!field || JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
-        const show = field.show ?? ((value: T[typeof key]) => (typeof value === "boolean" ? (value ? "on" : "off") : String(value)));
-        changes.push({ label: field.label, from: show(before[key]) || "empty", to: show(after[key]) || "empty" });
+        const show = field.show ?? ((value: T[typeof key]) => (typeof value === "boolean" ? (value ? t("settings.enabledValue") : t("settings.disabledValue")) : String(value)));
+        changes.push({ label: field.label, from: show(before[key]) || t("settings.emptyValue"), to: show(after[key]) || t("settings.emptyValue") });
     }
     return changes;
 }

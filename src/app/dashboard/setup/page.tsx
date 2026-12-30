@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getUserPermissions, getViewer } from "@/lib/auth/access-control";
@@ -9,7 +10,10 @@ import { getEncryptionProfiles } from "@/services/backup/encryption-service";
 import { ownBackupReach, quickSetupFits } from "@/services/dashboard/start-page";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Quick Setup" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("nav.setup") };
+}
 
 export default async function SetupPage() {
     const [permissions, viewer] = await Promise.all([getUserPermissions(), getViewer()]);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { HardDrive } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JOIN_END, JOIN_MIDDLE } from "@/components/ui/page-head";
@@ -8,9 +9,10 @@ import { cn } from "@/lib/utils";
 
 /** The numbers and a list, while the Backups page loads them. `joined` fits them under the tabs of the page, see `PageHead`. */
 export function ExplorerSkeleton({ joined = false }: { joined?: boolean }) {
+    const t = useTranslations();
     return (
         <div className={cn("space-y-4", joined ? "md:space-y-0" : "md:space-y-6")} aria-busy="true">
-            <span className="sr-only">Loading the backups</span>
+            <span className="sr-only">{t("backups.loadingTheBackups")}</span>
             <div className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-5", joined && JOIN_MIDDLE)}>
                 {Array.from({ length: 5 }, (_, index) => (
                     <div key={index} className="space-y-2 bg-card px-4 py-3">
@@ -62,19 +64,20 @@ interface BackupsPendingProps {
 
 /** The Backups tab before its list shows: why the backups could not load, that there is none yet, or a skeleton. */
 export function BackupsPending({ error, sharedError, onRetryShared, empty }: BackupsPendingProps) {
-    if (error) return <ExplorerEmpty joined title="The backups could not be loaded">{error}</ExplorerEmpty>;
+    const t = useTranslations();
+    if (error) return <ExplorerEmpty joined title={t("backups.theBackupsCouldNotBeLoaded")}>{error}</ExplorerEmpty>;
     if (sharedError) {
         return (
-            <ExplorerEmpty joined title="The backups shared with you could not be loaded">
+            <ExplorerEmpty joined title={t("backups.theBackupsSharedWithYouCould")}>
                 {sharedError}{" "}
-                <Button variant="link" className="h-auto p-0" onClick={onRetryShared}>Try again</Button>
+                <Button variant="link" className="h-auto p-0" onClick={onRetryShared}>{t("common.tryAgain")}</Button>
             </ExplorerEmpty>
         );
     }
     if (empty) {
         return (
-            <ExplorerEmpty joined title="No backups yet">
-                The backups of the databases shared with you appear here once their provider backed them up, and your own once a job has written to a destination.
+            <ExplorerEmpty joined title={t("backups.noBackupsYet")}>
+                {t("backups.theBackupsOfTheDatabasesShared")}
             </ExplorerEmpty>
         );
     }
@@ -83,13 +86,14 @@ export function BackupsPending({ error, sharedError, onRetryShared, empty }: Bac
 
 /** Holds the place of what needs every backup while they load, or says why they did not. */
 export function RunsPending({ error, onRetry, className }: { error: string | null; onRetry: () => void; className: string }) {
+    const t = useTranslations();
     if (!error) return <Skeleton className={cn("w-full", className)} />;
     return (
         <div className={cn("flex w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-4 text-center text-sm", className)}>
-            <p className="font-medium">The backups could not be loaded</p>
+            <p className="font-medium">{t("backups.theBackupsCouldNotBeLoaded")}</p>
             <p className="text-muted-foreground">
                 {error}{" "}
-                <Button variant="link" className="h-auto p-0" onClick={onRetry}>Try again</Button>
+                <Button variant="link" className="h-auto p-0" onClick={onRetry}>{t("common.tryAgain")}</Button>
             </p>
         </div>
     );

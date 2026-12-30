@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { toast } from "sonner";
 
 /**
@@ -22,10 +23,10 @@ export async function startPreparedArchiveDownload(params: {
     };
     intercept: (response: Response) => Promise<boolean>;
     preparingLabel?: string;
-}): Promise<void> {
+}, t = english): Promise<void> {
     const { destinationId, body, intercept } = params;
     const endpoint = `/api/storage/${destinationId}/restore-files`;
-    const toastId = toast.loading(params.preparingLabel ?? "Preparing download...");
+    const toastId = toast.loading(params.preparingLabel ?? t("backups.preparingDownload"));
 
     try {
         const res = await fetch(endpoint, {
@@ -39,9 +40,9 @@ export async function startPreparedArchiveDownload(params: {
             return;
         }
 
-        const payload = await res.json().catch(() => ({ error: "Download failed" }));
+        const payload = await res.json().catch(() => ({ error: t("common.downloadFailed") }));
         if (!res.ok || !payload?.data?.token) {
-            throw new Error(payload.error || "Download failed");
+            throw new Error(payload.error || t("common.downloadFailed"));
         }
 
         const anchor = document.createElement("a");
@@ -49,7 +50,7 @@ export async function startPreparedArchiveDownload(params: {
         anchor.download = payload.data.fileName;
         anchor.click();
 
-        toast.success("Download started - see your browser downloads for progress", { id: toastId });
+        toast.success(t("backups.downloadStartedSeeYourBrowserDownloads"), { id: toastId });
     } catch (e: unknown) {
         toast.error(e instanceof Error ? e.message : String(e), { id: toastId });
     }

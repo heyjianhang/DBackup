@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useFormContext } from "react-hook-form";
 import type { AdapterDefinition } from "@/lib/adapters/definitions";
 import type { CredentialProfileSummary } from "@/components/settings/credential-profile-dialog";
@@ -51,23 +52,26 @@ export function ConfigField({ adapter, fieldKey, label, description, sshCredenti
 }
 
 /** Host and port side by side, the port narrow since it never needs more than five digits. */
-export function HostPortFields({ adapter, hostKey, portKey, hostLabel = "Host", hostDescription }: {
+export function HostPortFields({ adapter, hostKey, portKey, hostLabel: hostLabelProp, hostDescription }: {
     adapter: AdapterDefinition;
     hostKey: string;
     portKey: string;
     hostLabel?: string;
     hostDescription?: string;
 }) {
+    const t = useTranslations();
+    const hostLabel = hostLabelProp ?? t("adapter.host");
     return (
         <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] items-start gap-3">
             <ConfigField adapter={adapter} fieldKey={hostKey} label={hostLabel} description={hostDescription} />
             {/* The schema calls it "SSH port" or nothing, which the label already says. */}
-            <ConfigField adapter={adapter} fieldKey={portKey} label="Port" description="" />
+            <ConfigField adapter={adapter} fieldKey={portKey} label={t("adapter.port")} description="" />
         </div>
     );
 }
 
 export function NameField({ placeholder }: { placeholder: string }) {
+    const t = useTranslations();
     const { control } = useFormContext();
     return (
         <FormField
@@ -75,7 +79,7 @@ export function NameField({ placeholder }: { placeholder: string }) {
             name="name"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Name</FormLabel>
+                    <FormLabel>{t("common.name")}</FormLabel>
                     <FormControl>
                         <Input placeholder={placeholder} autoComplete="off" {...field} />
                     </FormControl>
@@ -98,6 +102,7 @@ interface LoginProps {
 
 /** The saved login a connection uses, for the slot its adapter declares. Nothing when it has none. */
 export function LoginField({ adapter, slot, value, onChange, label, onSelectedProfile, refreshKey }: LoginProps) {
+    const t = useTranslations();
     const type = slot === "ssh" ? adapter.credentials?.ssh : adapter.credentials?.primary;
     if (!type) return null;
     return (
@@ -106,7 +111,7 @@ export function LoginField({ adapter, slot, value, onChange, label, onSelectedPr
             requiredType={type}
             value={value}
             onChange={onChange}
-            label={label ?? (slot === "ssh" ? "SSH login" : "Login")}
+            label={label ?? (slot === "ssh" ? t("common.sSHLogin") : t("adapter.login"))}
             adapter={adapter}
             // An SSH server always needs a login, the primary slot when the adapter's schema says so.
             required={slot === "ssh" || loginRequired(adapter)}

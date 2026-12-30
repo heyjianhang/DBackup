@@ -86,6 +86,8 @@ A tenant of the MSP can give single databases of a shared server to the customer
 
 ## 🚀 Quick Start
 
+本 Fork 的简体中文版支持 Docker 和 Podman。运行 `./dbackup setup` 打开中文安装向导，或查看[安装与运维说明](ops/README.md)。下方示例使用上游镜像。
+
 ```yaml
 # docker-compose.yml
 services:

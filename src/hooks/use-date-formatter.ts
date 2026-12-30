@@ -1,5 +1,7 @@
 "use client"
 
+import { zhCN } from "date-fns/locale/zh-CN"
+import { useTranslations } from "@/i18n/client"
 import { useCallback } from "react"
 import { useSession } from "@/lib/auth/client"
 import { formatInTimeZone } from "date-fns-tz"
@@ -13,6 +15,7 @@ import { formatInTimeZone } from "date-fns-tz"
  * (P, PP, p, pp, Pp, etc.) to the user's configured formats.
  */
 export function useDateFormatter() {
+  const { locale } = useTranslations()
   const { data: session } = useSession()
 
   // @ts-expect-error - types might not be generated yet
@@ -40,9 +43,9 @@ export function useDateFormatter() {
         usedFormat = timeFormat
       }
 
-      return formatInTimeZone(dateObj, userTimezone, usedFormat)
+      return formatInTimeZone(dateObj, userTimezone, usedFormat, { locale: locale === "zh-CN" ? zhCN : undefined })
     },
-    [userTimezone, dateFormat, timeFormat]
+    [userTimezone, dateFormat, timeFormat, locale]
   )
 
   return { formatDate, timezone: userTimezone as string }

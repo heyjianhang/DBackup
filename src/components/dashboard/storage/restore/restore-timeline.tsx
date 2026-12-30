@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -39,6 +40,7 @@ interface RestoreTimelineProps {
  * another one restores that one instead, without going back to the Backups page.
  */
 export function RestoreTimeline({ file, destinationId, mode }: RestoreTimelineProps) {
+    const t = useTranslations();
     const router = useRouter();
     const { activeTenantId } = useTenantView();
     const { formatDate } = useDateFormatter();
@@ -65,7 +67,7 @@ export function RestoreTimeline({ file, destinationId, mode }: RestoreTimelinePr
 
     const label = (
         <div className="min-w-0">
-            <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Restores the backup of</p>
+            <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("restore.restoresTheBackupOf")}</p>
             <p className="truncate text-sm font-semibold tabular-nums">{Number.isFinite(pickedAt) ? formatDate(new Date(pickedAt), "Pp") : file.name}</p>
         </div>
     );
@@ -77,18 +79,18 @@ export function RestoreTimeline({ file, destinationId, mode }: RestoreTimelinePr
     return (
         <div className="flex min-w-0 items-center gap-3 rounded-xl border bg-card py-1.5 pr-1.5 pl-4">
             {label}
-            <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Older backups" onClick={() => setEnd(end - WINDOW_MS)}>
+            <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label={t("restore.olderBackups")} onClick={() => setEnd(end - WINDOW_MS)}>
                 <ChevronLeft />
             </Button>
             {backups.loading ? (
                 <Skeleton className="h-6 w-full min-w-40 flex-1 md:w-96" />
             ) : (
-                <div className="relative h-10 min-w-40 flex-1 md:w-96" role="group" aria-label="Backups of this job">
+                <div className="relative h-10 min-w-40 flex-1 md:w-96" role="group" aria-label={t("restore.backupsOfThisJob")}>
                     <span className="absolute inset-x-0 top-1/2 h-px bg-border" aria-hidden="true" />
                     {shown.map((run) => {
                         const at = Date.parse(run.createdAt);
                         const picked = normalize(run.path) === current;
-                        const who = startedBy(run.file);
+                        const who = startedBy(run.file, t);
                         const missing = run.copies.some((copy) => copy.state === "missing");
                         return (
                             <Tooltip key={run.path}>
@@ -97,7 +99,7 @@ export function RestoreTimeline({ file, destinationId, mode }: RestoreTimelinePr
                                         type="button"
                                         onClick={() => !picked && open(run)}
                                         aria-current={picked ? "true" : undefined}
-                                        aria-label={`${picked ? "Restoring" : "Restore"} the backup of ${formatDate(new Date(at), "Pp")}`}
+                                        aria-label={t("restore.theBackupOf", { detail: picked ? t("restore.restoring") : t("restore.data"), formatDate: formatDate(new Date(at), "Pp") })}
                                         className={cn(
                                             "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                                             picked ? "size-4 bg-warning ring-4 ring-warning/25" : "size-2 bg-foreground/55 hover:scale-150 hover:bg-foreground",
@@ -108,14 +110,14 @@ export function RestoreTimeline({ file, destinationId, mode }: RestoreTimelinePr
                                 </TooltipTrigger>
                                 <TooltipContent>
                                     <p className="font-medium">{formatDate(new Date(at), "Pp")}</p>
-                                    <p className="text-muted-foreground">{[who?.label, missing ? "a copy is missing" : null, picked ? "the one restored" : "a click restores this one"].filter(Boolean).join(" · ")}</p>
+                                    <p className="text-muted-foreground">{[who?.label, missing ? t("restore.aCopyIsMissing") : null, picked ? t("restore.theOneRestored") : t("restore.aClickRestoresThisOne")].filter(Boolean).join(" · ")}</p>
                                 </TooltipContent>
                             </Tooltip>
                         );
                     })}
                 </div>
             )}
-            <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Newer backups" disabled={end >= Date.now()} onClick={() => setEnd(Math.min(Date.now(), end + WINDOW_MS))}>
+            <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label={t("restore.newerBackups")} disabled={end >= Date.now()} onClick={() => setEnd(Math.min(Date.now(), end + WINDOW_MS))}>
                 <ChevronRight />
             </Button>
         </div>

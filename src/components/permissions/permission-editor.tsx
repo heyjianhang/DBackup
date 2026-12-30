@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { ChevronRight, Lock } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,6 +40,7 @@ interface PermissionEditorProps {
  * on the right. The height stays the same from area to area, so the dialog does not jump.
  */
 export function PermissionEditor({ fields, held, onHeldChange, lockedReason, withNeeds = true, note, changedAreas, areas = PERMISSION_AREAS, readOnly }: PermissionEditorProps) {
+    const t = useTranslations();
     const [active, setActive] = useState(areas[0].id);
     const area = areas.find((entry) => entry.id === active) ?? areas[0];
 
@@ -49,7 +51,7 @@ export function PermissionEditor({ fields, held, onHeldChange, lockedReason, wit
 
                 <div className="px-3 pb-4 md:hidden">
                     <Select value={area.id} onValueChange={setActive}>
-                        <SelectTrigger aria-label="Area" className="w-full">
+                        <SelectTrigger aria-label={t("common.area")} className="w-full">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -63,7 +65,7 @@ export function PermissionEditor({ fields, held, onHeldChange, lockedReason, wit
                 </div>
 
                 <ScrollArea className="hidden min-h-0 flex-1 md:block">
-                    <nav aria-label="Areas" className="space-y-0.5 px-3 pb-3">
+                    <nav aria-label={t("common.areas")} className="space-y-0.5 px-3 pb-3">
                         {areas.map((entry) => {
                             const level = levelOf(entry, held);
                             const on = entry.id === area.id;
@@ -81,7 +83,7 @@ export function PermissionEditor({ fields, held, onHeldChange, lockedReason, wit
                                     )}
                                 >
                                     <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                                    {changedAreas?.has(entry.id) && <span className="size-1.5 shrink-0 rounded-full bg-tone" aria-label="changed" />}
+                                    {changedAreas?.has(entry.id) && <span className="size-1.5 shrink-0 rounded-full bg-tone" aria-label={t("common.changedPlatformGroupEditor")} />}
                                     <span className={cn("shrink-0 text-xs font-normal", level === "none" ? "text-muted-foreground" : "text-foreground")}>{LEVEL_LABELS[level]}</span>
                                     <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                                 </button>
@@ -124,6 +126,7 @@ function toggleAlone(held: ReadonlySet<string>, id: string, on: boolean): Set<st
  * locked. The editor of a group and the one of a platform group both show it.
  */
 export function AreaPane({ area, held, onHeldChange, lockedReason, withNeeds, note, eyebrow, readOnly }: AreaPaneProps) {
+    const t = useTranslations();
     const idBase = useId();
     const level = levelOf(area, held);
     // A permission is locked when it may not be given, or when what it needs may not be.
@@ -149,7 +152,7 @@ export function AreaPane({ area, held, onHeldChange, lockedReason, withNeeds, no
                 <div className="min-w-0 sm:flex-1">
                     <h3 className="text-base font-semibold">{area.label}</h3>
                     <p className="text-xs text-muted-foreground">
-                        {countIn(area, held)} of {area.permissions.length} permissions{level === "custom" && ", picked one by one"}
+                        {countIn(area, held)} {t("common.of")} {area.permissions.length} {t("common.permissions")}{level === "custom" && t("permissions.pickedOneByOne")}
                     </p>
                 </div>
                 <LevelPicker
@@ -182,7 +185,7 @@ export function AreaPane({ area, held, onHeldChange, lockedReason, withNeeds, no
                             <div className="min-w-0">
                                 <Label htmlFor={id} className={cn("text-sm leading-snug font-medium", locked && "text-muted-foreground")}>{permission.label}</Label>
                                 <p className="text-xs text-muted-foreground">{permission.description}</p>
-                                {needs.length > 0 && !locked && <p className="mt-0.5 text-xs text-tone">Needs {listWords(needs)}, which is ticked with it</p>}
+                                {needs.length > 0 && !locked && <p className="mt-0.5 text-xs text-tone">{t("permissions.needs")} {listWords(needs)}{t("permissions.whichIsTickedWithIt")}</p>}
                                 {locked && (
                                     <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                                         <Lock className="size-3 shrink-0" aria-hidden="true" />

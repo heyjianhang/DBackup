@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Download, Play, RotateCcw } from "lucide-react";
@@ -26,13 +28,13 @@ export interface SharedAccess {
 }
 
 /** The line at the foot of the menu of a shared backup: what stays with the provider, or why it only downloads. */
-export function sharedMenuFoot(row: SharedRow): React.ReactNode {
+export function sharedMenuFoot(row: SharedRow, t = english): React.ReactNode {
     const { database } = row;
     const text = database.serverGone
-        ? `${formerLabel(database)}. ${database.providerName} keeps the archive, its dumps still download.`
+        ? t("shared.keepsTheArchiveItsDumpsStill", { formerLabel: formerLabel(database, t), providerName: database.providerName })
         : isFormer(database)
-            ? `${database.databaseName} is no longer yours, its dumps from your time still download.`
-            : `${database.providerName} keeps the archive. Verify, lock and delete stay with them.`;
+            ? t("shared.isNoLongerYoursItsDumps", { databaseName: database.databaseName })
+            : t("shared.keepsTheArchiveVerifyLockAnd", { providerName: database.providerName });
     return (
         <span className="flex items-start gap-2">
             <Building2 className="mt-px size-3.5 shrink-0" aria-hidden="true" />
@@ -48,6 +50,7 @@ export function sharedMenuFoot(row: SharedRow): React.ReactNode {
  * tenant's, or whose server was deleted, only downloads.
  */
 export function useSharedActions({ canDownload, canRestore, canViewHistory, canBackUp, databases, onChanged }: SharedAccess & { databases: SharedDatabase[]; onChanged: () => void }) {
+    const t = useTranslations();
     const router = useRouter();
     const openRun = useMemo(() => (canViewHistory ? (executionId: string) => router.push(runHref(executionId, "shared")) : undefined), [canViewHistory, router]);
     const backups = useBackUpNow({ databases, canBackUp, onChanged, openRun });
@@ -63,15 +66,15 @@ export function useSharedActions({ canDownload, canRestore, canViewHistory, canB
                 toast.error(result.error);
                 return;
             }
-            toast.success(`The download of ${result.data.fileName} starts`);
+            toast.success(t("common.theDownloadOfStarts", { fileName: result.data.fileName }));
             window.location.assign(result.data.url);
         } catch (error: unknown) {
             log.warn("Preparing a shared download failed", { sourceId: row.sourceId }, wrapError(error));
-            toast.error("The backup could not be downloaded.");
+            toast.error(t("common.theBackupCouldNotBeDownloaded"));
         } finally {
             setDownloading(null);
         }
-    }, []);
+    }, [t]);
 
     const restore = async () => {
         if (!restoring) return;
@@ -81,18 +84,18 @@ export function useSharedActions({ canDownload, canRestore, canViewHistory, canB
             if (!result.success) {
                 // A restore refused before it started has a failed run that says why.
                 const refusedRun = "executionId" in result ? result.executionId : undefined;
-                toast.error(result.error, refusedRun && canViewHistory ? { action: { label: "Open the run", onClick: () => router.push(runHref(refusedRun, "shared")) } } : undefined);
+                toast.error(result.error, refusedRun && canViewHistory ? { action: { label: t("common.openTheRun"), onClick: () => router.push(runHref(refusedRun, "shared")) } } : undefined);
                 return;
             }
             const executionId = result.data.executionId;
-            toast.success(restoreStarted(restoring), {
-                description: "It runs in the background.",
-                ...(canViewHistory ? { action: { label: "Open the run", onClick: () => router.push(runHref(executionId, "shared")) } } : {}),
+            toast.success(restoreStarted(restoring, t), {
+                description: t("common.itRunsInTheBackground"),
+                ...(canViewHistory ? { action: { label: t("common.openTheRun"), onClick: () => router.push(runHref(executionId, "shared")) } } : {}),
             });
             setRestoring(null);
         } catch (error: unknown) {
             log.warn("Starting a shared restore failed", { sourceId: restoring.sourceId }, wrapError(error));
-            toast.error("The restore could not be started.");
+            toast.error(t("common.theRestoreCouldNotBeStarted"));
         } finally {
             setPending(false);
         }
@@ -108,24 +111,24 @@ export function useSharedActions({ canDownload, canRestore, canViewHistory, canB
         return [
             ...(restorable(row)
                 ? [{
-                    label: "Restore",
-                    actions: [{ id: "restore", label: `Restore into ${name}`, note: `on ${database.serverName}, nothing else changes`, icon: RotateCcw, onSelect: () => setRestoring(row), tone: "warning" as const }],
+                    label: t("restore.data"),
+                    actions: [{ id: "restore", label: t("shared.restoreInto", { name }), note: t("shared.onNothingElseChanges", { serverName: database.serverName }), icon: RotateCcw, onSelect: () => setRestoring(row), tone: "warning" as const }],
                 }]
                 : []),
             ...(canDownload
                 ? [{
-                    label: "Download",
-                    actions: [{ id: "download", label: "Download the dump", note: `${row.databaseName} alone, unpacked`, icon: Download, onSelect: () => void download(row), disabled: downloading !== null, tone: "neutral" as const }],
+                    label: t("common.download"),
+                    actions: [{ id: "download", label: t("common.downloadTheDump"), note: t("shared.aloneUnpacked", { databaseName: row.databaseName }), icon: Download, onSelect: () => void download(row), disabled: downloading !== null, tone: "neutral" as const }],
                 }]
                 : []),
             ...(backups.offered(database) && database.onDemand
                 ? [{
-                    label: "Back up",
-                    actions: [{ id: "back-up", label: `Back up ${name} now`, note: onDemandLine(database.onDemand), icon: Play, onSelect: () => void backups.backUp(database), disabled: !backups.ready(database), tone: "neutral" as const }],
+                    label: t("backup.action"),
+                    actions: [{ id: "back-up", label: t("shared.backUpNow", { name }), note: onDemandLine(database.onDemand, t), icon: Play, onSelect: () => void backups.backUp(database), disabled: !backups.ready(database), tone: "neutral" as const }],
                 }]
                 : []),
         ];
-    }, [restorable, backups, canDownload, download, downloading]);
+    }, [restorable, backups, canDownload, download, downloading, t]);
 
     const dialogs = restoring ? (
         <SharedRestoreDialog
@@ -139,7 +142,7 @@ export function useSharedActions({ canDownload, canRestore, canViewHistory, canB
 
     return {
         groupsFor,
-        footFor: sharedMenuFoot,
+        footFor: (item: SharedRow) => sharedMenuFoot(item, t),
         download: canDownload ? download : undefined,
         askRestore: (row: SharedRow) => (restorable(row) ? () => setRestoring(row) : undefined),
         downloading,

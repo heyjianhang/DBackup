@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useState } from "react";
 import { KeyRound, LockOpen, Plus } from "lucide-react";
 import { useCan } from "@/components/permissions/permissions-context";
@@ -13,19 +15,19 @@ import { NO_ENCRYPTION, type EncryptionOption } from "./job-form-schema";
 
 const byName = (a: EncryptionOption, b: EncryptionOption) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 
-const NONE: PickEntry = { id: NO_ENCRYPTION, name: "No encryption", meta: "The backups are stored as they are", glyph: LockOpen, editable: false };
+const localizedNone = localized<PickEntry>((t) => ({ id: NO_ENCRYPTION, name: t("jobs.noEncryption"), meta: t("jobs.theBackupsAreStoredAsThey"), glyph: LockOpen, editable: false }));
 
-function usage(key: EncryptionOption): string {
+function usage(key: EncryptionOption, t = english): string {
     const count = key.jobCount ?? 0;
-    if (count === 0) return "Not used yet";
-    return count === 1 ? "Used by 1 job" : `Used by ${count} jobs`;
+    if (count === 0) return t("common.notUsedYet");
+    return count === 1 ? t("common.usedBy1Job") : t("common.usedByJobs", { jobs: count });
 }
 
-function entryOf(key: EncryptionOption): PickEntry {
+function entryOf(key: EncryptionOption, t = english): PickEntry {
     return {
         id: key.id,
         name: key.name,
-        meta: [key.description, usage(key)].filter(Boolean).join(" · "),
+        meta: [key.description, usage(key, t)].filter(Boolean).join(" · "),
         keywords: key.description ? [key.description] : undefined,
     };
 }
@@ -44,6 +46,7 @@ interface EncryptionKeyPickerProps extends Omit<React.ComponentProps<typeof Butt
  * field land on the button, so its label names it.
  */
 export function EncryptionKeyPicker({ keys, value, onChange, className, ...props }: EncryptionKeyPickerProps) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     const [creating, setCreating] = useState(false);
     const [added, setAdded] = useState<EncryptionOption[]>([]);
@@ -63,7 +66,7 @@ export function EncryptionKeyPicker({ keys, value, onChange, className, ...props
                 <PopoverTrigger asChild>
                     <PickTrigger icon={encrypted ? KeyRound : LockOpen} aria-expanded={open} {...props}>
                         <span className={cn("truncate", !current && "text-muted-foreground")}>
-                            {current ? current.name : encrypted ? "Pick a key" : "No encryption"}
+                            {current ? current.name : encrypted ? t("common.pickAKey") : t("jobs.noEncryption")}
                         </span>
                     </PickTrigger>
                 </PopoverTrigger>
@@ -71,25 +74,25 @@ export function EncryptionKeyPicker({ keys, value, onChange, className, ...props
                 <PopoverContent tone="pick" align="start" className="w-(--radix-popover-trigger-width) min-w-80 overflow-hidden p-0">
                     <PickList
                         icon={KeyRound}
-                        title="Pick from the Vault"
-                        note="Encryption keys"
-                        groups={[{ entries: [NONE] }, { heading: "Keys", entries: all.map(entryOf) }]}
+                        title={t("common.pickFromTheVault")}
+                        note={t("common.encryptionKeys")}
+                        groups={[{ entries: [localizedNone(t)] }, { heading: t("common.keys"), entries: all.map((item) => entryOf(item, t)) }]}
                         value={value}
-                        emptyText="Nothing matches."
+                        emptyText={t("common.nothingMatches")}
                         onPick={(id) => {
                             onChange(id);
                             setOpen(false);
                         }}
-                        createLabel="New key"
+                        createLabel={t("common.newKey")}
                         onCreate={canCreate ? startCreating : undefined}
-                        aside={all.length === 0 && <span className="truncate text-xs text-muted-foreground">The Vault holds no key yet</span>}
+                        aside={all.length === 0 && <span className="truncate text-xs text-muted-foreground">{t("jobs.theVaultHoldsNoKeyYet")}</span>}
                     />
                 </PopoverContent>
             </Popover>
             {canCreate && (
                 <Button type="button" variant="outline" onClick={startCreating}>
                     <Plus />
-                    New
+                    {t("restore.new")}
                 </Button>
             )}
 

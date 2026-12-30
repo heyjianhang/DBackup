@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DIALOG_FOOTER, DialogHead, dialogNoteClass } from "@/components/ui/confirm-dialog";
@@ -20,11 +21,12 @@ const CARD = "flex w-full min-w-0 items-center gap-3 rounded-lg border bg-card p
  * a platform group that exists, Platform admin included. The second step is always the editor.
  */
 export function PlatformGroupStart({ groups, onPick }: { groups: PlatformGroupRow[]; onPick: (choice: PlatformGroupStartChoice) => void }) {
+    const t = useTranslations();
     return (
         <>
             <DialogHead tone="create" icon={Plus}>
-                <DialogTitle className="text-base">New platform group</DialogTitle>
-                <DialogDescription className={dialogNoteClass("create")}>Pick what it starts with, every right can change in the next step</DialogDescription>
+                <DialogTitle className="text-base">{t("platform.newPlatformGroup")}</DialogTitle>
+                <DialogDescription className={dialogNoteClass("create")}>{t("platform.pickWhatItStartsWithEvery")}</DialogDescription>
             </DialogHead>
 
             <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-9rem)]">
@@ -34,21 +36,21 @@ export function PlatformGroupStart({ groups, onPick }: { groups: PlatformGroupRo
                             <SlidersHorizontal className="size-4" />
                         </span>
                         <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium">Custom</span>
-                            <span className="block text-xs text-muted-foreground">Starts with no right and nobody in it, you pick every one yourself</span>
+                            <span className="block text-sm font-medium">{t("common.custom")}</span>
+                            <span className="block text-xs text-muted-foreground">{t("platform.startsWithNoRightAndNobody")}</span>
                         </span>
                         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     </button>
 
                     <section className="space-y-2">
-                        <h3 className="text-xs font-medium text-muted-foreground">Copy a platform group</h3>
+                        <h3 className="text-xs font-medium text-muted-foreground">{t("platform.copyAPlatformGroup")}</h3>
                         <div className="space-y-1">
                             {groups.map((group) => (
                                 <button key={group.id} type="button" onClick={() => onPick({ kind: "copy", group })} className={cn(CARD, "border-transparent px-2 py-2")}>
                                     <PlatformGroupTile group={group} />
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate text-sm font-medium">{group.name}</span>
-                                        <span className="block truncate text-xs text-muted-foreground">{group.builtIn ? "Everything, every tenant" : pickerLine(group)}</span>
+                                        <span className="block truncate text-xs text-muted-foreground">{group.builtIn ? t("platform.everythingEveryTenant") : pickerLine(group)}</span>
                                     </span>
                                     <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                 </button>
@@ -59,9 +61,9 @@ export function PlatformGroupStart({ groups, onPick }: { groups: PlatformGroupRo
             </ScrollArea>
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-between gap-3")}>
-                <span className="text-xs text-muted-foreground">Step 1 of 2</span>
+                <span className="text-xs text-muted-foreground">{t("common.step1Of2")}</span>
                 <DialogClose asChild>
-                    <Button variant="outline" size="sm">Cancel</Button>
+                    <Button variant="outline" size="sm">{t("common.cancel")}</Button>
                 </DialogClose>
             </div>
         </>

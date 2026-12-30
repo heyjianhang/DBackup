@@ -1,5 +1,7 @@
 "use client";
 
+import type { Translate } from "@/i18n/translate";
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { ChevronDown, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,8 +37,9 @@ export function DataTableBulkBar<TData>({
     onStart,
     onClearSelection,
 }: DataTableBulkBarProps<TData>) {
+    const t = useTranslations();
     const visibleActions = actions;
-    const labelOf = (action: BulkAction<TData>) => action.label?.(selectedRows) ?? defaultLabel(action, selectedRows.length);
+    const labelOf = (action: BulkAction<TData>) => action.label?.(selectedRows) ?? defaultLabel(action, selectedRows.length, t);
 
     const barActions = visibleActions.filter((action) => action.placement !== "menu");
     const menuGroups = groupMenuActions(visibleActions.filter((action) => action.placement === "menu"));
@@ -45,11 +48,11 @@ export function DataTableBulkBar<TData>({
             {selectedRows.length > 0 && visibleActions.length > 0 && (
                 <div
                     role="toolbar"
-                    aria-label="Actions for the selected rows"
+                    aria-label={t("common.actionsForTheSelectedRows")}
                     className="absolute inset-0 z-10 flex flex-wrap items-center gap-1.5 bg-card px-4 py-3"
                 >
                     <span className="mr-1 inline-flex h-8 items-center rounded-lg bg-muted px-2.5 text-sm font-medium tabular-nums">
-                        {selectedRows.length} selected
+                        {selectedRows.length} {t("common.selected")}
                     </span>
                     {barActions.map((action) => {
                         const Icon = action.icon;
@@ -74,7 +77,7 @@ export function DataTableBulkBar<TData>({
                                     {runningId !== null && menuGroups.some((group) => group.actions.some((action) => action.id === runningId)) && (
                                         <Loader2 className="animate-spin" />
                                     )}
-                                    More
+                                    {t("common.morePasswordsPart")}
                                     <ChevronDown />
                                 </Button>
                             </DropdownMenuTrigger>
@@ -107,7 +110,7 @@ export function DataTableBulkBar<TData>({
                     )}
                     <Button size="sm" variant="ghost" className="ml-auto" disabled={runningId !== null} onClick={onClearSelection}>
                         <X />
-                        Clear
+                        {t("common.clear")}
                     </Button>
                 </div>
             )}
@@ -127,6 +130,6 @@ function groupMenuActions<TData>(actions: BulkAction<TData>[]): { label?: string
 }
 
 /** "Delete 3". Derived from the action's labels so call sites do not repeat the verb. */
-function defaultLabel<TData>(action: BulkAction<TData>, count: number): string {
-    return `${capitalize(action.labels.verb)} ${count}`;
+function defaultLabel<TData>(action: BulkAction<TData>, count: number, t: Translate): string {
+    return `${capitalize(t.schema(action.labels.verb))} ${count}`;
 }

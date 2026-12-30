@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { settingsRoute } from "@/components/dashboard/settings/settings-address";
@@ -11,7 +12,10 @@ import { PlatformSettingsView } from "../platform/settings/platform-settings-vie
 import { firstOf, queryOf, type PageSearchParams } from "../search-params";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Settings" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("nav.settings") };
+}
 
 /**
  * Settings under Administration. With one tenant, every install before tenants, the settings of
@@ -20,9 +24,10 @@ export const metadata: Metadata = { title: "Settings" };
  * An old link to a part of the instance's lands there. All tenants asks for a tenant.
  */
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<PageSearchParams> }) {
+    const t = await getTranslations();
     const params = await searchParams;
     const tenantCount = await tenantService.count();
-    const route = settingsRoute({ several: tenantCount > 1, part: firstOf(params, "part"), tab: firstOf(params, "tab"), query: queryOf(params) });
+    const route = settingsRoute({ several: tenantCount > 1, part: firstOf(params, "part"), tab: firstOf(params, "tab"), query: queryOf(params) }, t);
     if (route.kind === "redirect") redirect(route.to);
     if (route.kind === "platform") return <PlatformSettingsView tenantCount={tenantCount} />;
 
@@ -44,7 +49,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     return (
         <>
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">Settings of {model.tenant.name}</h1>
+            <h1 className="sr-only">{t("settings.settingsOf")} {model.tenant.name}</h1>
             <TenantSettingsClient model={model} />
         </>
     );

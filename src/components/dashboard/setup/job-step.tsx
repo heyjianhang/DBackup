@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDateFormatter } from "@/hooks/use-date-formatter";
 import { DatabaseChecklist } from "@/components/adapter/database-checklist";
-import { jobDefaults, jobSchema, type JobDraft, type JobValues } from "./job-values";
+import { localizedJobSchema, jobDefaults, type JobDraft, type JobValues } from "./job-values";
 import {
     KEEP_COUNT, NOTIFY_ON, SCHEDULES, canPickDatabases, compressesItself, jobRequest, nextRun,
     type SetupJob, type SetupState, type SetupStep,
@@ -21,23 +23,24 @@ import { OpenSection } from "./setup-sections";
 
 /** The schedule cards. Their times are when the scheduler fires, read in the time zone of the user. */
 function useScheduleOptions(schedulerTimezone: string): ModeOption[] {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const at = (schedule: string, format: string) => {
         const next = nextRun(schedule, schedulerTimezone);
         return next ? formatDate(next, format) : "";
     };
     return [
-        { value: "hourly", title: "Every hour", description: "On the hour" },
-        { value: "nightly", title: "Every night", description: `At ${at(SCHEDULES.nightly, "p")}` },
-        { value: "weekly", title: "Every week", description: `${at(SCHEDULES.weekly, "EEEE")} at ${at(SCHEDULES.weekly, "p")}` },
-        { value: "custom", title: "Custom", description: "A cron expression" },
+        { value: "hourly", title: t("common.everyHour"), description: t("setup.onTheHour") },
+        { value: "nightly", title: t("setup.everyNight"), description: t("setup.at", { at: at(SCHEDULES.nightly, "p") }) },
+        { value: "weekly", title: t("setup.everyWeek"), description: t("common.at", { detail: at(SCHEDULES.weekly, "EEEE"), time: at(SCHEDULES.weekly, "p") }) },
+        { value: "custom", title: t("common.custom"), description: t("setup.aCronExpression") },
     ];
 }
 
-const SCOPES: ModeOption[] = [
-    { value: "all", title: "All databases", description: "Also the ones added later" },
-    { value: "some", title: "Some databases", description: "Pick them from the server" },
-];
+const localizedScopes = localized<ModeOption[]>((t) => [
+    { value: "all", title: t("jobs.allDb"), description: t("setup.alsoTheOnesAddedLater") },
+    { value: "some", title: t("jobs.someDb"), description: t("setup.pickThemFromTheServer") },
+]);
 
 interface JobStepProps {
     number: number;
@@ -52,8 +55,9 @@ interface JobStepProps {
 
 /** The job that ties the steps together: its name, when it runs and what goes in. */
 export function JobStep({ number, step, state, draft, onDraftChange, schedulerTimezone, onDone }: JobStepProps) {
+    const t = useTranslations();
     const database = state.database;
-    const form = useForm<JobValues>({ resolver: zodResolver(jobSchema), defaultValues: jobDefaults(database, draft) });
+    const form = useForm<JobValues>({ resolver: zodResolver(localizedJobSchema(t)), defaultValues: jobDefaults(database, draft, t) });
     const scheduleOptions = useScheduleOptions(schedulerTimezone);
     const sourceId = database?.id;
     const adapterId = database?.adapterId;
@@ -81,13 +85,13 @@ export function JobStep({ number, step, state, draft, onDraftChange, schedulerTi
             const res = await fetch("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) });
             const body = await res.json().catch(() => null);
             if (res.ok && typeof body?.id === "string") {
-                toast.success("Backup job created");
+                toast.success(t("setup.backupJobCreated"));
                 onDone({ id: body.id, name: request.name, schedule, notifyOn: values.notifyOn });
                 return;
             }
-            toast.error(body?.error || "The job could not be created.");
+            toast.error(body?.error || t("setup.theJobCouldNotBeCreated"));
         } catch {
-            toast.error("The job could not be created.");
+            toast.error(t("setup.theJobCouldNotBeCreated"));
         }
     });
 
@@ -102,7 +106,7 @@ export function JobStep({ number, step, state, draft, onDraftChange, schedulerTi
                 actions={
                     <Button type="submit" tone="create" disabled={isSubmitting}>
                         {isSubmitting && <Loader2 className="animate-spin" />}
-                        Create the job
+                        {t("setup.createTheJob")}
                     </Button>
                 }
             >
@@ -113,8 +117,8 @@ export function JobStep({ number, step, state, draft, onDraftChange, schedulerTi
                         render={({ field }) => (
                             <FormItem>
                                 <div className="flex items-baseline justify-between gap-3">
-                                    <FormLabel>Name</FormLabel>
-                                    <span className="text-xs text-muted-foreground">Shown in the jobs list</span>
+                                    <FormLabel>{t("common.name")}</FormLabel>
+                                    <span className="text-xs text-muted-foreground">{t("setup.shownInTheJobsList")}</span>
                                 </div>
                                 <FormControl>
                                     <Input autoComplete="off" {...field} />
@@ -129,9 +133,9 @@ export function JobStep({ number, step, state, draft, onDraftChange, schedulerTi
                         name="when"
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>When</FormLabel>
+                                <FormLabel>{t("common.when")}</FormLabel>
                                 <FormControl>
-                                    <ChoiceCards value={field.value} onValueChange={field.onChange} options={scheduleOptions} aria-label="When" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4" />
+                                    <ChoiceCards value={field.value} onValueChange={field.onChange} options={scheduleOptions} aria-label={t("common.when")} className="grid grid-cols-2 gap-2.5 xl:grid-cols-4" />
                                 </FormControl>
                             </FormItem>
                         )}
@@ -142,11 +146,11 @@ export function JobStep({ number, step, state, draft, onDraftChange, schedulerTi
                             name="cron"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Cron expression</FormLabel>
+                                    <FormLabel>{t("common.cronExpression")}</FormLabel>
                                     <FormControl>
                                         <Input placeholder="0 3 * * *" spellCheck={false} autoComplete="off" {...field} />
                                     </FormControl>
-                                    <FormDescription>Minute, hour, day of the month, month and day of the week, in {schedulerTimezone}.</FormDescription>
+                                    <FormDescription>{t("setup.minuteHourDayOfTheMonth")} {schedulerTimezone}.</FormDescription>
                                     <FormMessage />
                                 </FormItem>
                             )}
@@ -160,9 +164,9 @@ export function JobStep({ number, step, state, draft, onDraftChange, schedulerTi
                                 name="scope"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Databases</FormLabel>
+                                        <FormLabel>{t("common.databases")}</FormLabel>
                                         <FormControl>
-                                            <ChoiceCards value={field.value} onValueChange={field.onChange} options={SCOPES} aria-label="Which databases" />
+                                            <ChoiceCards value={field.value} onValueChange={field.onChange} options={localizedScopes(t)} aria-label={t("common.whichDatabases")} />
                                         </FormControl>
                                     </FormItem>
                                 )}
@@ -197,7 +201,7 @@ export function JobStep({ number, step, state, draft, onDraftChange, schedulerTi
                                 name="compression"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Compression</FormLabel>
+                                        <FormLabel>{t("backup.compress")}</FormLabel>
                                         <Select value={field.value} onValueChange={field.onChange}>
                                             <FormControl>
                                                 <SelectTrigger className="w-full">
@@ -205,9 +209,9 @@ export function JobStep({ number, step, state, draft, onDraftChange, schedulerTi
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
-                                                <SelectItem value="NONE">None · fastest</SelectItem>
-                                                <SelectItem value="GZIP">Gzip · small and fast</SelectItem>
-                                                <SelectItem value="BROTLI">Brotli · smallest, slower</SelectItem>
+                                                <SelectItem value="NONE">{t("setup.noneFastest")}</SelectItem>
+                                                <SelectItem value="GZIP">{t("setup.gzipSmallAndFast")}</SelectItem>
+                                                <SelectItem value="BROTLI">{t("setup.brotliSmallestSlower")}</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     </FormItem>
@@ -220,7 +224,7 @@ export function JobStep({ number, step, state, draft, onDraftChange, schedulerTi
                                 name="notifyOn"
                                 render={({ field }) => (
                                     <FormItem className="min-w-0">
-                                        <FormLabel className="block truncate">Tell {state.notification?.name}</FormLabel>
+                                        <FormLabel className="block truncate">{t("setup.tell")} {state.notification?.name}</FormLabel>
                                         <Select value={field.value} onValueChange={field.onChange}>
                                             <FormControl>
                                                 <SelectTrigger className="w-full">
@@ -228,8 +232,8 @@ export function JobStep({ number, step, state, draft, onDraftChange, schedulerTi
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
-                                                <SelectItem value={NOTIFY_ON.failures}>When a run fails</SelectItem>
-                                                <SelectItem value={NOTIFY_ON.always}>After every run</SelectItem>
+                                                <SelectItem value={NOTIFY_ON.failures}>{t("setup.whenARunFails")}</SelectItem>
+                                                <SelectItem value={NOTIFY_ON.always}>{t("common.afterEveryRun")}</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     </FormItem>
@@ -243,13 +247,13 @@ export function JobStep({ number, step, state, draft, onDraftChange, schedulerTi
                         <span>
                             {state.encryption ? (
                                 <>
-                                    Encrypted with <span className="font-medium text-foreground">{state.encryption.name}</span>
+                                    {t("setup.encryptedWith")} <span className="font-medium text-foreground">{state.encryption.name}</span>
                                 </>
                             ) : (
-                                "Not encrypted"
+                                t("common.notEncrypted")
                             )}
-                            {` · keeps the last ${KEEP_COUNT} backups`}
-                            {compressesItself(adapterId) && " · PostgreSQL compresses its own dump"}
+                            {t("setup.keepsTheLastBackups", { COUNT: KEEP_COUNT })}
+                            {compressesItself(adapterId) && t("setup.postgreSQLCompressesItsOwnDump")}
                         </span>
                     </p>
                 </div>

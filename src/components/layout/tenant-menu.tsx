@@ -1,5 +1,7 @@
 "use client"
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { Check, Plus, Settings } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
@@ -10,7 +12,7 @@ import type { TenantSummary } from "@/services/tenant/tenant-summaries"
 import { countLine, healthNote, isHomeTenant, offersAllTenants, searchesTenants, tenantInitials, type HeadTenant } from "./tenant-switch"
 
 /** The value of the entry All tenants, which no name of a tenant can take, since those carry their id. */
-const ALL_VALUE = "All tenants"
+const localizedAllValue = localized((t) => t("common.allTenants"))
 
 /** The value cmdk filters and marks a tenant by, its name for the search and its id to keep it apart. */
 export const tenantValue = (tenant: HeadTenant) => `${tenant.name} ${tenant.id}`
@@ -42,10 +44,11 @@ function RowTile({ children, all = false, logo = null }: { children: React.React
 }
 
 function Picked() {
+    const t = useTranslations();
     return (
         <>
             <Check className="size-4 text-foreground" aria-hidden="true" />
-            <span className="sr-only">, open now</span>
+            <span className="sr-only">{t("layout.openNow")}</span>
         </>
     )
 }
@@ -79,44 +82,45 @@ interface TenantMenuProps {
  * sees the names of their tenants.
  */
 export function TenantMenu(props: TenantMenuProps) {
+    const t = useTranslations();
     const { tenants, activeTenantId, allTenants, isPlatformAdmin, summaries, loading, onPickAll, onPick, onNewTenant, onManage } = props
     const seesTenants = props.canSeeTenants ?? isPlatformAdmin
     const createsTenants = props.canCreateTenants ?? isPlatformAdmin
     const active = tenants.find((tenant) => tenant.id === activeTenantId)
-    const current = allTenants ? ALL_VALUE : active ? tenantValue(active) : undefined
+    const current = allTenants ? localizedAllValue(t) : active ? tenantValue(active) : undefined
     const showAll = offersAllTenants(props.opensAllTenants ?? isPlatformAdmin, tenants.length)
 
     return (
         <Command defaultValue={current} className="bg-transparent">
             {searchesTenants(tenants.length) && (
                 <CommandInput
-                    placeholder="Find a tenant"
-                    aria-label="Find a tenant"
+                    placeholder={t("common.findATenant")}
+                    aria-label={t("common.findATenant")}
                     wrapperClassName="m-0.5 mb-1.5 h-8 rounded-md border border-input px-2 focus-within:border-tone-ring focus-within:ring-2 focus-within:ring-tone-ring/50 dark:bg-input/30"
                     className="h-8 py-0 text-[13px]"
                 />
             )}
             <CommandList scrollClassName="*:data-[slot=scroll-area-viewport]:max-h-[min(22rem,calc(100dvh-14rem))]">
-                <CommandEmpty className="px-4 py-6 text-center text-sm text-muted-foreground">No tenant matches.</CommandEmpty>
+                <CommandEmpty className="px-4 py-6 text-center text-sm text-muted-foreground">{t("common.noTenantMatches")}</CommandEmpty>
                 {showAll && (
                     <CommandGroup className="p-0">
-                        <CommandItem value={ALL_VALUE} keywords={["every", "msp"]} onSelect={onPickAll} className="h-10 gap-2.5 px-2">
-                            <RowTile all>All</RowTile>
+                        <CommandItem value={localizedAllValue(t)} keywords={["every", "msp"]} onSelect={onPickAll} className="h-10 gap-2.5 px-2">
+                            <RowTile all>{t("history.all")}</RowTile>
                             <span className="min-w-0 flex-1 leading-tight">
-                                <span className="block truncate text-[13.5px]">All tenants</span>
-                                <span className="block truncate text-xs text-muted-foreground">the MSP view, every tenant at once</span>
+                                <span className="block truncate text-[13.5px]">{t("common.allTenants")}</span>
+                                <span className="block truncate text-xs text-muted-foreground">{t("layout.theMSPViewEveryTenantAt")}</span>
                             </span>
                             {allTenants && <Picked />}
                         </CommandItem>
                     </CommandGroup>
                 )}
                 {showAll && <CommandSeparator className="my-1" />}
-                <CommandGroup heading="Tenants" className="p-0">
+                <CommandGroup heading={t("common.tenants")} className="p-0">
                     {tenants.map((tenant) => {
                         const summary = summaries?.get(tenant.id)
-                        const note = healthNote(summary?.health)
+                        const note = healthNote(summary?.health, t)
                         const home = seesTenants && isHomeTenant(tenant.id)
-                        const line = [home ? "Home" : null, summary ? countLine(summary) : null].filter(Boolean).join(" · ")
+                        const line = [home ? t("common.home") : null, summary ? countLine(summary, t) : null].filter(Boolean).join(" · ")
                         return (
                             <CommandItem key={tenant.id} value={tenantValue(tenant)} onSelect={() => onPick(tenant)} className="h-10 gap-2.5 px-2">
                                 <RowTile logo={tenant.logo}>{tenantInitials(tenant.name)}</RowTile>
@@ -145,12 +149,12 @@ export function TenantMenu(props: TenantMenuProps) {
                             {createsTenants && (
                                 <CommandItem forceMount value="New tenant" onSelect={onNewTenant} {...toneAttribute("create")} className={cn("h-8 gap-2.25 px-2 text-[13.5px]", TONED_ROW)}>
                                     <Plus className="text-tone" aria-hidden="true" />
-                                    New tenant
+                                    {t("common.newTenant")}
                                 </CommandItem>
                             )}
                             <CommandItem forceMount value="Manage tenants" onSelect={onManage} className="h-8 gap-2.25 px-2 text-[13.5px]">
                                 <Settings aria-hidden="true" />
-                                Manage tenants
+                                {t("common.manageTenants")}
                             </CommandItem>
                         </CommandGroup>
                     </>

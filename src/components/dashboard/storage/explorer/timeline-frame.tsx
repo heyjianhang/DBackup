@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { TimelineFormat } from "./timeline-cells";
@@ -16,8 +18,8 @@ const MIN_COL = 40;
 const GAP = 4;
 /** The padding of the rows on both sides. */
 const PAD = 40;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const localizedMonths = localized((t) => [t("backups.jan"), t("backups.feb"), t("backups.mar"), t("backups.apr"), t("backups.may"), t("backups.jun"), t("backups.jul"), t("backups.aug"), t("backups.sep"), t("backups.oct"), t("backups.nov"), t("backups.dec")]);
+const localizedWeekdays = localized((t) => [t("backups.mo"), t("backups.tu"), t("backups.we"), t("backups.th"), t("backups.fr"), t("backups.sa"), t("backups.su")]);
 
 /** As many day columns as the width has room for, measured whenever it changes. Zero until it is measured. */
 export function useColumns() {
@@ -123,12 +125,13 @@ interface TimelineAxisProps {
 
 /** The row of days: the month on the first day and on the first of a month, the weekday else, and Today. */
 export function TimelineAxis({ days, today, pickedDay, template, format, onPickDay }: TimelineAxisProps) {
+    const t = useTranslations();
     return (
         <div className="relative grid border-b px-5 pb-1.5" style={template}>
             <span />
             {days.map((day, index) => {
                 const { weekday, date, month } = partsOf(day);
-                const top = index === 0 || date === 1 ? MONTHS[month] : WEEKDAYS[weekday];
+                const top = index === 0 || date === 1 ? localizedMonths(t)[month] : localizedWeekdays(t)[weekday];
                 const isToday = day === today;
                 const pickable = onPickDay !== undefined && day <= today;
                 return (
@@ -150,7 +153,7 @@ export function TimelineAxis({ days, today, pickedDay, template, format, onPickD
                         )}
                     >
                         <span className="text-[10px] opacity-75">{top}</span>
-                        {isToday ? "Today" : date}
+                        {isToday ? t("common.todayAssignmentTimeline") : date}
                     </button>
                 );
             })}

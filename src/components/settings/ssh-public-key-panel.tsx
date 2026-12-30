@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Copy, Download } from "lucide-react";
@@ -22,8 +23,9 @@ export function SshPublicKeyPanel({
     /** Base name for the `.pub` download, usually the profile name. */
     fileName?: string;
 }) {
+    const t = useTranslations();
     const copy = () => {
-        void copyToClipboard(publicKey).then((copied) => (copied ? toast.success("Public key copied") : toast.error(COPY_FAILED)));
+        void copyToClipboard(publicKey).then((copied) => (copied ? toast.success(t("settings.publicKeyCopied")) : toast.error(COPY_FAILED)));
     };
 
     const download = () => {
@@ -39,11 +41,11 @@ export function SshPublicKeyPanel({
     return (
         <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-                <Label className="text-xs">Public key</Label>
+                <Label className="text-xs">{t("common.publicKey")}</Label>
                 <div className="flex gap-1">
                     <Button type="button" variant="outline" size="sm" onClick={copy}>
                         <Copy className="mr-2 h-3.5 w-3.5" />
-                        Copy
+                        {t("common.copy")}
                     </Button>
                     <Button type="button" variant="outline" size="sm" onClick={download}>
                         <Download className="mr-2 h-3.5 w-3.5" />
@@ -55,12 +57,11 @@ export function SshPublicKeyPanel({
                 {publicKey}
             </pre>
             <p className="text-xs text-muted-foreground">
-                Add this line to <code className="font-mono">~/.ssh/authorized_keys</code> on the
-                target host.
+                {t("settings.addThisLineTo")} <code className="font-mono">~/.ssh/authorized_keys</code> {t("settings.onTheTargetHost")}
                 {fingerprint && (
                     <>
                         {" "}
-                        Fingerprint <span className="font-mono">{fingerprint}</span>.
+                        {t("settings.fingerprint")} <span className="font-mono">{fingerprint}</span>.
                     </>
                 )}
             </p>

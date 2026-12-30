@@ -1,3 +1,7 @@
+"use client";
+
+import { useTranslations } from "@/i18n/client";
+import { zhCN } from "date-fns/locale/zh-CN";
 import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ArrowUpRight, Minus, TrendingDown, TrendingUp } from "lucide-react";
@@ -85,35 +89,38 @@ function signed(value: string, negative: boolean): string {
 }
 
 function SuccessRateNote({ value, previous }: DashboardKpis["successRate"]) {
-    if (value === null || previous === null) return <Note>No runs in the 30 days before</Note>;
+    const t = useTranslations();
+    if (value === null || previous === null) return <Note>{t("widgets.noRunsInThe30Days")}</Note>;
 
     const diff = Math.round((value - previous) * 10) / 10;
-    if (diff === 0) return <Note icon={<Minus className="size-3.5" aria-hidden="true" />}>Same as the prior 30 days</Note>;
+    if (diff === 0) return <Note icon={<Minus className="size-3.5" aria-hidden="true" />}>{t("widgets.sameAsThePrior30Days")}</Note>;
 
     const Icon = diff > 0 ? TrendingUp : TrendingDown;
     return (
         <Note tone={diff > 0 ? "up" : "down"} icon={<Icon className="size-3.5" aria-hidden="true" />}>
-            {signed(formatPercent(Math.abs(diff)), diff < 0)} vs prior 30 days
+            {signed(formatPercent(Math.abs(diff)), diff < 0)} {t("widgets.vsPrior30Days")}
         </Note>
     );
 }
 
 function WeeklyChange({ change, format, fallback }: { change: number | null; format: (n: number) => string; fallback: string }) {
+    const t = useTranslations();
     if (change === null) return <Note>{fallback}</Note>;
-    if (change === 0) return <Note>No change this week</Note>;
-    return <Note>{signed(format(Math.abs(change)), change < 0)} this week</Note>;
+    if (change === 0) return <Note>{t("widgets.noChangeThisWeek")}</Note>;
+    return <Note>{signed(format(Math.abs(change)), change < 0)} {t("widgets.thisWeek")}</Note>;
 }
 
 /** The four headline numbers, each with its trend over the last days. */
 export function KpiCards({ kpis, historyHref, storageHref }: KpiCardsProps) {
+    const t = useTranslations();
     const { successRate, backupsStored, storageUsed, failedRuns24h } = kpis;
     const [storageValue, storageUnit] = formatBytes(storageUsed.value, 1).split(" ");
-    const destinations = `Across ${backupsStored.destinations} destination${backupsStored.destinations === 1 ? "" : "s"}`;
+    const destinations = t("widgets.acrossDestination", { destinations: backupsStored.destinations, suffix: backupsStored.destinations === 1 ? "" : "s" });
 
     return (
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
             <KpiCard
-                label="Success rate, 30 days"
+                label={t("widgets.successRate30Days")}
                 href={historyHref}
                 value={successRate.value === null ? "-" : formatPercent(successRate.value)}
                 unit={successRate.value === null ? undefined : "%"}
@@ -122,7 +129,7 @@ export function KpiCards({ kpis, historyHref, storageHref }: KpiCardsProps) {
                 trendClassName="text-success"
             />
             <KpiCard
-                label="Backups stored"
+                label={t("widgets.backupsStored")}
                 href={storageHref}
                 value={backupsStored.value.toLocaleString()}
                 note={
@@ -136,7 +143,7 @@ export function KpiCards({ kpis, historyHref, storageHref }: KpiCardsProps) {
                 trendClassName="text-muted-foreground"
             />
             <KpiCard
-                label="Storage used"
+                label={t("widgets.storageUsed")}
                 href={storageHref}
                 value={storageValue}
                 unit={storageUnit}
@@ -151,16 +158,16 @@ export function KpiCards({ kpis, historyHref, storageHref }: KpiCardsProps) {
                 trendClassName="text-muted-foreground"
             />
             <KpiCard
-                label="Failed runs, 24h"
+                label={t("widgets.failedRuns24h")}
                 href={historyHref}
                 value={failedRuns24h.value.toLocaleString()}
-                unit={`of ${failedRuns24h.total.toLocaleString()}`}
+                unit={t("common.ofConnectionStrip", { count: failedRuns24h.total.toLocaleString() })}
                 valueClassName={failedRuns24h.value > 0 ? "text-destructive" : undefined}
                 note={
                     <Note tone={failedRuns24h.value > 0 ? "down" : "muted"}>
                         {failedRuns24h.lastFailureAt
-                            ? `Last failure ${formatDistanceToNowStrict(new Date(failedRuns24h.lastFailureAt), { addSuffix: true })}`
-                            : "No failures on record"}
+                            ? t("widgets.lastFailure", { time: formatDistanceToNowStrict(new Date(failedRuns24h.lastFailureAt), { locale: t.locale === "zh-CN" ? zhCN : undefined, addSuffix: true }) })
+                            : t("widgets.noFailuresOnRecord")}
                     </Note>
                 }
                 trend={failedRuns24h.trend}

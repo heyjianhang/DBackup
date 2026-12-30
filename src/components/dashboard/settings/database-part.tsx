@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Database, Download, FileText, WandSparkles } from "lucide-react";
@@ -48,6 +49,7 @@ function ActionRow({ icon: Icon, title, text, children, setting }: { icon: typeo
 
 /** The size of the database, what Optimize gives back and the download for a platform admin. */
 export function DatabasePart({ info, isPlatformAdmin }: { info: DatabaseInfo | null; isPlatformAdmin: boolean }) {
+    const t = useTranslations();
     const router = useRouter();
     const { readOnly } = useSettingsFrame();
     const [confirm, setConfirm] = useState<"optimize" | "download" | null>(null);
@@ -58,16 +60,16 @@ export function DatabasePart({ info, isPlatformAdmin }: { info: DatabaseInfo | n
         try {
             const result = await vacuumDatabaseAction();
             if (!result.success || !result.data) {
-                toast.error(result.error || "Optimizing the database failed");
+                toast.error(result.error || t("settings.optimizingTheDatabaseFailed"));
                 return;
             }
             const freed = Math.max(0, result.data.beforeBytes - result.data.afterBytes);
-            toast.success(`Database optimized, ${formatBytes(freed)} freed`);
+            toast.success(t("settings.databaseOptimizedFreed", { size: formatBytes(freed) }));
             setConfirm(null);
             router.refresh();
         } catch (error: unknown) {
             log.warn("Optimizing the database failed", {}, wrapError(error));
-            toast.error("Optimizing the database failed");
+            toast.error(t("settings.optimizingTheDatabaseFailed"));
         } finally {
             setPending(false);
         }
@@ -75,11 +77,11 @@ export function DatabasePart({ info, isPlatformAdmin }: { info: DatabaseInfo | n
 
     const download = async () => {
         setPending(true);
-        const toastId = toast.loading("Copying the database");
+        const toastId = toast.loading(t("settings.copyingTheDatabase"));
         try {
             const res = await fetch("/api/settings/database/download", { method: "POST" });
-            const payload = await res.json().catch(() => ({ error: "Download failed" }));
-            if (!res.ok || !payload?.data?.token) throw new Error(payload?.error || "Download failed");
+            const payload = await res.json().catch(() => ({ error: t("common.downloadFailed") }));
+            if (!res.ok || !payload?.data?.token) throw new Error(payload?.error || t("common.downloadFailed"));
 
             // The browser fetches the file itself, so it goes straight to disk instead of into the tab.
             const anchor = document.createElement("a");
@@ -87,7 +89,7 @@ export function DatabasePart({ info, isPlatformAdmin }: { info: DatabaseInfo | n
             anchor.download = payload.data.fileName;
             anchor.click();
 
-            toast.success("The download started, your browser shows how far it is", { id: toastId });
+            toast.success(t("settings.theDownloadStartedYourBrowserShows"), { id: toastId });
             setConfirm(null);
         } catch (error: unknown) {
             toast.error(error instanceof Error ? error.message : String(error), { id: toastId });
@@ -102,10 +104,10 @@ export function DatabasePart({ info, isPlatformAdmin }: { info: DatabaseInfo | n
             {info ? (
                 <div className="space-y-3">
                     <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
-                        <Stat label="Size" value={formatBytes(info.totalBytes, 1)} note={info.walBytes > 0 ? `incl. ${formatBytes(info.walBytes, 1)} write-ahead log` : "one file"} />
-                        <Stat label="Reclaimable" value={reclaimable > 0 ? formatBytes(reclaimable, 1) : "0 MB"} note={reclaimable > 0 ? "Optimize frees it" : "nothing to free"} warn={reclaimable > 0} />
-                        <Stat label="Free disk space" value={info.freeDiskBytes !== null ? formatBytes(info.freeDiskBytes, 0) : "Unknown"} note="where the database lies" />
-                        <Stat label="Journal" value={info.journalMode.toUpperCase()} note={info.journalMode.toLowerCase() === "wal" ? "readers never wait for the writer" : "one writer at a time"} />
+                        <Stat label={t("history.size")} value={formatBytes(info.totalBytes, 1)} note={info.walBytes > 0 ? t("settings.inclWriteAheadLog", { size: formatBytes(info.walBytes, 1) }) : t("settings.oneFile")} />
+                        <Stat label={t("settings.reclaimable")} value={reclaimable > 0 ? formatBytes(reclaimable, 1) : "0 MB"} note={reclaimable > 0 ? t("settings.optimizeFreesIt") : t("settings.nothingToFree")} warn={reclaimable > 0} />
+                        <Stat label={t("settings.freeDiskSpace")} value={info.freeDiskBytes !== null ? formatBytes(info.freeDiskBytes, 0) : "Unknown"} note={t("settings.whereTheDatabaseLies")} />
+                        <Stat label={t("settings.journal")} value={info.journalMode.toUpperCase()} note={info.journalMode.toLowerCase() === "wal" ? t("settings.readersNeverWaitForTheWriter") : t("settings.oneWriterAtATime")} />
                     </div>
                     <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                         <FileText className="size-3.5 shrink-0" aria-hidden="true" />
@@ -115,7 +117,7 @@ export function DatabasePart({ info, isPlatformAdmin }: { info: DatabaseInfo | n
                 </div>
             ) : (
                 <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-                    The file system does not tell the size of the database right now.
+                    {t("settings.theFileSystemDoesNotTell")}
                 </p>
             )}
 
@@ -123,24 +125,24 @@ export function DatabasePart({ info, isPlatformAdmin }: { info: DatabaseInfo | n
                 <ActionRow
                     icon={WandSparkles}
                     setting="database.optimize"
-                    title="Optimize"
-                    text={`Rebuilds the file without its unused space${reclaimable > 0 ? ` and frees about ${formatBytes(reclaimable, 1)}` : ""}. DBackup pauses for a moment. The system task Optimize the database does this once a month by itself.`}
+                    title={t("settings.optimize")}
+                    text={t("settings.rebuildsTheFileWithoutItsUnused", { detail: reclaimable > 0 ? t("settings.andFreesAbout", { size: formatBytes(reclaimable, 1) }) : "" })}
                 >
                     <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => setConfirm("optimize")} disabled={readOnly || !info}>
                         <WandSparkles />
-                        Optimize
+                        {t("settings.optimize")}
                     </Button>
                 </ActionRow>
                 <ActionRow
                     icon={Download}
                     setting="database.download"
-                    title="Download the database"
-                    text="Holds every password hash, session and stored login. Only a platform admin downloads it, and the audit log keeps who did."
+                    title={t("settings.downloadTheDatabase")}
+                    text={t("settings.holdsEveryPasswordHashSessionAnd")}
                 >
                     {isPlatformAdmin && (
                         <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => setConfirm("download")}>
                             <Download />
-                            Download
+                            {t("common.download")}
                         </Button>
                     )}
                 </ActionRow>
@@ -149,24 +151,24 @@ export function DatabasePart({ info, isPlatformAdmin }: { info: DatabaseInfo | n
             <ConfirmDialog
                 open={confirm === "optimize"}
                 onOpenChange={(open) => !open && setConfirm(null)}
-                title="Optimize the database?"
-                note="DBackup pauses for a moment"
-                description={`It rebuilds the database file without its unused space${reclaimable > 0 ? ` and frees about ${formatBytes(reclaimable, 1)}` : ""}. Runs that are queued wait until it is done, and it is refused while a backup or restore runs.`}
+                title={t("settings.optimizeTheDatabase")}
+                note={t("settings.dBackupPausesForAMoment")}
+                description={t("settings.itRebuildsTheDatabaseFileWithout", { detail: reclaimable > 0 ? t("settings.andFreesAbout", { size: formatBytes(reclaimable, 1) }) : "" })}
                 icon={WandSparkles}
                 tone="warning"
-                confirmLabel="Optimize"
+                confirmLabel={t("settings.optimize")}
                 isPending={pending}
                 onConfirm={() => void optimize()}
             />
             <ConfirmDialog
                 open={confirm === "download"}
                 onOpenChange={(open) => !open && setConfirm(null)}
-                title="Download the database?"
-                note="Treat the file like a password"
-                description="It holds every user with their password hash, the open sessions, the hashes of the API keys and every stored login. The logins stay encrypted with the ENCRYPTION_KEY of this instance, the sessions do not. The audit log keeps the download."
+                title={t("settings.downloadTheDatabaseDatabasePart")}
+                note={t("settings.treatTheFileLikeAPassword")}
+                description={t("settings.itHoldsEveryUserWithTheir")}
                 icon={Download}
                 tone="warning"
-                confirmLabel="Download"
+                confirmLabel={t("common.download")}
                 isPending={pending}
                 onConfirm={() => void download()}
             />

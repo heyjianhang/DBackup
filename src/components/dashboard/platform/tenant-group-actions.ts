@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { ArrowRightLeft, Copy, Eye, Pencil, Trash } from "lucide-react";
 import type { BackupActionGroup } from "@/components/dashboard/storage/explorer/backup-actions";
 import type { GroupRow } from "@/services/user/groups-types";
@@ -17,25 +18,25 @@ export interface TenantGroupHandlers {
  * the right click. A group for tenants is edited or viewed, duplicated and deleted here, the
  * built-in Admin never changes, and the own group of a tenant opens in its tenant, where it changes.
  */
-export function tenantGroupActions(group: GroupRow, handlers: TenantGroupHandlers, editable: boolean): BackupActionGroup[] {
+export function tenantGroupActions(group: GroupRow, handlers: TenantGroupHandlers, editable: boolean, t = english): BackupActionGroup[] {
     const { onOpen, onDuplicate, onDelete, onOpenInTenant } = handlers;
     if (isBuiltInRow(group)) {
         // Only someone who manages the groups for tenants is told why Admin stays as it is.
         return onDelete ? [
-            { label: "Manage", actions: [{ id: "edit", label: "Edit", icon: Pencil, onSelect: () => undefined, disabled: true, note: "Built in, never changes", tone: "edit" }] },
-            { actions: [{ id: "delete", label: "Delete", icon: Trash, onSelect: () => undefined, disabled: true, note: "Every tenant keeps its Admin", tone: "destructive" }] },
+            { label: t("common.manage"), actions: [{ id: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => undefined, disabled: true, note: t("platform.builtInNeverChanges"), tone: "edit" }] },
+            { actions: [{ id: "delete", label: t("common.delete"), icon: Trash, onSelect: () => undefined, disabled: true, note: t("platform.everyTenantKeepsItsAdmin"), tone: "destructive" }] },
         ] : [];
     }
     if (isTemplateRow(group)) {
         const open = editable
-            ? { id: "edit", label: "Edit", icon: Pencil, onSelect: () => onOpen(group), tone: "edit" as const }
-            : { id: "view", label: "View", icon: Eye, onSelect: () => onOpen(group), tone: "neutral" as const };
+            ? { id: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => onOpen(group), tone: "edit" as const }
+            : { id: "view", label: t("common.view"), icon: Eye, onSelect: () => onOpen(group), tone: "neutral" as const };
         return [
-            { label: "Manage", actions: [open, ...(onDuplicate ? [{ id: "duplicate", label: "Duplicate", icon: Copy, onSelect: () => onDuplicate(group), tone: "create" as const }] : [])] },
-            ...(onDelete && editable ? [{ actions: [{ id: "delete", label: "Delete", icon: Trash, onSelect: () => onDelete(group), tone: "destructive" as const }] }] : []),
+            { label: t("common.manage"), actions: [open, ...(onDuplicate ? [{ id: "duplicate", label: t("common.duplicate"), icon: Copy, onSelect: () => onDuplicate(group), tone: "create" as const }] : [])] },
+            ...(onDelete && editable ? [{ actions: [{ id: "delete", label: t("common.delete"), icon: Trash, onSelect: () => onDelete(group), tone: "destructive" as const }] }] : []),
         ];
     }
     return onOpenInTenant
-        ? [{ actions: [{ id: "open-in-tenant", label: "Open in its tenant", icon: ArrowRightLeft, onSelect: () => onOpenInTenant(group), note: "Its tenant changes it", tone: "neutral" }] }]
+        ? [{ actions: [{ id: "open-in-tenant", label: t("platform.openInItsTenant"), icon: ArrowRightLeft, onSelect: () => onOpenInTenant(group), note: t("platform.itsTenantChangesIt"), tone: "neutral" }] }]
         : [];
 }

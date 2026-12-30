@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { CheckCircle2, ChevronDown, CircleAlert, DatabaseBackup, Loader2, Play, Plus, TriangleAlert } from "lucide-react";
@@ -47,30 +49,31 @@ interface StatusBannerProps {
 }
 
 /** "Skyfay Hosting", "A and B". */
-function names(list: string[]): string {
+function names(list: string[], t = english): string {
     if (list.length <= 1) return list[0] ?? "";
-    return `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+    return t("common.andConnectionDeleteDialog", { value: list.slice(0, -1).join(", "), value2: list[list.length - 1] });
 }
 
-const plural = (count: number, noun: string) => `${count.toLocaleString()} ${count === 1 ? noun : `${noun}s`}`;
+const plural = (count: number, noun: string, t = english) => t.count(count, noun);
 
 /** "has failed 2 of its last 12 runs", or the partial equivalent. */
-function outcomeText(state: Unhealthy, job: UnhealthyJob): string {
+function outcomeText(state: Unhealthy, job: UnhealthyJob, t = english): string {
     if (state === "degraded") {
-        return job.badRuns > 1 ? `finished partially in ${job.badRuns} of its last ${job.recentRuns} runs` : "finished partially";
+        return job.badRuns > 1 ? t("widgets.finishedPartiallyInOfItsLast", { badRuns: job.badRuns, recentRuns: job.recentRuns }) : t("widgets.finishedPartially");
     }
-    return job.badRuns > 1 ? `has failed ${job.badRuns} of its last ${job.recentRuns} runs` : "failed its last run";
+    return job.badRuns > 1 ? t("widgets.hasFailedOfItsLastRuns", { badRuns: job.badRuns, recentRuns: job.recentRuns }) : t("widgets.failedItsLastRun");
 }
 
 function LastClean({ job }: { job: UnhealthyJob }) {
-    return job.lastSuccessAt ? <>Last clean run <RelativeTime date={job.lastSuccessAt} />.</> : <>No clean run on record.</>;
+    const t = useTranslations();
+    return job.lastSuccessAt ? <>{t("widgets.lastCleanRun")} <RelativeTime date={job.lastSuccessAt} />.</> : <>{t("widgets.noCleanRunOnRecord")}</>;
 }
 
 /** The job names on the folded banner, like "postgres-nightly, files and 2 more". */
-function namesList(jobs: UnhealthyJob[]): string {
+function namesList(jobs: UnhealthyJob[], t = english): string {
     const names = jobs.map((job) => job.jobName);
     if (names.length <= LISTED_JOBS) return names.join(", ");
-    return `${names.slice(0, LISTED_JOBS).join(", ")} and ${names.length - LISTED_JOBS} more`;
+    return t("common.andMore", { shown: names.slice(0, LISTED_JOBS).join(", "), value: names.length - LISTED_JOBS });
 }
 
 interface JobActionsProps {
@@ -84,12 +87,13 @@ interface JobActionsProps {
 }
 
 function JobActions({ job, canViewHistory, canExecute, runJob, startingJobId, primary }: JobActionsProps) {
+    const t = useTranslations();
     if (!canViewHistory && !canExecute) return null;
     return (
         <div className="flex shrink-0 gap-2">
             {canViewHistory && (
                 <Button asChild variant="outline" size="sm" className="flex-1 sm:flex-none">
-                    <Link href={runHref(job.executionId, "overview")}>View logs</Link>
+                    <Link href={runHref(job.executionId, "overview")}>{t("widgets.viewLogs")}</Link>
                 </Button>
             )}
             {canExecute && (
@@ -101,7 +105,7 @@ function JobActions({ job, canViewHistory, canExecute, runJob, startingJobId, pr
                     onClick={() => runJob(job.jobId, job.jobName)}
                 >
                     {startingJobId === job.jobId ? <Loader2 className="animate-spin" /> : <Play />}
-                    Run now
+                    {t("job.trigger")}
                 </Button>
             )}
         </div>
@@ -110,13 +114,14 @@ function JobActions({ job, canViewHistory, canExecute, runJob, startingJobId, pr
 
 /** The banner at the top of the dashboard: all good, or which jobs need attention and why. */
 export function StatusBanner({ health, canExecute, canViewHistory, canManageJobs, ownJobs = true, provided = null, canViewBackups = false }: StatusBannerProps) {
+    const t = useTranslations();
     const { runJob, startingJobId } = useRunJob("overview");
     // In All tenants the jobs of every tenant count, so a job is named with its tenant.
     const { allTenants, platformName } = useTenantView();
     const tenantName = useTenantName();
     const jobLabel = (job: UnhealthyJob) => {
         const tenant = allTenants ? tenantName(job.tenantId) : null;
-        return tenant ? `${job.jobName} in ${tenant}` : job.jobName;
+        return tenant ? t("common.inRetentionColumns", { count: job.jobName, count2: tenant }) : job.jobName;
     };
     // A problem banner starts folded to two lines, the errors and actions sit behind the toggle.
     // It stays open through auto refreshes while the page is open, but every visit starts folded.
@@ -134,43 +139,43 @@ export function StatusBanner({ health, canExecute, canViewHistory, canManageJobs
     let details: React.ReactNode = null;
 
     if (providedOnly && provided) {
-        title = `${names(provided.providers)} ${provided.providers.length === 1 ? "backs" : "back"} up your databases`;
-        body = <p className="text-sm text-muted-foreground">{plural(provided.databases, "database")} on {plural(provided.servers, "server")}. Their backups are under Backups.</p>;
+        title = t("widgets.upYourDatabases", { names: names(provided.providers, t), inflection: provided.providers.length === 1 ? "backs" : "back" });
+        body = <p className="text-sm text-muted-foreground">{plural(provided.databases, "database", t)} {t("common.on")} {plural(provided.servers, "server", t)}{t("widgets.theirBackupsAreUnderBackups")}</p>;
         if (canViewBackups) {
             actions = (
                 <Button asChild variant="outline" size="sm" className="w-full sm:w-auto">
-                    <Link href="/dashboard/backups">Show the backups</Link>
+                    <Link href="/dashboard/backups">{t("widgets.showTheBackups")}</Link>
                 </Button>
             );
         }
     } else if (providedOnly) {
-        title = "Nothing backed up yet";
-        body = <p className="text-sm text-muted-foreground">{platformName ?? "The platform"} sets up what this tenant backs up.</p>;
+        title = t("widgets.nothingBackedUpYet");
+        body = <p className="text-sm text-muted-foreground">{platformName ?? t("common.thePlatformDatabaseExplorer")} {t("widgets.setsUpWhatThisTenantBacks")}</p>;
     } else if (health.state === "empty") {
-        title = "No backup jobs yet";
-        body = <p className="text-sm text-muted-foreground">Create a job to start backing up your databases.</p>;
+        title = t("common.noBackupJobsYet");
+        body = <p className="text-sm text-muted-foreground">{t("widgets.createAJobToStartBacking")}</p>;
         if (canManageJobs) {
             actions = (
                 <Button tone="create" asChild size="sm">
-                    <Link href="/dashboard/jobs">Create job</Link>
+                    <Link href="/dashboard/jobs">{t("job.create")}</Link>
                 </Button>
             );
         }
     } else if (health.state === "healthy") {
-        title = "All backups healthy";
+        title = t("widgets.allBackupsHealthy");
         const { lastRunAt, nextRun } = health;
         const nextIsToday = nextRun && new Date(nextRun.at).getTime() - Date.now() < DAY_MS;
         body = (
             <p className="text-sm text-muted-foreground">
-                {lastRunAt ? <>Last run <RelativeTime date={lastRunAt} />. </> : "No finished runs yet. "}
+                {lastRunAt ? <>{t("common.lastRun")} <RelativeTime date={lastRunAt} />. </> : t("widgets.noFinishedRunsYet")}
                 {nextRun ? (
                     <>
-                        Next scheduled run is <span className="font-medium text-foreground">{nextRun.jobName}</span>
-                        {allTenants && tenantName(nextRun.tenantId) && <> in {tenantName(nextRun.tenantId)}</>} at{" "}
+                        {t("widgets.nextScheduledRunIs")} <span className="font-medium text-foreground">{nextRun.jobName}</span>
+                        {allTenants && tenantName(nextRun.tenantId) && <> {t("common.in")} {tenantName(nextRun.tenantId)}</>} {t("common.atScheduleSummary")}{" "}
                         <DateDisplay date={nextRun.at} format={nextIsToday ? "p" : "Pp"} />.
                     </>
                 ) : (
-                    "Nothing is scheduled."
+                    t("widgets.nothingIsScheduled")
                 )}
             </p>
         );
@@ -185,20 +190,20 @@ export function StatusBanner({ health, canExecute, canViewHistory, canManageJobs
                 aria-expanded={expanded}
                 aria-controls={detailsId}
             >
-                {expanded ? "Hide details" : "Show details"}
+                {expanded ? t("common.hideDetails") : t("common.showDetails")}
                 <ChevronDown className={cn("transition-transform", expanded && "rotate-180")} />
             </Button>
         );
 
         if (health.jobs.length === 1) {
             const [job] = health.jobs;
-            title = `${jobLabel(job)} ${outcomeText(state, job)}`;
+            title = `${jobLabel(job)} ${outcomeText(state, job, t)}`;
             body = <p className="text-sm text-muted-foreground"><LastClean job={job} /></p>;
             if (expanded) {
                 details = (
                     <div className="flex flex-col gap-2 border-t border-border/60 pt-2.5 sm:flex-row sm:items-center sm:gap-4">
                         <p className="min-w-0 flex-1 text-sm wrap-anywhere text-muted-foreground">
-                            {job.error ?? "No error message was recorded for this run."}
+                            {job.error ?? t("widgets.noErrorMessageWasRecordedFor")}
                         </p>
                         <JobActions job={job} {...actionProps} primary />
                     </div>
@@ -207,8 +212,8 @@ export function StatusBanner({ health, canExecute, canViewHistory, canManageJobs
         } else {
             const listed = health.jobs.slice(0, LISTED_JOBS);
             const more = health.jobs.length - listed.length;
-            title = state === "failing" ? `${health.jobs.length} jobs are failing` : `${health.jobs.length} jobs finished partially`;
-            body = <p className="truncate text-sm text-muted-foreground">{namesList(health.jobs)}</p>;
+            title = state === "failing" ? t("widgets.jobsAreFailing", { count: health.jobs.length }) : t("widgets.jobsFinishedPartially", { count: health.jobs.length });
+            body = <p className="truncate text-sm text-muted-foreground">{namesList(health.jobs, t)}</p>;
             if (expanded) {
                 details = (
                     <>
@@ -218,7 +223,7 @@ export function StatusBanner({ health, canExecute, canViewHistory, canManageJobs
                                     <div className="min-w-0 flex-1 space-y-0.5">
                                         <p className="text-sm">
                                             <span className="font-medium">{jobLabel(job)}</span>{" "}
-                                            <span className="text-muted-foreground">{outcomeText(state, job)}</span>
+                                            <span className="text-muted-foreground">{outcomeText(state, job, t)}</span>
                                         </p>
                                         {job.error && <p className="line-clamp-1 text-xs wrap-anywhere text-muted-foreground">{job.error}</p>}
                                         <p className="text-xs text-muted-foreground"><LastClean job={job} /></p>
@@ -229,11 +234,11 @@ export function StatusBanner({ health, canExecute, canViewHistory, canManageJobs
                         </ul>
                         {more > 0 && (
                             <p className="pt-2.5 text-sm text-muted-foreground">
-                                And {more} more
+                                {t("widgets.moreItems", { count: more })}
                                 {canViewHistory && (
                                     <>
-                                        {" in "}
-                                        <Link href="/dashboard/history" className="underline underline-offset-4 hover:text-foreground">History</Link>
+                                        {t("widgets.in")}
+                                        <Link href="/dashboard/history" className="underline underline-offset-4 hover:text-foreground">{t("nav.history")}</Link>
                                     </>
                                 )}
                                 .

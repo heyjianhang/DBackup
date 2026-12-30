@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { LanguageSwitch } from "./language-switch";
 import { useState } from "react";
 import { Icon } from "@iconify/react";
 import githubIcon from "@iconify-icons/simple-icons/github";
@@ -51,37 +53,39 @@ interface HeaderLinksProps {
  * look of the dialogs with how to get it.
  */
 export function HeaderLinks({ updateAvailable = false, currentVersion, latestVersion, onSearch }: HeaderLinksProps) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
-    const latest = latestVersion ? (latestVersion.startsWith("v") ? latestVersion : `v${latestVersion}`) : "A new version";
+    const latest = latestVersion ? (latestVersion.startsWith("v") ? latestVersion : `v${latestVersion}`) : t("common.aNewVersion");
 
     return (
         <div className="inline-flex h-9 items-center rounded-lg bg-muted p-0.75">
             {onSearch && (
-                <button type="button" onClick={onSearch} aria-label="Search" className={cn(SEGMENT, "lg:hidden")}>
+                <button type="button" onClick={onSearch} aria-label={t("common.searchGlobalSearch")} className={cn(SEGMENT, "lg:hidden")}>
                     <Search aria-hidden="true" />
                 </button>
             )}
-            <LinkSegment href={GUIDES_URL} label="Guides">
+            <LanguageSwitch />
+            <LinkSegment href={GUIDES_URL} label={t("common.guides")}>
                 <BookOpen aria-hidden="true" />
             </LinkSegment>
-            <LinkSegment href={GITHUB_URL} label="DBackup on GitHub">
+            <LinkSegment href={GITHUB_URL} label={t("common.dBackupOnGitHub")}>
                 <Icon icon={githubIcon} aria-hidden="true" />
             </LinkSegment>
             {updateAvailable && (
                 <Popover open={open} onOpenChange={setOpen}>
                     <PopoverTrigger asChild>
-                        <button type="button" aria-label={`${latest} is out`} {...toneAttribute("create")} className={cn(SEGMENT, "relative text-tone hover:text-tone", open && SEGMENT_ON)}>
+                        <button type="button" aria-label={t("layout.isOut", { latest })} {...toneAttribute("create")} className={cn(SEGMENT, "relative text-tone hover:text-tone", open && SEGMENT_ON)}>
                             <CircleArrowUp aria-hidden="true" />
                             <span className="absolute top-1 right-1.5 size-1.75 rounded-full bg-tone ring-2 ring-muted" aria-hidden="true" />
                         </button>
                     </PopoverTrigger>
                     <PopoverContent tone="create" align="end" className="w-100 overflow-hidden bg-card p-0">
                         <DialogHead tone="create" icon={CircleArrowUp} className="px-4 py-3">
-                            <p className="text-sm font-semibold">DBackup {latest} is out</p>
-                            <p className={dialogNoteClass("create")}>{currentVersion ? `You run v${currentVersion}` : "A newer version than this one"}</p>
+                            <p className="text-sm font-semibold">DBackup {latest} {t("layout.isOutHeaderLinks")}</p>
+                            <p className={dialogNoteClass("create")}>{currentVersion ? t("layout.youRunV", { currentVersion }) : t("layout.aNewerVersionThanThisOne")}</p>
                         </DialogHead>
                         <div className="space-y-2 px-4 py-3.5">
-                            <p className="text-sm">Pull the new image and start the container again. The migrations run by themselves.</p>
+                            <p className="text-sm">{t("layout.pullTheNewImageAndStart")}</p>
                             <div className="flex items-center gap-2 rounded-lg border bg-muted/40 py-1.5 pr-1.5 pl-3">
                                 <code className="min-w-0 flex-1 truncate font-mono text-xs">{UPDATE_COMMAND}</code>
                                 <CopyButton text={UPDATE_COMMAND} />
@@ -91,13 +95,13 @@ export function HeaderLinks({ updateAvailable = false, currentVersion, latestVer
                             <Button variant="outline" size="sm" asChild>
                                 <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
                                     <ArrowUpRight />
-                                    Release on GitHub
+                                    {t("layout.releaseOnGitHub")}
                                 </a>
                             </Button>
                             <Button tone="create" size="sm" asChild>
                                 <a href={CHANGELOG_URL} target="_blank" rel="noopener noreferrer">
                                     <Sparkles />
-                                    What&apos;s new
+                                    {t("layout.whatSNew")}
                                 </a>
                             </Button>
                         </div>

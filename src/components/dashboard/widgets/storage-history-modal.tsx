@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, HardDrive } from "lucide-react";
@@ -17,13 +19,13 @@ import { StorageHistoryChart } from "./storage-history-chart";
 import { plotPoints, signedBytes } from "./storage-history-data";
 import { useStorageHistory } from "./use-storage-history";
 
-const RANGES = [
-    { days: 7, label: "7d", name: "7 days" },
-    { days: 30, label: "30d", name: "30 days" },
-    { days: 90, label: "90d", name: "90 days" },
+const localizedRanges = localized((t) => [
+    { days: 7, label: "7d", name: t("widgets.7Days") },
+    { days: 30, label: "30d", name: t("widgets.30Days") },
+    { days: 90, label: "90d", name: t("widgets.90Days") },
     { days: 365, label: "1y", name: "year" },
-] as const;
-type RangeDays = (typeof RANGES)[number]["days"];
+] as const);
+type RangeDays = (ReturnType<typeof localizedRanges>)[number]["days"];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -59,6 +61,7 @@ function Message({ children, className }: { children: React.ReactNode; className
 
 /** Size and backup count of one destination over time, opened from the dashboard and the destinations page. */
 export function StorageHistoryModal({ open, onOpenChange, configId, adapterName, adapterId }: StorageHistoryModalProps) {
+    const t = useTranslations();
     const [range, setRange] = useState<RangeDays>(30);
     const current = useStorageHistory(configId, open);
     const { formatDate } = useDateFormatter();
@@ -71,7 +74,7 @@ export function StorageHistoryModal({ open, onOpenChange, configId, adapterName,
         [history, since, dayKey]
     );
 
-    const rangeName = RANGES.find((option) => option.days === range)!.name;
+    const rangeName = localizedRanges(t).find((option) => option.days === range)!.name;
     const latest = history && history.entries.length > 0 ? history.entries[history.entries.length - 1] : null;
     const [value, unit] = latest ? formatBytes(latest.size).split(" ") : ["", ""];
     // Only days with a measurement carry a size, the empty ones in between hold the row open.
@@ -85,8 +88,8 @@ export function StorageHistoryModal({ open, onOpenChange, configId, adapterName,
                 <DialogHead tone="neutral" icon={adapterId ? adapterTypeIcon(adapterId) : HardDrive}>
                     <DialogTitle className="text-base">{adapterName}</DialogTitle>
                     <DialogDescription className="text-xs">
-                        Storage history
-                        {latest && <> · last scanned <RelativeTime date={latest.date} /></>}
+                        {t("common.storageHistory")}
+                        {latest && <> {t("widgets.lastScanned")} <RelativeTime date={latest.date} /></>}
                     </DialogDescription>
                 </DialogHead>
 
@@ -95,23 +98,23 @@ export function StorageHistoryModal({ open, onOpenChange, configId, adapterName,
                         // The middle cell takes the width its text needs, the other two share what is
                         // left in equal halves and give way when the change is a long one.
                         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] gap-px overflow-hidden rounded-xl border bg-border">
-                            <Stat label="Stored" value={value} unit={unit} />
+                            <Stat label={t("common.stored")} value={value} unit={unit} />
                             <Stat
-                                label={`Change in ${rangeName}`}
-                                value={change === null ? "-" : change === 0 ? "No change" : signedBytes(change)}
-                                unit={change ? <>since <DateDisplay date={new Date(first.at)} format="P" /></> : undefined}
+                                label={t("widgets.changeIn", { rangeName })}
+                                value={change === null ? "-" : change === 0 ? t("common.noChange") : signedBytes(change)}
+                                unit={change ? <>{t("common.since")} <DateDisplay date={new Date(first.at)} format="P" /></> : undefined}
                             />
-                            <Stat label="Backups" value={latest.count.toLocaleString()} unit={latest.count === 1 ? "file" : "files"} />
+                            <Stat label={t("nav.backups")} value={latest.count.toLocaleString()} unit={t.unit(latest.count, "file", "files")} />
                         </div>
                     ) : (
                         <Skeleton className="h-16 w-full rounded-xl" />
                     )}
 
                     <div className="flex items-center justify-between gap-3">
-                        <span className="truncate text-xs text-muted-foreground">Size per day, last {rangeName}</span>
+                        <span className="truncate text-xs text-muted-foreground">{t("widgets.sizePerDayLast")} {rangeName}</span>
                         <Tabs value={String(range)} onValueChange={(next) => setRange(Number(next) as RangeDays)}>
                             <TabsList className="h-8">
-                                {RANGES.map((option) => (
+                                {localizedRanges(t).map((option) => (
                                     <TabsTrigger key={option.days} value={String(option.days)} className="px-2.5 text-xs">
                                         {option.label}
                                     </TabsTrigger>
@@ -126,9 +129,9 @@ export function StorageHistoryModal({ open, onOpenChange, configId, adapterName,
                         ) : !history ? (
                             <Message className="text-destructive">{"error" in current ? current.error : null}</Message>
                         ) : !latest ? (
-                            <Message>No measurements yet. The size is measured with every storage refresh, hourly by default.</Message>
+                            <Message>{t("widgets.noMeasurementsYetTheSizeIs")}</Message>
                         ) : points.length < 2 ? (
-                            <Message>{points.length === 0 ? "No measurements" : "Only one measurement"} in the last {rangeName}.</Message>
+                            <Message>{points.length === 0 ? t("widgets.noMeasurements") : t("widgets.onlyOneMeasurement")} {t("widgets.inTheLast")} {rangeName}.</Message>
                         ) : (
                             <StorageHistoryChart points={points} daily={daily} dayKey={dayKey} />
                         )}
@@ -136,15 +139,15 @@ export function StorageHistoryModal({ open, onOpenChange, configId, adapterName,
                 </div>
 
                 <div className={cn(DIALOG_FOOTER, "flex flex-wrap items-center justify-end gap-2")}>
-                    <span className="mr-auto text-xs text-muted-foreground">Measured with every storage refresh, hourly by default.</span>
+                    <span className="mr-auto text-xs text-muted-foreground">{t("widgets.measuredWithEveryStorageRefreshHourly")}</span>
                     <Button variant="ghost" size="sm" asChild>
                         <Link href={`/dashboard/backups?tab=destinations&destination=${encodeURIComponent(configId)}`}>
-                            Open in Backups
+                            {t("widgets.openInBackups")}
                             <ArrowRight />
                         </Link>
                     </Button>
                     <DialogClose asChild>
-                        <Button variant="outline" size="sm">Close</Button>
+                        <Button variant="outline" size="sm">{t("common.close")}</Button>
                     </DialogClose>
                 </div>
             </DialogContent>

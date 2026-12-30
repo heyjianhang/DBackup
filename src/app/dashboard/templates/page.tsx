@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -9,13 +10,17 @@ import { PERMISSIONS } from "@/lib/auth/permissions";
 import { getTablePreferences } from "@/services/user/preference-service";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Templates" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("nav.templates") };
+}
 
 /**
  * The Templates page: retention policies, file names, schedule presets, notifications and exclude
  * patterns. The lists load in the browser, the page only resolves who may do what.
  */
 export default async function TemplatesPage() {
+    const t = await getTranslations();
     const [permissions, user] = await Promise.all([getUserPermissions(), getViewer()]);
     // The login lives on the root page, there is no /login.
     if (!user) redirect("/");
@@ -30,7 +35,7 @@ export default async function TemplatesPage() {
     return (
         <div className="space-y-4 md:space-y-6">
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">Templates</h1>
+            <h1 className="sr-only">{t("nav.templates")}</h1>
             <Suspense fallback={null}>
                 <TemplatesClient layouts={layouts} canManage={permissions.includes(PERMISSIONS.TEMPLATES.WRITE)} />
             </Suspense>

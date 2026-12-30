@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -10,13 +11,17 @@ import { getTablePreferences } from "@/services/user/preference-service";
 import { getVaultAttention, getVaultCounts } from "@/services/vault/vault-counts";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Vault" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("nav.vault") };
+}
 
 /**
  * The Vault: the credential profiles connections log in with, and the keys backups are encrypted
  * with. The lists load in the browser, the page only resolves who may do what.
  */
 export default async function VaultPage() {
+    const t = await getTranslations();
     const [permissions, user] = await Promise.all([getUserPermissions(), getViewer()]);
     // The login lives on the root page, there is no /login.
     if (!user) redirect("/");
@@ -37,7 +42,7 @@ export default async function VaultPage() {
     return (
         <div className="space-y-4 md:space-y-6">
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">Vault</h1>
+            <h1 className="sr-only">{t("nav.vault")}</h1>
             <Suspense fallback={null}>
                 <VaultClient
                     counts={counts}

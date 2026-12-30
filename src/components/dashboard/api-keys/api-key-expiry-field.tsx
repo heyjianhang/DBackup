@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useId, useState } from "react";
 import { endOfDay, startOfDay } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
@@ -12,7 +14,7 @@ export type ExpiryChoice = "never" | "30d" | "90d" | "1y" | "date";
 
 const DAY = 86_400_000;
 const SPANS: Record<Exclude<ExpiryChoice, "never" | "date">, number> = { "30d": 30, "90d": 90, "1y": 365 };
-const LABELS: Record<ExpiryChoice, string> = { never: "Never", "30d": "30d", "90d": "90d", "1y": "1y", date: "Date" };
+const localizedLabels = localized<Record<ExpiryChoice, string>>((t) => ({ never: t("common.never"), "30d": "30d", "90d": "90d", "1y": "1y", date: t("common.date") }));
 
 /** The day a choice ends on, counted from now, null for never. */
 export function expiryOf(choice: ExpiryChoice, date: Date | null, now = Date.now()): Date | null {
@@ -43,14 +45,15 @@ function allowedBy(latest: Date | undefined, choice: ExpiryChoice, now: number):
  * the key two weeks before.
  */
 export function ExpiryField({ choice, date, onChange, latest }: ExpiryFieldProps) {
+    const t = useTranslations();
     const [picking, setPicking] = useState(false);
     const labelId = useId();
     const ends = expiryOf(choice, date);
     return (
         <div className="space-y-2">
-            <Label id={labelId}>Runs out</Label>
+            <Label id={labelId}>{t("common.runsOut")}</Label>
             <div role="radiogroup" aria-labelledby={labelId} className="flex w-full rounded-lg bg-muted p-0.5">
-                {(Object.keys(LABELS) as ExpiryChoice[]).map((option) => {
+                {(Object.keys(localizedLabels(t)) as ExpiryChoice[]).map((option) => {
                     const on = option === choice;
                     const allowed = allowedBy(latest, option, Date.now());
                     const button = (
@@ -67,7 +70,7 @@ export function ExpiryField({ choice, date, onChange, latest }: ExpiryFieldProps
                                 "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-muted-foreground"
                             )}
                         >
-                            {LABELS[option]}
+                            {localizedLabels(t)[option]}
                         </button>
                     );
                     if (option !== "date") return button;
@@ -94,17 +97,17 @@ export function ExpiryField({ choice, date, onChange, latest }: ExpiryFieldProps
             </div>
             <p className="text-xs text-muted-foreground">
                 {!ends ? (
-                    "Keeps working until someone disables or deletes it."
+                    t("apikeys.keepsWorkingUntilSomeoneDisablesOr")
                 ) : ends.getTime() <= Date.now() ? (
                     <>
-                        Ran out on <DateDisplay date={ends} format="P" />. Pick a new end to make it work again.
+                        {t("apikeys.ranOutOn")} <DateDisplay date={ends} format="P" />{t("apikeys.pickANewEndToMake")}
                     </>
                 ) : (
                     <>
-                        Runs out on <DateDisplay date={ends} format="P" />. The list marks it two weeks before.
+                        {t("apikeys.runsOutOn")} <DateDisplay date={ends} format="P" />{t("apikeys.theListMarksItTwoWeeks")}
                     </>
                 )}
-                {latest && " Only its owner or a platform admin lets it run longer."}
+                {latest && t("apikeys.onlyItsOwnerOrAPlatformApiKeyExpiryField")}
             </p>
         </div>
     );

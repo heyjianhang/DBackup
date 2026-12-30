@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 import { Loader2 } from "lucide-react";
 import { ProviderLogo } from "@/components/oidc/provider-logo";
@@ -42,6 +43,7 @@ interface SignInStepProps {
 }
 
 function EmailChip({ email, onChange }: { email: string; onChange: () => void }) {
+    const t = useTranslations();
     return (
         <div className="flex h-10 items-center gap-2.5 rounded-full border bg-muted/40 pr-3 pl-1">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold" aria-hidden="true">
@@ -49,7 +51,7 @@ function EmailChip({ email, onChange }: { email: string; onChange: () => void })
             </span>
             <span className="min-w-0 flex-1 truncate text-sm">{email}</span>
             <button type="button" onClick={onChange} className="rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
-                Change
+                {t("common.change")}
             </button>
         </div>
     );
@@ -57,6 +59,7 @@ function EmailChip({ email, onChange }: { email: string; onChange: () => void })
 
 /** The first step of the login page: the providers, the email and its password, and the passkey. */
 export function SignInStep(props: SignInStepProps) {
+    const t = useTranslations();
     const { form, instance, providers, emailLogin, emailField, claimed, passkeyLogin, twoStep, passwordStep, problem, loading, passkeyBusy } = props;
     const email = useWatch({ control: form.control, name: "email" });
     const domain = domainOfEmail(email);
@@ -66,11 +69,11 @@ export function SignInStep(props: SignInStepProps) {
 
     return (
         <div className="w-full max-w-sm">
-            <LoginHeading title="Sign in" sub={`to ${instance}`} />
+            <LoginHeading title={t("auth.signIn")} sub={t("common.to", { instance })} />
             {problem && <LoginNote title={problem.title}>{problem.text}</LoginNote>}
             {noWayIn && (
-                <LoginNote title="No way to sign in">
-                    Password sign-in is off and there is no provider or passkey. An admin sets <code className="font-mono text-[11px]">DISABLE_EMAIL_LOGIN=false</code> on the container and restarts DBackup.
+                <LoginNote title={t("common.noWayToSignIn")}>
+                    {t("auth.passwordSignInIsOffAnd")} <code className="font-mono text-[11px]">DISABLE_EMAIL_LOGIN=false</code> {t("auth.onTheContainerAndRestartsDBackup")}
                 </LoginNote>
             )}
 
@@ -102,14 +105,14 @@ export function SignInStep(props: SignInStepProps) {
                                 name="email"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Email</FormLabel>
+                                        <FormLabel>{t("common.email")}</FormLabel>
                                         <FormControl>
                                             <Input type="email" autoComplete="username" placeholder="name@example.com" className="h-10" {...field} />
                                         </FormControl>
                                         {claimed && (
                                             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                                 <ProviderLogo adapterId={claimed.adapterId} className="size-3.5" />
-                                                {domain} signs in with {claimed.name}
+                                                {domain} {t("auth.signsInWith")} {claimed.name}
                                             </p>
                                         )}
                                         <FormMessage />
@@ -123,7 +126,7 @@ export function SignInStep(props: SignInStepProps) {
                                 name="password"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Password</FormLabel>
+                                        <FormLabel>{t("common.password")}</FormLabel>
                                         <FormControl>
                                             <PasswordInput autoComplete="current-password" autoFocus={passwordStep} {...field} />
                                         </FormControl>
@@ -134,7 +137,7 @@ export function SignInStep(props: SignInStepProps) {
                         )}
                         <Button type="submit" size="lg" className="w-full" disabled={loading}>
                             {loading && <Loader2 className="animate-spin" />}
-                            {showPassword ? "Sign in" : claimed ? `Continue with ${claimed.name}` : "Continue"}
+                            {showPassword ? t("auth.signIn") : claimed ? t("auth.continueWithSignInStep", { name: claimed.name }) : t("common.continue")}
                         </Button>
                     </form>
                 </Form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ChevronDown, FolderOpen, HardDrive, ListTree, RotateCcw } from "lucide-react";
 import { ConnectionPicker } from "@/components/dashboard/jobs/connection-picker";
 import type { AdapterOption } from "@/components/dashboard/jobs/job-form-schema";
@@ -20,35 +21,36 @@ interface Shape {
 
 /** What happens at the path of a folder, the reason on hover where it is not plain. */
 export function FolderOutcomeTag({ outcome, shape }: { outcome: FolderOutcome; shape: Shape }) {
-    if (outcome === "replaces") return <OutcomeTag tone="warning" icon="alert">Has files, same names are replaced</OutcomeTag>;
+    const t = useTranslations();
+    if (outcome === "replaces") return <OutcomeTag tone="warning" icon="alert">{t("restore.hasFilesSameNamesAreReplaced")}</OutcomeTag>;
     if (outcome === "emptied") {
         return (
             <Tooltip>
                 <TooltipTrigger asChild>
                     <span tabIndex={0} className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-                        <OutcomeTag tone="warning" icon="alert">Exists, it is emptied first</OutcomeTag>
+                        <OutcomeTag tone="warning" icon="alert">{t("restore.existsItIsEmptiedFirst")}</OutcomeTag>
                     </span>
                 </TooltipTrigger>
-                <TooltipContent className="max-w-72">This {shape.noun} exists. Everything in it is deleted before the backup is restored into it.</TooltipContent>
+                <TooltipContent className="max-w-72">{t("restore.this")} {t.schema(shape.noun)} {t("restore.existsEverythingInItIsDeleted")}</TooltipContent>
             </Tooltip>
         );
     }
-    if (outcome === "empty") return <OutcomeTag tone="success" icon="check">Empty</OutcomeTag>;
-    if (outcome === "checking") return <OutcomeTag tone="muted" icon="spin">Checking</OutcomeTag>;
+    if (outcome === "empty") return <OutcomeTag tone="success" icon="check">{t("common.empty")}</OutcomeTag>;
+    if (outcome === "checking") return <OutcomeTag tone="muted" icon="spin">{t("restore.checking")}</OutcomeTag>;
     if (outcome === "unverified") {
         return (
             <Tooltip>
                 <TooltipTrigger asChild>
                     <span tabIndex={0} className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-                        <OutcomeTag tone="muted" icon="help">Not checked</OutcomeTag>
+                        <OutcomeTag tone="muted" icon="help">{t("restore.unknown")}</OutcomeTag>
                     </span>
                 </TooltipTrigger>
-                <TooltipContent className="max-w-72">DBackup could not look at this path beforehand. Files of the same name there are replaced.</TooltipContent>
+                <TooltipContent className="max-w-72">{t("restore.dBackupCouldNotLookAtThis")}</TooltipContent>
             </Tooltip>
         );
     }
-    if (outcome === "incomplete") return <OutcomeTag tone="muted">Needs a target</OutcomeTag>;
-    return <span className="text-xs text-muted-foreground">stays out</span>;
+    if (outcome === "incomplete") return <OutcomeTag tone="muted">{t("restore.needsATarget")}</OutcomeTag>;
+    return <span className="text-xs text-muted-foreground">{t("restore.staysOut")}</span>;
 }
 
 interface FolderRowProps {
@@ -68,29 +70,30 @@ interface FolderRowProps {
  * what lies there, and its files as a tree to pick from.
  */
 export function FolderRow({ folder, meta, targets, shape, file, destinationId, profileIdOverride, onChange, onBrowse }: FolderRowProps) {
+    const t = useTranslations();
     const origin = meta?.origin;
     const moved = origin && (folder.targetConfigId !== origin.configId || folder.targetPath !== origin.path);
     return (
         <div className={cn("space-y-3 p-4", !folder.selected && "text-muted-foreground")}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <Checkbox checked={folder.selected} onCheckedChange={(on) => onChange({ selected: on === true })} aria-label={`Restore ${folder.label}`} />
+                <Checkbox checked={folder.selected} onCheckedChange={(on) => onChange({ selected: on === true })} aria-label={t("common.restore", { name: folder.label })} />
                 <FolderOpen className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="min-w-0 truncate text-sm font-medium">{folder.label}</span>
                 {meta && (
                     <span className="text-xs text-muted-foreground tabular-nums">
-                        {meta.fileCount.toLocaleString()} {meta.fileCount === 1 ? "file" : "files"} · {formatBytes(meta.totalSize)}
+                        {meta.fileCount.toLocaleString()} {t.unit(meta.fileCount, "file", "files")} · {formatBytes(meta.totalSize)}
                     </span>
                 )}
                 <div className="ml-auto flex flex-wrap items-center gap-2">
                     {moved && (
                         <Button variant="ghost" size="sm" disabled={!folder.selected} onClick={() => onChange({ targetConfigId: origin.configId, targetPath: origin.path, checkStatus: undefined })} title={`${origin.configName}: ${origin.path}`}>
                             <RotateCcw />
-                            Put back where it was
+                            {t("restore.putBackWhereItWas")}
                         </Button>
                     )}
                     <Button variant="outline" size="sm" disabled={!folder.selected} aria-expanded={!!folder.showTree} onClick={() => onChange({ showTree: !folder.showTree })}>
                         <ListTree />
-                        {folder.selection === null ? "All files" : `${folder.selection.length} ${folder.selection.length === 1 ? "path" : "paths"} picked`}
+                        {folder.selection === null ? t("common.allFiles") : t("restore.picked", { count: folder.selection.length, value: t.unit(folder.selection.length, "path", "paths") })}
                         <ChevronDown className={cn("transition-transform", folder.showTree && "rotate-180")} />
                     </Button>
                 </div>
@@ -101,9 +104,9 @@ export function FolderRow({ folder, meta, targets, shape, file, destinationId, p
                     options={targets}
                     value={folder.targetConfigId}
                     onChange={(id) => onChange({ targetConfigId: id, checkStatus: undefined })}
-                    placeholder="Pick a directory source"
+                    placeholder={t("restore.pickADirectorySource")}
                     disabled={!folder.selected}
-                    aria-label={`Where ${folder.label} goes`}
+                    aria-label={t("restore.whereGoes", { label: folder.label })}
                 />
                 <div className="flex min-w-0 gap-2">
                     <Input
@@ -112,9 +115,9 @@ export function FolderRow({ folder, meta, targets, shape, file, destinationId, p
                         placeholder={shape.flat ? `${shape.noun}-name` : "/restore/path"}
                         className="font-mono text-sm"
                         disabled={!folder.selected}
-                        aria-label={`Path of ${folder.label}`}
+                        aria-label={t("restore.pathOf", { label: folder.label })}
                     />
-                    <Button variant="outline" size="icon" className="shrink-0" disabled={!folder.selected || !folder.targetConfigId} onClick={onBrowse} aria-label={shape.flat ? `Pick a ${shape.noun}` : "Browse folders"}>
+                    <Button variant="outline" size="icon" className="shrink-0" disabled={!folder.selected || !folder.targetConfigId} onClick={onBrowse} aria-label={shape.flat ? t("restore.pickA", { noun: t.schema(shape.noun) }) : t("common.browseFolders")}>
                         {shape.flat ? <HardDrive /> : <FolderOpen />}
                     </Button>
                 </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { ChevronRight, Database, EyeOff, Info, TriangleAlert } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -34,10 +36,11 @@ interface NowRowProps {
 
 /** What runs right now, filling one row in place instead of a new line every few seconds. */
 export function NowRow({ lead, name, part, percent, text, eta, hint, flat = false }: NowRowProps) {
+    const t = useTranslations();
     return (
         <div className={cn("px-3 py-2.5 text-sm", flat ? "" : "my-1 rounded-lg border border-info/30 bg-info/5")}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <span className="w-7 shrink-0 text-xs font-semibold text-info">now</span>
+                <span className="w-7 shrink-0 text-xs font-semibold text-info">{t("common.now")}</span>
                 <RunningIcon className="size-3.5" />
                 <span className="flex min-w-0 items-center gap-2 font-medium">
                     {lead}
@@ -62,26 +65,26 @@ export function dumpName(dump: RunDump): string {
     return dump.target !== undefined ? `${dump.name} → ${dump.target}` : dump.name;
 }
 
-export function dumpNow(dump: RunDump): Omit<NowRowProps, "lead" | "flat"> {
+export function dumpNow(dump: RunDump, t = english): Omit<NowRowProps, "lead" | "flat"> {
     const progress = dump.progress;
     const percent = progress?.share !== null && progress?.share !== undefined ? Math.round(progress.share * 100) : null;
     // A share counted by the tool already says how far it is.
-    const share = percent === null || progress?.text === `${percent} %` ? "" : `${progress?.exact ? "" : "about "}${percent} % · `;
+    const share = percent === null || progress?.text === `${percent} %` ? "" : `${progress?.exact ? "" : t("history.aboutRunSummaryParts")}${percent} % · `;
     return {
         name: dumpName(dump),
         part: progress?.part ?? null,
         percent,
         text: `${share}${progress?.text ?? "starting"}`,
-        eta: progress?.etaMs ? `about ${formatDuration(progress.etaMs)} left` : null,
-        hint: progress && !progress.exact && progress.share !== null ? `The tool tells no progress, so this compares what is written with the ${formatBytes(dump.lastBytes ?? 0)} of ${dump.name} last time.` : null,
+        eta: progress?.etaMs ? t("common.aboutLeft", { duration: formatDuration(progress.etaMs) }) : null,
+        hint: progress && !progress.exact && progress.share !== null ? t("history.theToolTellsNoProgressSo", { size: formatBytes(dump.lastBytes ?? 0), name: dump.name }) : null,
     };
 }
 
 /** The newest lines of an output, the older ones on Show all. */
 const NEWEST = 8;
 
-function lineCount(count: number): string {
-    return count === 1 ? "1 line" : `${count} lines`;
+function lineCount(count: number, t = english): string {
+    return count === 1 ? t("history.1Line") : t("history.lines", { count });
 }
 
 /**
@@ -89,6 +92,7 @@ function lineCount(count: number): string {
  * who wrote them when that is not the row itself, like mongodump under a database.
  */
 export function LinesBlock({ output, label, live = false }: { output: RunOutput; label: string; live?: boolean }) {
+    const t = useTranslations();
     const [all, setAll] = useState(false);
     const { formatDate } = useDateFormatter();
     const long = output.lines.length > NEWEST;
@@ -99,11 +103,11 @@ export function LinesBlock({ output, label, live = false }: { output: RunOutput;
             {(output.source !== label || long) && (
                 <div className="mb-1.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                     <SourceBadge source={output.source} />
-                    <span className="truncate">{lineCount(output.lines.length)}{live && newest ? `, the newest at ${formatDate(newest, "HH:mm:ss")}` : ""}</span>
+                    <span className="truncate">{lineCount(output.lines.length, t)}{live && newest ? t("history.theNewestAt", { formatDate: formatDate(newest, "HH:mm:ss") }) : ""}</span>
                     {live && <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-info" aria-hidden="true" />}
                     {long && (
                         <button type="button" onClick={() => setAll((value) => !value)} className="ml-auto shrink-0 rounded font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50">
-                            {all ? "Show the newest" : `Show all ${output.lines.length}`}
+                            {all ? t("history.showTheNewest") : t("history.showAll", { count: output.lines.length })}
                         </button>
                     )}
                 </div>
@@ -124,13 +128,14 @@ export function LinesBlock({ output, label, live = false }: { output: RunOutput;
 
 /** The warnings about one database, each kind once with its count and its first line, nothing more to open. */
 export function WarningList({ kinds }: { kinds: RunKind[] }) {
+    const t = useTranslations();
     const total = kinds.reduce((sum, kind) => sum + kind.count, 0);
     return (
         <div className="min-w-0 space-y-2 text-sm">
             <p className="flex items-center gap-2 font-medium">
                 <TriangleAlert className="size-3.5 text-warning" aria-hidden="true" />
-                {total === 1 ? "1 warning" : `${total} warnings`}
-                {kinds.length > 1 && <span className="font-normal text-muted-foreground">{kinds.length} kinds</span>}
+                {total === 1 ? t("history.1Warning") : t("history.warnings", { total })}
+                {kinds.length > 1 && <span className="font-normal text-muted-foreground">{kinds.length} {t("history.kinds")}</span>}
             </p>
             {kinds.map((kind, index) => (
                 <div key={index} className="min-w-0 pl-5.5">
@@ -147,14 +152,15 @@ export function WarningList({ kinds }: { kinds: RunKind[] }) {
 
 /** Warnings that say the same thing about other tables, each kind once with how often it came up. */
 export function WarningKinds({ kinds }: { kinds: RunKind[] }) {
+    const t = useTranslations();
     const [open, setOpen] = useState<number | null>(kinds.length === 1 ? 0 : null);
     const total = kinds.reduce((sum, kind) => sum + kind.count, 0);
     return (
         <div className="overflow-hidden rounded-lg border border-warning/35 bg-warning/5 text-sm">
             <p className="flex items-center gap-2 px-3 py-2 font-medium">
                 <TriangleAlert className="size-3.5 text-warning" aria-hidden="true" />
-                {total === 1 ? "1 warning" : `${total} warnings`}
-                {kinds.length > 1 && <span className="font-normal text-muted-foreground">{kinds.length} kinds</span>}
+                {total === 1 ? t("history.1Warning") : t("history.warnings", { total })}
+                {kinds.length > 1 && <span className="font-normal text-muted-foreground">{kinds.length} {t("history.kinds")}</span>}
             </p>
             {kinds.map((kind, index) => (
                 <div key={index} className="border-t border-warning/20">
@@ -171,7 +177,7 @@ export function WarningKinds({ kinds }: { kinds: RunKind[] }) {
                     {open === index && (
                         <div className="space-y-1.5 px-3 pb-3 pl-12">
                             <p><Mono tone="warning">{kind.raw}</Mono></p>
-                            {kind.count > 1 && <p className="text-xs text-muted-foreground">and {kind.count - 1} more {kind.count === 2 ? "line" : "lines"} like it</p>}
+                            {kind.count > 1 && <p className="text-xs text-muted-foreground">{t("common.andDatabaseTimelineParts")} {kind.count - 1} {t("common.more")} {kind.count === 2 ? t("history.line") : t("history.linesRunSummaryParts")} {t("history.likeIt")}</p>}
                             {kind.help && <p className="text-sm">{kind.help}</p>}
                         </div>
                     )}
@@ -183,8 +189,8 @@ export function WarningKinds({ kinds }: { kinds: RunKind[] }) {
 
 const DUMP_STATE: Record<RunDump["state"], RunStepState> = { waiting: "pending", dumping: "running", done: "done", failed: "failed" };
 
-function dumpFacts(dump: RunDump): { facts: string | null; right: string } {
-    if (dump.state === "waiting") return { facts: dump.lastBytes ? `${formatBytes(dump.lastBytes)} last time` : null, right: "next" };
+function dumpFacts(dump: RunDump, t = english): { facts: string | null; right: string } {
+    if (dump.state === "waiting") return { facts: dump.lastBytes ? t("history.lastTime", { size: formatBytes(dump.lastBytes) }) : null, right: "next" };
     if (dump.state === "failed") return { facts: dump.errors.at(-1) ?? null, right: "failed" };
     const size = dump.bytes !== null ? formatBytes(dump.bytes) : null;
     const took = dump.durationMs !== null ? formatDuration(dump.durationMs) : null;
@@ -208,7 +214,8 @@ function RowButton({ open, openable, onToggle, children }: { open: boolean; open
 }
 
 function Count({ count }: { count: number }) {
-    return count > 0 ? <span className="text-muted-foreground/70"> · {lineCount(count)}</span> : null;
+    const t = useTranslations();
+    return count > 0 ? <span className="text-muted-foreground/70"> · {lineCount(count, t)}</span> : null;
 }
 
 /** What opens under a row, starting under its state so it takes little room. */
@@ -218,18 +225,19 @@ function Panel({ children }: { children: React.ReactNode }) {
 
 /** One database of the dump step. The one dumping now fills in place and shows its command and newest lines. */
 export function DumpRow({ dump, live }: { dump: RunDump; live: boolean }) {
+    const t = useTranslations();
     const running = dump.state === "dumping";
     const [open, setOpen] = useState(dump.state === "failed" || dump.warnings.length > 0);
     const lines = dump.outputs.reduce((sum, output) => sum + output.lines.length, 0);
     const openable = Boolean(dump.command) || Boolean(dump.note) || lines > 0 || dump.warnings.length > 0 || dump.errors.length > 0;
     const shown = (running || open) && openable;
-    const { facts, right } = dumpFacts(dump);
+    const { facts, right } = dumpFacts(dump, t);
     const state = dump.state === "done" && dump.warnings.length > 0 ? "warning" : DUMP_STATE[dump.state];
     const tool = dump.command ? parseCommand(dump.command)?.binary.split("/").at(-1) ?? null : null;
     return (
         <div className={cn(running ? "bg-info/5" : shown && "bg-muted/40")}>
             {running ? (
-                <NowRow lead={<Database className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />} flat {...dumpNow(dump)} />
+                <NowRow lead={<Database className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />} flat {...dumpNow(dump, t)} />
             ) : (
                 <RowButton open={open} openable={openable} onToggle={() => setOpen((value) => !value)}>
                     <StepIcon state={state} className="size-3.5" />
@@ -246,7 +254,7 @@ export function DumpRow({ dump, live }: { dump: RunDump; live: boolean }) {
                     {dump.errors.length > 0 && <div className="space-y-1">{dump.errors.map((error, index) => <p key={index}><Mono tone="error">{error}</Mono></p>)}</div>}
                     {dump.warnings.length > 0 && <WarningList kinds={dump.warnings} />}
                     {dump.outputs.map((output) => <LinesBlock key={output.source} output={output} label={dump.name} live={running && live} />)}
-                    {dump.outputs.length === 0 && dump.command && !running && <p className="text-xs text-muted-foreground">{tool ?? "The tool"} wrote no other lines.</p>}
+                    {dump.outputs.length === 0 && dump.command && !running && <p className="text-xs text-muted-foreground">{tool ?? t("history.theTool")} {t("history.wroteNoOtherLines")}</p>}
                 </Panel>
             )}
         </div>

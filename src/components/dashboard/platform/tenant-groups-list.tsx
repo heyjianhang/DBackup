@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import { Globe, Trash } from "lucide-react";
@@ -62,6 +63,7 @@ interface TenantGroupsListProps {
  * tenants nobody holds can be deleted together.
  */
 export function TenantGroupsList({ ref, cards, canManage, initialLayout = null }: TenantGroupsListProps) {
+    const t = useTranslations();
     const router = useRouter();
     const layout = useTableLayout(TENANT_GROUPS_TABLE_ID, initialLayout);
     const { model, isLoading, refresh } = usePageModel<GroupsModel>("/api/platform/groups", "The groups could not be loaded.");
@@ -127,8 +129,8 @@ export function TenantGroupsList({ ref, cards, canManage, initialLayout = null }
     const actionsOf = useCallback((group: GroupRow) => tenantGroupActions(
         group,
         isTemplateRow(group) || mayOpen(group.tenantId) ? handlers : { ...handlers, onOpenInTenant: undefined },
-        editable(group),
-    ), [handlers, mayOpen, editable]);
+        editable(group), t,
+    ), [handlers, mayOpen, editable, t]);
 
     // The Tenant column says where a group for tenants reaches, and its filter keeps it where it does.
     const tenantColumn = useMemo<ColumnDef<GroupRow> | null>(() => tenant.column && {
@@ -143,62 +145,62 @@ export function TenantGroupsList({ ref, cards, canManage, initialLayout = null }
             if (isBuiltInRow(context.row.original)) {
                 return (
                     <div className="min-w-0 max-w-56">
-                        <span className="flex items-center gap-1.5 text-sm font-medium"><Globe className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />All tenants</span>
-                        <span className="block truncate text-xs text-muted-foreground">its own in each, new ones too</span>
+                        <span className="flex items-center gap-1.5 text-sm font-medium"><Globe className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />{t("common.allTenants")}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{t("platform.itsOwnInEachNewOnes")}</span>
                     </div>
                 );
             }
             if (!isTemplateRow(context.row.original)) return typeof tenant.column?.cell === "function" ? tenant.column.cell(context) : null;
             const template = byId.get(templateIdOf(context.row.original));
             if (!template) return null;
-            const names = template.groups.map((group) => nameOf(group.tenantId) ?? "A tenant").sort().join(", ");
+            const names = template.groups.map((group) => nameOf(group.tenantId) ?? t("platform.aTenant")).sort().join(", ");
             return (
                 <div className="min-w-0 max-w-56">
                     <span className="flex items-center gap-1.5 text-sm font-medium">
                         {template.allTenants && <Globe className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-                        {reachLabel(template)}
+                        {reachLabel(template, t)}
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground" title={names}>{template.allTenants ? "new ones too" : names || "none yet"}</span>
+                    <span className="block truncate text-xs text-muted-foreground" title={names}>{template.allTenants ? t("platform.newOnesToo") : names || t("common.noneYetConnectionStrip")}</span>
                 </div>
             );
         },
-    }, [tenant.column, byId, nameOf]);
+    }, [tenant.column, byId, nameOf, t]);
 
     const columns = useMemo(() => withTenantColumn(groupColumns({
         onOpen: (group) => void open(group),
-        markOf: (group) => (isTemplateRow(group) || isBuiltInRow(group) ? "For tenants" : null),
+        markOf: (group) => (isTemplateRow(group) || isBuiltInRow(group) ? t("platform.forTenants") : null),
         renderActions: (group) => <BackupRowMenu name={group.name} groups={actionsOf(group)} />,
-    }), tenantColumn), [open, actionsOf, tenantColumn]);
+    }, t), tenantColumn), [open, actionsOf, tenantColumn, t]);
 
     const bulkActions = useMemo<BulkAction<GroupRow>[]>(() => canManage ? [{
         id: "delete",
-        labels: { verb: "delete", verbPast: "deleted", noun: "group for tenants", nounPlural: "groups for tenants" },
+        labels: { verb: "delete", verbPast: "deleted", noun: t("platform.groupForTenants"), nounPlural: t("platform.groupsForTenants") },
         icon: Trash,
         variant: "destructive",
         itemName: (group) => group.name,
-        itemDetail: (group) => reachLabel(templateOf(group) ?? { allTenants: false, groups: [] }),
+        itemDetail: (group) => reachLabel(templateOf(group) ?? { allTenants: false, groups: [] }, t),
         // Delete of one asks where its people go in each tenant, which a bulk delete cannot.
-        ineligible: (group) => (group.members.length > 0 ? "People hold it, delete it on its own to decide where they go" : null),
+        ineligible: (group) => (group.members.length > 0 ? t("platform.peopleHoldItDeleteItOn") : null),
         confirm: {
-            title: (selected) => `Delete ${countWord(selected.length, "group", "groups")} for tenants?`,
-            description: () => "Its group goes in every tenant it reaches. Nobody holds them, so nobody loses access.",
-            confirmLabel: "Delete",
+            title: (selected) => t("platform.deleteForTenants", { countWord: countWord(selected.length, "group", "groups", t) }),
+            description: () => t("platform.itsGroupGoesInEveryTenant"),
+            confirmLabel: t("common.delete"),
         },
         run: async (selected) => {
             const result = await unwrapBulkAction(bulkDeleteTenantGroupTemplates(selected.map(templateIdOf)));
             return { succeeded: result.succeeded.map(rowIdOf), failed: result.failed.map((failure) => ({ ...failure, id: rowIdOf(failure.id) })) };
         },
-    }] : [], [canManage, templateOf]);
+    }] : [], [canManage, templateOf, t]);
 
     const quickFilters = (
         <QuickFilter
-            aria-label="Which groups"
+            aria-label={t("platform.whichGroups")}
             value={quick}
             onChange={setQuick}
             options={[
-                { value: "all", label: "All", count: forTenants.length + own.length },
-                { value: "templates", label: "For tenants", count: forTenants.length },
-                { value: "own", label: "Own", count: own.length },
+                { value: "all", label: t("history.all"), count: forTenants.length + own.length },
+                { value: "templates", label: t("platform.forTenants"), count: forTenants.length },
+                { value: "own", label: t("platform.own"), count: own.length },
             ]}
         />
     );
@@ -208,7 +210,7 @@ export function TenantGroupsList({ ref, cards, canManage, initialLayout = null }
             <GroupsStrip model={model} />
             {!model ? (
                 <div className={cn("space-y-3 rounded-xl border bg-card p-4 shadow-sm", JOIN_END)} aria-busy="true">
-                    <span className="sr-only">Loading the groups of every tenant</span>
+                    <span className="sr-only">{t("platform.loadingTheGroupsOfEveryTenant")}</span>
                     <div className="flex gap-2">
                         <Skeleton className="h-8 w-60" />
                         <Skeleton className="h-8 w-24" />
@@ -221,7 +223,7 @@ export function TenantGroupsList({ ref, cards, canManage, initialLayout = null }
                     columns={columns}
                     data={rows}
                     searchKey="name"
-                    searchPlaceholder="Search groups"
+                    searchPlaceholder={t("common.searchGroups")}
                     filterableColumns={tenant.filter ? [tenant.filter] : []}
                     toolbarExtra={quickFilters}
                     onRefresh={refresh}
@@ -241,7 +243,7 @@ export function TenantGroupsList({ ref, cards, canManage, initialLayout = null }
                             onOpen={(group) => void open(group)}
                             actions={
                                 <span className="flex min-w-0 items-center gap-1">
-                                    <span className="truncate text-xs text-muted-foreground">{isBuiltInRow(row.original) ? "All tenants" : isTemplateRow(row.original) ? reachLabel(templateOf(row.original) ?? { allTenants: false, groups: [] }) : tenant.nameOf(row.original.tenantId)}</span>
+                                    <span className="truncate text-xs text-muted-foreground">{isBuiltInRow(row.original) ? t("common.allTenants") : isTemplateRow(row.original) ? reachLabel(templateOf(row.original) ?? { allTenants: false, groups: [] }, t) : tenant.nameOf(row.original.tenantId)}</span>
                                     <BackupRowMenu name={row.original.name} groups={actionsOf(row.original)} />
                                 </span>
                             }
@@ -251,7 +253,7 @@ export function TenantGroupsList({ ref, cards, canManage, initialLayout = null }
                         <BackupContextMenu
                             tile={<GroupTile group={group} size="sm" />}
                             title={group.name}
-                            note={isBuiltInRow(group) ? "Built in, every tenant has one" : isTemplateRow(group) ? `For tenants · ${countWord(group.members.length, "member", "members")}` : `${tenant.nameOf(group.tenantId) ?? "A tenant"} · ${groupLine(group)}`}
+                            note={isBuiltInRow(group) ? t("platform.builtInEveryTenantHasOne") : isTemplateRow(group) ? t("platform.forTenantsTenantGroupsList", { countWord: countWord(group.members.length, "member", "members", t) }) : `${tenant.nameOf(group.tenantId) ?? t("platform.aTenant")} · ${groupLine(group, t)}`}
                             groups={actionsOf(group)}
                             bulk={bulk}
                         />

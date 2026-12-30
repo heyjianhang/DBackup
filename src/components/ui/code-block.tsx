@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { Check, Copy, FileText } from "lucide-react";
 import { toast } from "sonner";
@@ -131,6 +132,7 @@ interface CodeBlockProps {
  * page and scrolls sideways where a line is longer than the block.
  */
 export function CodeBlock({ name, code, language, icon, mark, className }: CodeBlockProps) {
+    const t = useTranslations();
     const [copied, setCopied] = useState(false);
 
     const copy = async () => {
@@ -149,9 +151,9 @@ export function CodeBlock({ name, code, language, icon, mark, className }: CodeB
                     {icon ?? <FileText />}
                 </span>
                 <span className="min-w-0 flex-1 truncate font-mono text-xs">{name}</span>
-                <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-xs" onClick={copy} aria-label={copied ? `${name} copied` : `Copy ${name}`}>
+                <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-xs" onClick={copy} aria-label={copied ? t("common.copiedApiTriggerParts", { label: name }) : t("check.copy", { label: name })}>
                     {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-                    {copied ? "Copied" : "Copy"}
+                    {copied ? t("common.copied") : t("common.copy")}
                 </Button>
             </div>
             <ScrollArea className="bg-muted/40 dark:bg-black/20" type="auto">

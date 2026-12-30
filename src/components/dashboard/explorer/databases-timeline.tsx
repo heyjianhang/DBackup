@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { count } from "@/components/dashboard/storage/explorer/explorer-format";
@@ -33,6 +34,7 @@ interface DatabasesTimelineProps {
  * many databases folds into one row, and the rows come in pages as long as the ones of the tables.
  */
 export function DatabasesTimeline({ databases, servers, jobs, picked, onPick }: DatabasesTimelineProps) {
+    const t = useTranslations();
     const format = useTimelineFormat();
     const defaults = useTableDefaults();
     const { ref, cols } = useColumns();
@@ -73,14 +75,14 @@ export function DatabasesTimeline({ databases, servers, jobs, picked, onPick }: 
 
     const template = gridTemplate(cols);
     const sub = ahead
-        ? `The last ${cols - AHEAD} days and the next ${AHEAD}, with the runs the schedules plan`
-        : `${format.short(days[0])} to ${last === today ? "today" : format.short(last)} · a click on a day shows its backups`;
+        ? t("explorer.theLastDaysAndTheNext", { value: cols - AHEAD, AHEAD })
+        : t("explorer.toAClickOnADay", { value: format.short(days[0]), detail: last === today ? "today" : format.short(last) });
 
     return (
         <div ref={ref} className="min-w-0">
             <div className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
                 <div className="min-w-0">
-                    <p className="font-semibold">Timeline</p>
+                    <p className="font-semibold">{t("common.timeline")}</p>
                     <p className="truncate text-sm text-muted-foreground">{cols > 0 ? sub : " "}</p>
                 </div>
                 <TimelineNav days={days} today={today} last={last} ahead={ahead} ready={cols > 0} pickedDay={picked?.day ?? null} problems={problems} onToday={toToday} onBack={back} onForward={forward} onJump={center} />
@@ -90,19 +92,19 @@ export function DatabasesTimeline({ databases, servers, jobs, picked, onPick }: 
                 <div className="px-5 pb-4"><Skeleton className="h-40 w-full" /></div>
             ) : runs.error && !runs.data ? (
                 <div className="mx-5 mb-4 flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-4 py-10 text-center text-sm">
-                    <p className="font-medium">The runs could not be loaded</p>
+                    <p className="font-medium">{t("explorer.theRunsCouldNotBeLoaded")}</p>
                     <p className="text-muted-foreground">
                         {runs.error}{" "}
-                        <Button variant="link" className="h-auto p-0" onClick={runs.reload}>Try again</Button>
+                        <Button variant="link" className="h-auto p-0" onClick={runs.reload}>{t("common.tryAgain")}</Button>
                     </p>
                 </div>
             ) : groups.length === 0 ? (
-                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">No databases with these filters.</p>
+                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">{t("explorer.noDatabasesWithTheseFilters")}</p>
             ) : (
                 <>
                     <div className="relative">
                         <TimelineBands days={days} today={today} pickedDay={picked?.day ?? null} template={template} />
-                        <TimelineAheadCaption days={days} today={today} template={template}>Next {AHEAD} days, what the schedules plan</TimelineAheadCaption>
+                        <TimelineAheadCaption days={days} today={today} template={template}>{t("explorer.nextPlannedDays", { days: AHEAD })}</TimelineAheadCaption>
                         <TimelineAxis days={days} today={today} pickedDay={picked?.day ?? null} template={template} format={format} />
                         {shown.map(({ group, folded, rows }, index) => (
                             <ServerGroup
@@ -124,7 +126,7 @@ export function DatabasesTimeline({ databases, servers, jobs, picked, onPick }: 
                     <TimelinePager
                         first={current * size + 1}
                         last={Math.min((current + 1) * size, units.length)}
-                        total={count(units.length, "row")}
+                        total={count(units.length, "row", undefined, t)}
                         page={current}
                         pages={pages}
                         size={size}
@@ -138,11 +140,11 @@ export function DatabasesTimeline({ databases, servers, jobs, picked, onPick }: 
             )}
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t bg-page/60 px-5 py-2.5 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] bg-foreground/55" />Backed up</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] bg-destructive" />Failed</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] border-[1.5px] border-dashed border-foreground/55" />Planned</span>
-                <span className="inline-flex items-center gap-1.5"><ArrowUp className="size-3.5" aria-hidden="true" />A new version of the server</span>
-                <span className="ml-auto">A click on a day shows its backups beside, a click on a name opens the database</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] bg-foreground/55" />{t("common.backedUp")}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] bg-destructive" />{t("run.failed")}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] border-[1.5px] border-dashed border-foreground/55" />{t("common.planned")}</span>
+                <span className="inline-flex items-center gap-1.5"><ArrowUp className="size-3.5" aria-hidden="true" />{t("explorer.aNewVersionOfTheServer")}</span>
+                <span className="ml-auto">{t("explorer.aClickOnADayShows")}</span>
             </div>
         </div>
     );

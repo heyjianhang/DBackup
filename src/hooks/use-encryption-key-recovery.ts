@@ -1,10 +1,13 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useCallback, useRef, useState } from "react";
 import type { KeyResolutionResult } from "@/components/common/encryption-key-resolution-dialog";
 
 /** What the key dialog says when a key that was tried does not open the backup and the server named no reason. */
-export const WRONG_KEY = "That key does not open this backup.";
+export const localizedWrongKey = localized((t) => t("src.thatKeyDoesNotOpenThis"));
+export const WRONG_KEY = localizedWrongKey(english);
 
 /** Request fields that tell the server which key to open a backup with. */
 export interface KeyOverrideBody {
@@ -40,6 +43,7 @@ export function keyOverrideBody(result?: KeyResolutionResult | null): KeyOverrid
  *   and leave the dialog up, not close it as though it had worked.
  */
 export function useEncryptionKeyRecovery() {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     const [profileIdHint, setProfileIdHint] = useState("");
     const [loading, setLoading] = useState(false);
@@ -89,7 +93,7 @@ export function useEncryptionKeyRecovery() {
 
             if (promptCount.current > promptsBefore) {
                 // The retry ran into the same wall. Closing here would look like success.
-                setError(lastMessage.current || WRONG_KEY);
+                setError(lastMessage.current || localizedWrongKey(t));
                 return;
             }
 
@@ -101,11 +105,11 @@ export function useEncryptionKeyRecovery() {
         } catch (e: unknown) {
             // Swallowed rather than rethrown: the dialog does not await this, so an escaping
             // rejection would go unhandled.
-            setError(e instanceof Error ? e.message : "That key did not work.");
+            setError(e instanceof Error ? e.message : t("src.thatKeyDidNotWork"));
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [t]);
 
     const onOpenChange = useCallback((next: boolean) => {
         setOpen(next);

@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DatabaseExplorer } from "@/components/dashboard/explorer/database-explorer";
@@ -9,11 +10,15 @@ import { PERMISSIONS } from "@/lib/auth/permissions";
 import { getViewMode } from "@/services/user/preference-service";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Database Explorer" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("nav.explorer") };
+}
 
 export const dynamic = "force-dynamic";
 
 export default async function ExplorerPage() {
+    const t = await getTranslations();
     await redirectWithoutTenant();
     const { id, permissions } = await redirectWithoutRight(PERMISSIONS.SOURCES.VIEW);
     const view = await getViewMode(id, DATABASES_PAGE_ID);
@@ -21,7 +26,7 @@ export default async function ExplorerPage() {
     return (
         <>
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">Database Explorer</h1>
+            <h1 className="sr-only">{t("nav.explorer")}</h1>
             <Suspense>
                 {/* A switch into a tenant on this page loads the databases of that tenant at once. */}
                 <TenantKeyed>

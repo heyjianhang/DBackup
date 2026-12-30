@@ -1,5 +1,6 @@
 "use client";
 
+import { english } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DateDisplay } from "@/components/utils/date-display";
 import { ADAPTER_DEFINITIONS } from "@/lib/adapters/definitions";
@@ -40,9 +41,9 @@ interface ColumnOptions {
 export const kindNames = new Map(ADAPTER_DEFINITIONS.map((definition) => [definition.id, definition.name]));
 
 /** The type under the name, and for a server of another tenant how many of its databases are this tenant's. */
-export function kindLine(config: AdapterConfig): string {
+export function kindLine(config: AdapterConfig, t = english): string {
     const kind = kindNames.get(config.adapterId) ?? config.adapterId;
-    return config.sharedServer ? sharedKindLine(config, config.sharedServer, kind) : kind;
+    return config.sharedServer ? sharedKindLine(config, config.sharedServer, kind, t) : kind;
 }
 
 export function healthOf(config: AdapterConfig): ConnectionHealth {
@@ -53,10 +54,10 @@ export function healthOf(config: AdapterConfig): ConnectionHealth {
     return status === "DEGRADED" || status === "OFFLINE" ? status : "ONLINE";
 }
 
-export function statusDetail(config: AdapterConfig, health: ConnectionHealth): string | null {
+export function statusDetail(config: AdapterConfig, health: ConnectionHealth, t = english): string | null {
     if (health === "DEGRADED") {
         const failed = config.consecutiveFailures ?? 1;
-        return `${failed} failed`;
+        return t("common.failed", { failed });
     }
     const latency = config.overview?.latencyMs;
     return health === "ONLINE" && latency != null ? `${latency} ms` : null;
@@ -66,16 +67,16 @@ export function statusDetail(config: AdapterConfig, health: ConnectionHealth): s
  * The columns of one connection list. Name and actions stay put, everything in between
  * can be moved and switched off in the Columns menu, and some start switched off.
  */
-export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, withFrom = false, withShared = false }: ColumnOptions): ColumnDef<AdapterConfig>[] {
+export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, withFrom = false, withShared = false }: ColumnOptions, t = english): ColumnDef<AdapterConfig>[] {
     const name: ColumnDef<AdapterConfig> = {
         accessorKey: "name",
-        header: "Name",
+        header: t("common.name"),
         meta: { pin: "start" },
         cell: ({ row, table }) => (
             <NameCell
                 adapterId={row.original.adapterId}
                 name={row.original.name}
-                kind={kindLine(row.original)}
+                kind={kindLine(row.original, t)}
                 compact={table.options.meta?.density === "compact"}
                 onOpen={onOpen ? () => onOpen(row.original) : undefined}
             />
@@ -84,13 +85,13 @@ export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, 
     // Only here for the Type filter. The type is already shown under the name.
     const type: ColumnDef<AdapterConfig> = {
         accessorKey: "adapterId",
-        header: "Type",
+        header: t("common.type"),
         meta: { filterOnly: true },
         filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
     };
     const status: ColumnDef<AdapterConfig> = {
         id: "status",
-        header: "Status",
+        header: t("history.status"),
         cell: ({ row }) => {
             // A server of another tenant has no health check here, its provider runs it.
             if (row.original.sharedServer) return <SharedStatusCell terms={row.original.sharedServer} />;
@@ -100,7 +101,7 @@ export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, 
                     status={health}
                     configId={row.original.id}
                     lastCheckedAt={row.original.lastHealthCheck}
-                    detail={statusDetail(row.original, health)}
+                    detail={statusDetail(row.original, health, t)}
                     error={row.original.lastError}
                     // The checks of a connection another tenant shares belong to that tenant.
                     interactive={canViewHealth && !row.original.provided}
@@ -111,11 +112,11 @@ export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, 
     };
     const address: ColumnDef<AdapterConfig> = {
         id: "address",
-        header: kind === "database" ? "Host" : kind === "notification" ? "Sends to" : "Location",
+        header: kind === "database" ? t("adapter.host") : kind === "notification" ? t("adapter.sendsTo") : t("adapter.location"),
         cell: ({ row }) => {
             if (row.original.provided || row.original.sharedServer) return <ProvidedAddressCell config={row.original} />;
             const value = connectionAddress(row.original.adapterId, row.original.config);
-            if (value === undefined) return <span className="text-sm text-destructive">Invalid config</span>;
+            if (value === undefined) return <span className="text-sm text-destructive">{t("adapter.invalidConfig")}</span>;
             // Long enough for a typical cloud host name. Anything longer is cut, and hovering shows all of it.
             return value ? <span className="block max-w-96 truncate text-sm" title={value}>{value}</span> : <Muted>-</Muted>;
         },
@@ -123,14 +124,14 @@ export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, 
     // What a server holds: of an own one as many as its last read found, of a provided one what this tenant got.
     const databases: ColumnDef<AdapterConfig> = {
         id: "databases",
-        header: "Databases",
+        header: t("common.databases"),
         cell: ({ row }) => (row.original.sharedServer
             ? <SharedDatabasesCell terms={row.original.sharedServer} />
             : <ListedDatabasesCell listed={row.original.listedDatabases} />),
     };
     const version: ColumnDef<AdapterConfig> = {
         id: "version",
-        header: "Version",
+        header: t("common.version"),
         cell: ({ row }) => {
             const value = connectionVersion(row.original.metadata);
             return value ? <span className="text-sm tabular-nums">{value}</span> : <Muted>-</Muted>;
@@ -138,21 +139,21 @@ export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, 
     };
     const usedBy: ColumnDef<AdapterConfig> = {
         id: "usedBy",
-        header: "Used by",
+        header: t("common.usedByConnectionColumns"),
         cell: ({ row }) => (row.original.sharedServer
             ? <SharedBackedUpByCell terms={row.original.sharedServer} />
             : <UsedByCell usedBy={row.original.overview?.usedBy} />),
     };
     const lastBackup: ColumnDef<AdapterConfig> = {
         id: "lastBackup",
-        header: "Last backup",
+        header: t("common.lastBackup"),
         cell: ({ row }) => (row.original.sharedServer
             ? <SharedLastBackupCell terms={row.original.sharedServer} />
-            : <LastRunCell run={row.original.overview ? row.original.overview.lastBackup : undefined} never="Never" />),
+            : <LastRunCell run={row.original.overview ? row.original.overview.lastBackup : undefined} never={t("common.never")} />),
     };
     const health = (defaultHidden: boolean): ColumnDef<AdapterConfig> => ({
         id: "health",
-        header: "Health, 24h",
+        header: t("adapter.health24h"),
         meta: { defaultHidden },
         cell: ({ row }) => {
             const overview = row.original.overview;
@@ -161,13 +162,13 @@ export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, 
     });
     const credential: ColumnDef<AdapterConfig> = {
         id: "credential",
-        header: "Credential",
+        header: t("adapter.credential"),
         meta: { defaultHidden: true },
         cell: ({ row }) => <CredentialCell name={row.original.overview?.credentialName} />,
     };
     const ssh: ColumnDef<AdapterConfig> = {
         id: "ssh",
-        header: "SSH tunnel",
+        header: t("adapter.sSHTunnel"),
         meta: { defaultHidden: true },
         cell: ({ row }) => {
             const host = connectionSshHost(row.original.config);
@@ -176,7 +177,7 @@ export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, 
     };
     const stored: ColumnDef<AdapterConfig> = {
         id: "stored",
-        header: "Stored",
+        header: t("common.stored"),
         cell: ({ row }) => {
             const value = row.original.overview?.stored;
             if (!value) return <Muted>-</Muted>;
@@ -184,7 +185,7 @@ export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, 
                 <span className="text-sm tabular-nums">
                     {formatBytes(value.size, 1)}
                     <span className="ml-1.5 text-xs text-muted-foreground">
-                        {value.count.toLocaleString()} backup{value.count === 1 ? "" : "s"}
+                        {t.count(value.count, "backup")}
                     </span>
                 </span>
             );
@@ -192,7 +193,7 @@ export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, 
     };
     const retention: ColumnDef<AdapterConfig> = {
         id: "retention",
-        header: "Default retention",
+        header: t("adapter.defaultRetention"),
         meta: { defaultHidden: true },
         cell: ({ row }) => {
             const value = row.original.overview?.retentionName;
@@ -201,31 +202,31 @@ export function connectionColumns({ kind, canViewHealth, renderActions, onOpen, 
     };
     const lastSent: ColumnDef<AdapterConfig> = {
         id: "lastSent",
-        header: "Last sent",
-        cell: ({ row }) => <LastRunCell run={row.original.overview ? row.original.overview.lastSent : undefined} never="Never" />,
+        header: t("adapter.lastSent"),
+        cell: ({ row }) => <LastRunCell run={row.original.overview ? row.original.overview.lastSent : undefined} never={t("common.never")} />,
     };
     const added: ColumnDef<AdapterConfig> = {
         accessorKey: "createdAt",
-        header: "Added",
+        header: t("common.added"),
         meta: { defaultHidden: true },
         cell: ({ row }) => <span className="text-sm"><DateDisplay date={row.original.createdAt} format="P" /></span>,
     };
     // Whose a connection is, and filters by it: Yours, or the tenant that shares it.
     const from: ColumnDef<AdapterConfig> = {
         id: "from",
-        header: "From",
-        accessorFn: (config) => providerOf(config) ?? "Yours",
+        header: t("common.from"),
+        accessorFn: (config) => providerOf(config) ?? t("common.yours"),
         cell: ({ row }) => <FromCell config={row.original} />,
     };
     const shared: ColumnDef<AdapterConfig> = {
         id: "shared",
-        header: "Shared with",
+        header: t("adapter.sharedWith"),
         cell: ({ row }) => <SharedWithCell config={row.original} />,
     };
     const actions: ColumnDef<AdapterConfig> = {
         id: "actions",
-        header: () => <span className="sr-only">Actions</span>,
-        meta: { pin: "end", label: "Actions" },
+        header: () => <span className="sr-only">{t("common.actions")}</span>,
+        meta: { pin: "end", label: t("common.actions") },
         enableHiding: false,
         cell: ({ row }) => <div className="flex justify-end">{renderActions(row.original)}</div>,
     };

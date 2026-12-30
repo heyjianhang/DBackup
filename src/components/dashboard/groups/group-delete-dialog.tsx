@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { Trash } from "lucide-react";
 import { toast } from "sonner";
@@ -22,12 +24,12 @@ const log = logger.child({ component: "group-delete-dialog" });
  * Where members can go: every other group of the tenant with what it lets them do, as far as it
  * may do no more than the viewer may, or none, which takes them out of the tenant.
  */
-export function groupTargets(groups: GroupRow[], exceptId: string | null, viewer: GroupViewer, withNone = true): ModeOption[] {
+export function groupTargets(groups: GroupRow[], exceptId: string | null, viewer: GroupViewer, withNone = true, t = english): ModeOption[] {
     return [
         ...groups
             .filter((group) => group.id !== exceptId && !groupBeyond(group, viewer))
-            .map((group) => ({ value: group.id, title: group.name, description: groupLine(group) })),
-        ...(withNone ? [{ value: NO_GROUP, title: "No group", description: "They leave the tenant and no longer see it" }] : []),
+            .map((group) => ({ value: group.id, title: group.name, description: groupLine(group, t) })),
+        ...(withNone ? [{ value: NO_GROUP, title: t("common.noGroup"), description: t("groups.theyLeaveTheTenantAndNo") }] : []),
     ];
 }
 
@@ -45,6 +47,7 @@ interface GroupDeleteDialogProps {
  * them out of the tenant.
  */
 export function GroupDeleteDialog({ group, groups, viewer, onClose, onDeleted }: GroupDeleteDialogProps) {
+    const t = useTranslations();
     const [moveTo, setMoveTo] = useState("");
     const [pending, setPending] = useState(false);
     const members = group.members;
@@ -55,15 +58,15 @@ export function GroupDeleteDialog({ group, groups, viewer, onClose, onDeleted }:
         try {
             const result = await deleteGroup(group.id, members.length > 0 && moveTo !== NO_GROUP ? moveTo : null);
             if (result.success) {
-                toast.success(members.length > 0 ? `${group.name} deleted, ${countWord(members.length, "person", "people")} moved` : `${group.name} deleted`);
+                toast.success(members.length > 0 ? t("groups.deletedMoved", { name: group.name, countWord: countWord(members.length, "person", "people", t) }) : t("common.deleted", { name: group.name }));
                 onDeleted();
                 return;
             }
-            toast.error(result.error || "The group could not be deleted.");
+            toast.error(result.error || t("common.theGroupCouldNotBeDeleted"));
         } catch (error) {
             // Without the right to change groups the action throws instead of answering.
             log.warn("Deleting a group failed", { groupId: group.id }, wrapError(error));
-            toast.error("The group could not be deleted.");
+            toast.error(t("common.theGroupCouldNotBeDeleted"));
         }
         setPending(false);
     };
@@ -72,15 +75,15 @@ export function GroupDeleteDialog({ group, groups, viewer, onClose, onDeleted }:
         <ConfirmDialog
             open
             onOpenChange={(open) => !open && onClose()}
-            title={`Delete ${group.name}?`}
-            note="Cannot be undone"
+            title={t("common.deleteApiKeyConfirmDialogs", { name: group.name })}
+            note={t("restore.undo")}
             icon={Trash}
             description={
                 members.length === 0
-                    ? "Nobody is in it."
-                    : `${listed(names)} ${members.length === 1 ? "is" : "are"} in it. Pick the group they move to, since without one they leave the tenant.`
+                    ? t("groups.nobodyIsInIt")
+                    : t("groups.inItPickTheGroupThey", { listed: listed(names, t), inflection: members.length === 1 ? "is" : "are" })
             }
-            confirmLabel={members.length > 0 ? `Delete and move ${countWord(members.length, "person", "people")}` : "Delete group"}
+            confirmLabel={members.length > 0 ? t("groups.deleteAndMove", { countWord: countWord(members.length, "person", "people", t) }) : t("groups.deleteGroup")}
             destructive
             disabled={members.length > 0 && !moveTo}
             isPending={pending}
@@ -91,11 +94,11 @@ export function GroupDeleteDialog({ group, groups, viewer, onClose, onDeleted }:
                 <>
                     <DialogItemList items={members.map((member) => ({ name: member.name, detail: member.email }))} size="small" />
                     <div className="space-y-2">
-                        <p className="text-sm font-medium">They move to</p>
+                        <p className="text-sm font-medium">{t("groups.theyMoveTo")}</p>
                         <ScrollArea className="*:data-[slot=scroll-area-viewport]:max-h-72">
-                            <ChoiceCards value={moveTo} onValueChange={setMoveTo} options={groupTargets(groups, group.id, viewer)} aria-label="The group they move to" />
+                            <ChoiceCards value={moveTo} onValueChange={setMoveTo} options={groupTargets(groups, group.id, viewer, undefined, t)} aria-label={t("groups.theGroupTheyMoveTo")} />
                         </ScrollArea>
-                        <p className="text-xs text-muted-foreground">The audit log keeps the group and who was in it.</p>
+                        <p className="text-xs text-muted-foreground">{t("groups.theAuditLogKeepsTheGroup")}</p>
                     </div>
                 </>
             )}

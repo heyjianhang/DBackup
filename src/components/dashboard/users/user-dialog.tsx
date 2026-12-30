@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
@@ -82,6 +83,7 @@ interface UserDialogProps {
  * an account the viewer may not change stay as they are, the group can still change.
  */
 export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAdmin, allowNoGroup, allTenants = false, manageTenants = false, tenantReach, newUserReach = EVERY_TENANT, managePlatformGroup = false, onOpenChange, onSaved }: UserDialogProps) {
+    const t = useTranslations();
     const creating = user === null;
     const tone = creating ? "create" : "edit";
     const pickTenant = creating && allTenants;
@@ -89,7 +91,7 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
     const withGroup = creating || !allTenants;
     const currentGroup = user ? user.group?.id ?? NO_GROUP : "";
     const form = useForm<Values>({
-        resolver: zodResolver(schemaFor(creating, passwordRules, pickTenant)),
+        resolver: zodResolver(schemaFor(creating, passwordRules, pickTenant, t)),
         defaultValues: { name: "", email: "", password: "", kind: "tenant", tenantId: "", groupId: "", platform: "" },
     });
     const [name, email, password, tenantId, kind] = useWatch({ control: form.control, name: ["name", "email", "password", "tenantId", "kind"] });
@@ -117,10 +119,10 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
 
     const permissions = useViewerPermissions();
     // Nobody changes their own group or takes one that may do more than they may.
-    const groupLocked = user ? groupLock(user, groups, { platformAdmin: viewerPlatformAdmin, permissions }) : null;
+    const groupLocked = user ? groupLock(user, groups, { platformAdmin: viewerPlatformAdmin, permissions }, t) : null;
     // The account of a platform admin is for a platform admin, one that also works in another tenant
     // also for whoever manages the accounts of the platform.
-    const accountLocked = user ? accountLock(user, viewerPlatformAdmin, permissions?.includes(PERMISSIONS.PLATFORM.ACCOUNTS_WRITE) ?? false) : null;
+    const accountLocked = user ? accountLock(user, viewerPlatformAdmin, permissions?.includes(PERMISSIONS.PLATFORM.ACCOUNTS_WRITE) ?? false, t) : null;
     const saving = form.formState.isSubmitting || busy;
 
     const submit = async (values: Values, confirmed = false) => {
@@ -135,22 +137,22 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
             if (!user) {
                 const result = await createAccount({ ...values, kind: forPlatform ? "platform" : "tenant" }, pickTenant);
                 if (!result.success) {
-                    toast.error(result.error || "The user could not be created.");
+                    toast.error(result.error || t("users.theUserCouldNotBeCreated"));
                     return;
                 }
-                toast.success(`${values.name} can sign in now`);
+                toast.success(t("users.canSignInNow", { name: values.name }));
             } else {
                 if (!accountLocked && (values.name !== user.name || values.email !== user.email)) {
                     const result = await updateUser(user.id, { name: values.name, email: values.email });
                     if (!result.success) {
-                        toast.error(result.error || "The user could not be saved.");
+                        toast.error(result.error || t("users.theUserCouldNotBeSaved"));
                         return;
                     }
                 }
                 if (withGroup && values.groupId !== currentGroup) {
                     const result = await updateUserGroup(user.id, values.groupId);
                     if (!result.success) {
-                        toast.error(result.error || "The group could not be changed.");
+                        toast.error(result.error || t("users.theGroupCouldNotBeChanged"));
                         return;
                     }
                 }
@@ -159,14 +161,14 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
                     onSaved();
                     return;
                 }
-                toast.success("User saved");
+                toast.success(t("users.userSaved"));
             }
             onSaved();
             onOpenChange(false);
         } catch (error) {
             // Without the right to change users the actions throw instead of answering.
             log.warn("Saving a user failed", { userId: user?.id }, wrapError(error));
-            toast.error("The user could not be saved.");
+            toast.error(t("users.theUserCouldNotBeSaved"));
         } finally {
             setBusy(false);
             setAsking(null);
@@ -179,13 +181,13 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit((values) => submit(values))} noValidate className="flex min-h-0 flex-1 flex-col">
                         <DialogHead tone={tone} icon={creating ? UserPlus : Pencil}>
-                            <DialogTitle className="truncate text-base">{creating ? "New user" : `Edit ${user.name}`}</DialogTitle>
+                            <DialogTitle className="truncate text-base">{creating ? t("common.newUser") : t("common.editConnectionForm", { noun: user.name })}</DialogTitle>
                             <DialogDescription className={dialogNoteClass(tone)}>
                                 {creating
                                     ? forPlatform
-                                        ? "Signs in right away with the password, with the rights of the platform group"
-                                        : pickTenant ? "Signs in right away with the password, with the access of the group in the tenant" : "Signs in right away with the password, with the access of the group"
-                                    : withGroup ? (accountLocked ? "Only the group" : "The name, the email and the group") : accessNote(parts, accountLocked !== null)}
+                                        ? t("users.signsInRightAwayWithThe")
+                                        : pickTenant ? t("users.signsInRightAwayWithTheUserDialog") : t("users.signsInRightAwayWithTheUserDialogAlt")
+                                    : withGroup ? (accountLocked ? t("users.onlyTheGroup") : t("users.theNameTheEmailAndThe")) : accessNote(parts, accountLocked !== null, t)}
                             </DialogDescription>
                         </DialogHead>
 
@@ -197,9 +199,9 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
                                         name="name"
                                         render={({ field }) => (
                                             <FormItem className="min-w-0">
-                                                <FormLabel>Name</FormLabel>
+                                                <FormLabel>{t("common.name")}</FormLabel>
                                                 <FormControl>
-                                                    <Input placeholder="Jane Doe" autoComplete="off" {...field} disabled={accountLocked !== null} />
+                                                    <Input placeholder={t("users.janeDoe")} autoComplete="off" {...field} disabled={accountLocked !== null} />
                                                 </FormControl>
                                                 <FormMessage />
                                             </FormItem>
@@ -210,7 +212,7 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
                                         name="email"
                                         render={({ field }) => (
                                             <FormItem className="min-w-0">
-                                                <FormLabel>Email</FormLabel>
+                                                <FormLabel>{t("common.email")}</FormLabel>
                                                 <FormControl>
                                                     <Input type="email" placeholder="jane@example.com" autoComplete="off" {...field} disabled={accountLocked !== null} />
                                                 </FormControl>
@@ -227,7 +229,7 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
                                         name="password"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Password</FormLabel>
+                                                <FormLabel>{t("common.password")}</FormLabel>
                                                 <FormControl>
                                                     <PasswordField
                                                         value={field.value}
@@ -240,7 +242,7 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
                                                     />
                                                 </FormControl>
                                                 {passwordRules && <PasswordChecklist rules={passwordRules} password={password} owner={{ name, email }} className="py-0.5" />}
-                                                <FormDescription>Hand it to them. They change it under Profile after the first sign-in.</FormDescription>
+                                                <FormDescription>{t("users.handItToThemTheyChange")}</FormDescription>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
@@ -255,11 +257,11 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
                                         name="tenantId"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Tenant</FormLabel>
+                                                <FormLabel>{t("nav.tenant")}</FormLabel>
                                                 <FormControl>
                                                     <TenantField
                                                         tenants={choices.tenants}
-                                                        metaOf={tenantGroupsMeta(choices.groups)}
+                                                        metaOf={tenantGroupsMeta(choices.groups, t)}
                                                         value={field.value}
                                                         onChange={(next) => {
                                                             if (next !== field.value) form.setValue("groupId", "");
@@ -269,7 +271,7 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
                                                         ref={field.ref}
                                                     />
                                                 </FormControl>
-                                                <FormDescription>The account belongs to every tenant it works in. Add more with Edit later.</FormDescription>
+                                                <FormDescription>{t("users.theAccountBelongsToEveryTenant")}</FormDescription>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
@@ -286,7 +288,7 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
                                         name="groupId"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>{pickTenant ? "Group in the tenant" : "Group"}</FormLabel>
+                                                <FormLabel>{pickTenant ? t("users.groupInTheTenant") : t("common.group")}</FormLabel>
                                                 <FormControl>
                                                     <GroupPicker
                                                         groups={offered}
@@ -312,11 +314,11 @@ export function UserDialog({ open, user, groups, passwordRules, viewerPlatformAd
                         <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                             {accessLine && <span className="mr-auto min-w-0 truncate text-xs text-muted-foreground" title={accessLine}>{accessLine}</span>}
                             <DialogClose asChild>
-                                <Button type="button" variant="ghost" disabled={saving}>Cancel</Button>
+                                <Button type="button" variant="ghost" disabled={saving}>{t("common.cancel")}</Button>
                             </DialogClose>
                             <Button type="submit" disabled={saving}>
                                 {saving && <Loader2 className="animate-spin" />}
-                                {creating ? "Create user" : "Save changes"}
+                                {creating ? t("users.createUser") : t("jobs.save")}
                             </Button>
                         </div>
                     </form>

@@ -1,5 +1,8 @@
 "use client";
 
+import { permissionSentences } from "@/i18n/access";
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import Link from "next/link";
 import { useState } from "react";
 import { Download, Eye, Fingerprint, KeyRound, Loader2, LogIn, LogOut, Pencil, Play, Plus, Smartphone, Trash, TriangleAlert, type LucideIcon } from "lucide-react";
@@ -13,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DateDisplay } from "@/components/utils/date-display";
-import { accessSentences, summarizeAccess } from "@/lib/auth/access-summary";
+import { summarizeAccess } from "@/lib/auth/access-summary";
 import { AUDIT_ACTIONS } from "@/lib/core/audit-types";
 import { describeAgent, formatIpAddress } from "@/lib/core/user-agent";
 import { wrapError } from "@/lib/logging/errors";
@@ -75,19 +78,20 @@ export function LinesSkeleton({ rows = 2 }: { rows?: number }) {
 
 /** What the group lets the user do, in words, or an amber note for a user without a group. */
 export function AccessSection({ user, groups, onChangeGroup }: { user: UserRow; groups: UsersGroup[]; onChangeGroup?: () => void }) {
+    const t = useTranslations();
     const group = user.group ? groups.find((entry) => entry.id === user.group?.id) : undefined;
     const aside = onChangeGroup && (
         <button type="button" onClick={onChangeGroup} className="rounded-sm text-xs font-medium text-foreground outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring/50">
-            Change group
+            {t("users.changeGroup")}
         </button>
     );
 
     // An account that runs the platform needs no group here to see something.
     if (!user.group && onPlatform(user)) {
         return (
-            <Section title="Access" aside={aside}>
+            <Section title={t("common.access")} aside={aside}>
                 <p className="text-sm text-muted-foreground">
-                    No group here. {user.superAdmin ? "As a platform admin it sees and changes every tenant." : "Its platform group decides what it may do in the tenants it reaches."}
+                    {t("users.noGroupHere")} {user.superAdmin ? t("users.asAPlatformAdminItSees") : t("users.itsPlatformGroupDecidesWhatIt")}
                 </p>
             </Section>
         );
@@ -95,13 +99,13 @@ export function AccessSection({ user, groups, onChangeGroup }: { user: UserRow; 
 
     if (!user.group || !group) {
         return (
-            <Section title="Access" aside={aside}>
+            <Section title={t("common.access")} aside={aside}>
                 <div className="relative flex gap-3 overflow-hidden rounded-lg border border-warning/30 bg-warning/5 p-3 pl-4">
                     <span className="absolute inset-y-0 left-0 w-1 bg-warning" aria-hidden="true" />
                     <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
                     <div className="min-w-0 space-y-1 text-sm">
-                        <p className="font-medium">No group</p>
-                        <p className="text-muted-foreground">Signs in, but sees and does nothing until someone picks a group.</p>
+                        <p className="font-medium">{t("common.noGroup")}</p>
+                        <p className="text-muted-foreground">{t("users.signsInButSeesAndDoesUserDetailsSections")}</p>
                     </div>
                 </div>
             </Section>
@@ -110,10 +114,10 @@ export function AccessSection({ user, groups, onChangeGroup }: { user: UserRow; 
 
     const summary = summarizeAccess(group.permissions, group.superAdmin);
     return (
-        <Section title="Access" aside={aside}>
-            <p className="text-sm leading-relaxed">{accessSentences(summary).join(" ")}</p>
+        <Section title={t("common.access")} aside={aside}>
+            <p className="text-sm leading-relaxed">{permissionSentences(summary, t).join(" ")}</p>
             <p className="text-xs text-muted-foreground">
-                {summary.all ? `All ${summary.total} permissions` : `${summary.count} of ${summary.total} permissions`} of the group {group.name}
+                {summary.all ? t("users.allPermissions", { total: summary.total }) : t("common.ofPermissions", { size: summary.count, PERMISSIONS: summary.total })} {t("users.ofTheGroup")} {group.name}
             </p>
         </Section>
     );
@@ -130,48 +134,49 @@ interface SignInProps {
 
 /** Each way the user signs in, with what an admin can do about it. */
 export function SignInSection({ user, details, onPassword, onResetTwoFactor, lock }: SignInProps) {
+    const t = useTranslations();
     if (!details) {
         return (
-            <Section title="Signs in with">
+            <Section title={t("users.signsInWith")}>
                 <LinesSkeleton rows={2} />
             </Section>
         );
     }
     const passkeyFactor = user.secondFactor === "passkey";
-    const passkeyNames = details.passkeys.map((passkey) => passkey.name || "Unnamed").join(", ");
+    const passkeyNames = details.passkeys.map((passkey) => passkey.name || t("users.unnamed")).join(", ");
     const resetTwoFactor = onResetTwoFactor
-        ? <Button variant="ghost-destructive" size="sm" onClick={onResetTwoFactor}>Reset 2FA</Button>
-        : lock && <LockedButton reason={lock} variant="ghost-destructive" size="sm">Reset 2FA</LockedButton>;
+        ? <Button variant="ghost-destructive" size="sm" onClick={onResetTwoFactor}>{t("users.reset2FA")}</Button>
+        : lock && <LockedButton reason={lock} variant="ghost-destructive" size="sm">{t("users.reset2FA")}</LockedButton>;
     return (
-        <Section title="Signs in with">
+        <Section title={t("users.signsInWith")}>
             <Lines>
                 <Line
                     tile={<KeyRound className="size-4" />}
-                    title="Password"
-                    fact={details.password ? <>set <DateDisplay date={details.password.changedAt} format="P" /></> : "not set"}
+                    title={t("common.password")}
+                    fact={details.password ? <>{t("users.set")} <DateDisplay date={details.password.changedAt} format="P" /></> : t("users.notSet")}
                     action={onPassword ? (
                         <Button variant="outline" size="sm" onClick={onPassword}>
-                            {details.password ? "Set a new one" : "Set one"}
+                            {details.password ? t("users.setANewOne") : t("users.setOne")}
                         </Button>
                     ) : lock && (
                         <LockedButton reason={lock} variant="outline" size="sm">
-                            {details.password ? "Set a new one" : "Set one"}
+                            {details.password ? t("users.setANewOne") : t("users.setOne")}
                         </LockedButton>
                     )}
                 />
                 {details.app && (
                     <Line
                         tile={<Smartphone className="size-4" />}
-                        title="Authenticator app"
-                        fact="asks for a code after the password"
+                        title={t("common.authenticatorApp")}
+                        fact={t("users.asksForACodeAfterThe")}
                         action={resetTwoFactor}
                     />
                 )}
                 {details.passkeys.length > 0 && (
                     <Line
                         tile={<Fingerprint className="size-4" />}
-                        title={details.passkeys.length === 1 ? "Passkey" : `${details.passkeys.length} passkeys`}
-                        fact={passkeyFactor ? `${passkeyNames}, also the second factor` : passkeyNames}
+                        title={details.passkeys.length === 1 ? t("users.passkey") : t("users.passkeys", { count: details.passkeys.length })}
+                        fact={passkeyFactor ? t("users.alsoTheSecondFactor", { passkeyNames }) : passkeyNames}
                         action={passkeyFactor && resetTwoFactor}
                     />
                 )}
@@ -182,7 +187,7 @@ export function SignInSection({ user, details, onPassword, onResetTwoFactor, loc
                             key={link.providerId}
                             tile={<Icon className="size-4" />}
                             title={link.name}
-                            fact={<>single sign-on, linked <DateDisplay date={link.linkedAt} format="P" /></>}
+                            fact={<>{t("users.singleSignOnLinked")} <DateDisplay date={link.linkedAt} format="P" /></>}
                         />
                     );
                 })}
@@ -201,11 +206,12 @@ interface SessionsProps {
 
 /** The browsers signed in as the user, each one to sign out on its own. */
 export function SessionsSection({ user, details, onSignOutAll, onChanged }: SessionsProps) {
+    const t = useTranslations();
     const [ending, setEnding] = useState<string | null>(null);
     const others = details?.sessions.filter((session) => !session.current).length ?? 0;
     const aside = onSignOutAll && others > 0 && (
         <button type="button" onClick={onSignOutAll} className="rounded-sm text-xs font-medium text-destructive-text outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring/50">
-            {user.isYou ? "Sign out other sessions" : "Sign out everywhere"}
+            {user.isYou ? t("users.signOutOtherSessions") : t("common.signOutEverywhere")}
         </button>
     );
 
@@ -214,24 +220,24 @@ export function SessionsSection({ user, details, onSignOutAll, onChanged }: Sess
         try {
             const result = await revokeUserSession(user.id, sessionId);
             if (result.success) {
-                toast.success("Session ended");
+                toast.success(t("users.sessionEnded"));
                 onChanged();
             } else {
-                toast.error(result.error || "The session could not be ended.");
+                toast.error(result.error || t("users.theSessionCouldNotBeEnded"));
             }
         } catch (error) {
             log.warn("Ending a session failed", { userId: user.id }, wrapError(error));
-            toast.error("The session could not be ended.");
+            toast.error(t("users.theSessionCouldNotBeEnded"));
         }
         setEnding(null);
     };
 
     return (
-        <Section title="Sessions" aside={aside}>
+        <Section title={t("common.sessions")} aside={aside}>
             {!details ? (
                 <LinesSkeleton rows={1} />
             ) : details.sessions.length === 0 ? (
-                <Quiet>No browser is signed in as {user.isYou ? "you" : user.name}.</Quiet>
+                <Quiet>{t("users.noBrowserIsSignedInAs")} {user.isYou ? t("users.you") : user.name}.</Quiet>
             ) : (
                 <Lines>
                     {details.sessions.map((session) => (
@@ -240,16 +246,16 @@ export function SessionsSection({ user, details, onSignOutAll, onChanged }: Sess
                             tile={<BrowserIcon browser={session.agent.browser} device={session.device} className="size-4" />}
                             title={
                                 <>
-                                    <span className="truncate">{describeAgent(session.agent) ?? "An unknown browser"}</span>
+                                    <span className="truncate">{describeAgent(session.agent) ?? t("users.anUnknownBrowser")}</span>
                                     <OsIcon os={session.agent.os} className="shrink-0" />
-                                    {session.current && <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">This browser</span>}
+                                    {session.current && <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{t("common.thisBrowser")}</span>}
                                 </>
                             }
-                            fact={<>{session.ip && `${formatIpAddress(session.ip)} · `}signed in <RelativeTime date={session.createdAt} /></>}
+                            fact={<>{session.ip && `${formatIpAddress(session.ip)} · `}{t("common.signedIn")} <RelativeTime date={session.createdAt} /></>}
                             action={!session.current && onSignOutAll && (
                                 <Button variant="ghost-destructive" size="sm" onClick={() => void end(session.id)} disabled={ending !== null}>
                                     {ending === session.id && <Loader2 className="animate-spin" />}
-                                    Sign out
+                                    {t("common.signOut")}
                                 </Button>
                             )}
                         />
@@ -260,25 +266,26 @@ export function SessionsSection({ user, details, onSignOutAll, onChanged }: Sess
     );
 }
 
-function keyState(key: UserApiKey, now: number): { text: string; warn: boolean } {
-    if (!key.enabled) return { text: "disabled", warn: false };
-    if (key.expiresAt && Date.parse(key.expiresAt) <= now) return { text: "expired", warn: true };
+function keyState(key: UserApiKey, now: number, t = english): { text: string; warn: boolean } {
+    if (!key.enabled) return { text: t("users.disabled"), warn: false };
+    if (key.expiresAt && Date.parse(key.expiresAt) <= now) return { text: t("users.expired"), warn: true };
     return { text: "enabled", warn: false };
 }
 
 /** The API keys the user owns, which act with their own permissions. */
 export function ApiKeysSection({ user, details }: { user: UserRow; details: UserDetails | null }) {
+    const t = useTranslations();
     const [now] = useState(() => Date.now());
     return (
-        <Section title="API keys" aside={details && details.apiKeys.length > 0 ? <Link href="?tab=apikeys" className="hover:underline hover:underline-offset-4">All API keys</Link> : undefined}>
+        <Section title={t("common.apiKeys")} aside={details && details.apiKeys.length > 0 ? <Link href="?tab=apikeys" className="hover:underline hover:underline-offset-4">{t("users.allAPIKeys")}</Link> : undefined}>
             {!details ? (
                 <LinesSkeleton rows={1} />
             ) : details.apiKeys.length === 0 ? (
-                <Quiet>{user.isYou ? "You own" : `${user.name} owns`} no API key.</Quiet>
+                <Quiet>{user.isYou ? t("users.noOwnApiKey") : t("users.noUserApiKey", { name: user.name })}</Quiet>
             ) : (
                 <Lines>
                     {details.apiKeys.map((key) => {
-                        const state = keyState(key, now);
+                        const state = keyState(key, now, t);
                         return (
                             <Line
                                 key={key.id}
@@ -293,7 +300,7 @@ export function ApiKeysSection({ user, details }: { user: UserRow; details: User
                                     <>
                                         <span className="font-mono">{key.prefix}...</span>
                                         {" · "}
-                                        {key.lastUsedAt ? <>used <RelativeTime date={key.lastUsedAt} /></> : "never used"}
+                                        {key.lastUsedAt ? <>{t("common.used")} <RelativeTime date={key.lastUsedAt} /></> : t("common.neverUsed")}
                                     </>
                                 }
                             />
@@ -317,15 +324,16 @@ const ACTIVITY_ICONS: Record<string, LucideIcon> = {
 
 /** The newest entries of the audit log the user wrote. */
 export function ActivitySection({ details }: { details: UserDetails | null }) {
+    const t = useTranslations();
     return (
         <Section
-            title="Activity"
-            aside={details ? <Link href="?tab=audit" className="hover:underline hover:underline-offset-4">All in the audit log</Link> : undefined}
+            title={t("users.activity")}
+            aside={details ? <Link href="?tab=audit" className="hover:underline hover:underline-offset-4">{t("users.allInTheAuditLog")}</Link> : undefined}
         >
             {!details ? (
                 <LinesSkeleton rows={3} />
             ) : details.activity.length === 0 ? (
-                <Quiet>Nothing in the audit log of the last {details.auditDays} days.</Quiet>
+                <Quiet>{t("users.nothingInTheAuditLogOf")} {details.auditDays} {t("common.daysUserDetailsSections")}</Quiet>
             ) : (
                 <ul className="space-y-0.5">
                     {details.activity.map((entry: UserActivity) => {

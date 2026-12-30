@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { isTenantPart, partFromAddress } from "./settings-parts";
 
 /**
@@ -12,19 +13,19 @@ export type SettingsRoute = { kind: "redirect"; to: string } | { kind: "platform
 const withQuery = (path: string, query: string) => (query ? `${path}?${query}` : path);
 
 /** What `/dashboard/settings` shows: the settings of the instance with one tenant, else the tenant's. */
-export function settingsRoute(input: { several: boolean; part: string | null; tab: string | null; query: string }): SettingsRoute {
+export function settingsRoute(input: { several: boolean; part: string | null; tab: string | null; query: string }, t = english): SettingsRoute {
     if (!input.several) return { kind: "platform" };
     // A part of the open tenant, like Recently deleted, stays with the tenant settings.
-    if (input.part && isTenantPart(input.part)) return { kind: "tenant" };
+    if (input.part && isTenantPart(input.part, t)) return { kind: "tenant" };
     // A part of the instance, also from an old `?tab=`, lives under Platform now.
-    if (partFromAddress(input.part, input.tab)) return { kind: "redirect", to: withQuery("/dashboard/platform/settings", input.query) };
+    if (partFromAddress(input.part, input.tab, t)) return { kind: "redirect", to: withQuery("/dashboard/platform/settings", input.query) };
     return { kind: "tenant" };
 }
 
 /** What `/dashboard/platform/settings` shows: the settings of the instance, which one tenant keeps at Settings. */
-export function platformSettingsRoute(input: { several: boolean; part: string | null; query: string }): SettingsRoute {
+export function platformSettingsRoute(input: { several: boolean; part: string | null; query: string }, t = english): SettingsRoute {
     if (!input.several) return { kind: "redirect", to: withQuery("/dashboard/settings", input.query) };
     // A part of the open tenant is one of the tenant settings with several tenants.
-    if (input.part && isTenantPart(input.part)) return { kind: "redirect", to: withQuery("/dashboard/settings", input.query) };
+    if (input.part && isTenantPart(input.part, t)) return { kind: "redirect", to: withQuery("/dashboard/settings", input.query) };
     return { kind: "platform" };
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useEffect, useMemo, useState } from "react";
 import { FolderOpen, HardDrive } from "lucide-react";
 import { toast } from "sonner";
@@ -30,14 +32,14 @@ export type FolderLevel = { entries: BrowseEntry[]; unsupported: boolean } | { e
 /** Lists the folders of one level: "" for the top, then the path an entry of the level above gives. */
 export type FolderLister = (browsePath: string) => Promise<FolderLevel>;
 
-async function listLevel(configId: string, browsePath: string): Promise<FolderLevel> {
+async function listLevel(configId: string, browsePath: string, t = english): Promise<FolderLevel> {
     try {
         const res = await fetch(`/api/adapters/${configId}/browse?path=${encodeURIComponent(browsePath)}`);
         const body = await res.json();
-        if (!body.success) return { error: body.error || "Failed to list the folders" };
+        if (!body.success) return { error: body.error || t("backups.failedToListTheFolders") };
         return { entries: body.data.entries, unsupported: body.supported === false };
     } catch {
-        return { error: "Network error" };
+        return { error: t("common.networkError") };
     }
 }
 
@@ -93,7 +95,8 @@ export function FolderPickerDialog(props: FolderPickerDialogProps) {
 }
 
 function FolderPickerBody({ onOpenChange, configId, list, configName, title, initialPath = "", locate, flat = false, itemNoun = "folder", onSelect }: FolderPickerDialogProps) {
-    const lister: FolderLister = list ?? ((browsePath) => listLevel(configId ?? "", browsePath));
+    const t = useTranslations();
+    const lister: FolderLister = list ?? ((browsePath) => listLevel(configId ?? "", browsePath, t));
     const [stack, setStack] = useState<Crumb[]>([]);
     const [entries, setEntries] = useState<BrowseEntry[]>([]);
     const [loading, setLoading] = useState(true);
@@ -127,7 +130,7 @@ function FolderPickerBody({ onOpenChange, configId, list, configName, title, ini
         const walk = async () => {
             const root = await lister("");
             if ("error" in root || root.unsupported) {
-                setProblem("error" in root ? root.error : `${configName} cannot list its folders. Type the path in the field instead.`);
+                setProblem("error" in root ? root.error : t("backups.cannotListItsFoldersTypeThe", { configName }));
                 setLoading(false);
                 return;
             }
@@ -160,7 +163,7 @@ function FolderPickerBody({ onOpenChange, configId, list, configName, title, ini
         };
         void walk();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [t]);
 
     // A volume is taken with a click like a file, a folder is gone into.
     const rows = useMemo(
@@ -189,13 +192,13 @@ function FolderPickerBody({ onOpenChange, configId, list, configName, title, ini
     return (
         <>
             <DialogHead tone="pick" icon={flat ? HardDrive : FolderOpen} className="px-5 py-4">
-                <DialogTitle className="text-base">{title ?? `Pick the ${itemNoun} to restore into`}</DialogTitle>
-                <DialogDescription className={dialogNoteClass("pick")}>{flat ? `${configName} · a ${itemNoun} is restored whole` : configName}</DialogDescription>
+                <DialogTitle className="text-base">{title ?? t("backups.pickTheToRestoreInto", { itemNoun })}</DialogTitle>
+                <DialogDescription className={dialogNoteClass("pick")}>{flat ? t("backups.aIsRestoredWhole", { configName, itemNoun }) : configName}</DialogDescription>
             </DialogHead>
 
             <div className="space-y-2.5 border-b px-4 py-3">
                 {!flat && <FileBrowserPath path={here} segments={stack.map((crumb) => ({ name: crumb.name, path: crumb.browsePath }))} onGo={jump} />}
-                <FileBrowserFilter value={filter} onChange={setFilter} label={flat ? `Filter the ${itemNoun}s` : undefined} />
+                <FileBrowserFilter value={filter} onChange={setFilter} label={flat ? t("backups.filterTheS", { itemNoun }) : undefined} />
             </div>
 
             <FileBrowserScroll>
@@ -208,7 +211,7 @@ function FolderPickerBody({ onOpenChange, configId, list, configName, title, ini
                         picked={picked}
                         details={false}
                         itemIcon={HardDrive}
-                        emptyText={filter ? "Nothing here matches the filter." : flat ? `${configName} has no ${itemNoun}s.` : "There is no folder in this one."}
+                        emptyText={filter ? t("common.nothingHereMatchesTheFilter") : flat ? t("backups.hasNoS", { configName, itemNoun }) : t("backups.thereIsNoFolderInThis")}
                         onOpen={open}
                         onPick={setPicked}
                         onUse={use}
@@ -223,7 +226,7 @@ function FolderPickerBody({ onOpenChange, configId, list, configName, title, ini
 
             <FileBrowserFooter
                 chosen={flat ? (entries.find((entry) => entry.path === picked)?.name ?? null) : value}
-                action={`Use this ${itemNoun}`}
+                action={t("backups.useThis", { itemNoun })}
                 disabled={loading}
                 onUse={() => value && use(value)}
             />

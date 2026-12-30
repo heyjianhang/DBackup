@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type { HealthCheck } from "@/services/adapters/health-history";
 
 export type HealthTone = "success" | "warning" | "destructive";
@@ -12,14 +13,14 @@ export interface HealthEvent {
 const MINUTE_MS = 60_000;
 
 /** A length of time for a sentence: "less than a minute", "20 min", "3 h 12 min", "2 days 4 h". */
-export function durationText(ms: number): string {
+export function durationText(ms: number, t = english): string {
     const minutes = Math.floor(ms / MINUTE_MS);
-    if (minutes < 1) return "less than a minute";
-    if (minutes < 60) return `${minutes} min`;
+    if (minutes < 1) return t("adapter.lessThanAMinute");
+    if (minutes < 60) return t("common.min", { minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return minutes % 60 > 0 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
+    if (hours < 24) return minutes % 60 > 0 ? t("common.hMin", { hours, value: minutes % 60 }) : `${hours} h`;
     const days = Math.floor(hours / 24);
-    const dayText = `${days} day${days === 1 ? "" : "s"}`;
+    const dayText = t("adapter.day", { days, suffix: days === 1 ? "" : "s" });
     return hours % 24 > 0 ? `${dayText} ${hours % 24} h` : dayText;
 }
 
@@ -39,7 +40,7 @@ const passed = (check: HealthCheck) => check.status === "ONLINE";
  * or the moment it went offline, its first failed check and its last passed check. A failure
  * that is over gets one line at its start that says how it ended.
  */
-export function healthEvents(newestFirst: HealthCheck[], max = 3): HealthEvent[] {
+export function healthEvents(newestFirst: HealthCheck[], max = 3, t = english): HealthEvent[] {
     const checks = [...newestFirst].reverse();
     const events: HealthEvent[] = [];
 
@@ -59,30 +60,30 @@ export function healthEvents(newestFirst: HealthCheck[], max = 3): HealthEvent[]
 
         if (after && !before) {
             // A failure that began before the listed checks, so only its end is known.
-            events.push({ at: after.createdAt, tone: "success", text: offlineAt === -1 ? "Answered again" : "Back online" });
+            events.push({ at: after.createdAt, tone: "success", text: offlineAt === -1 ? t("adapter.answeredAgain") : t("adapter.backOnline") });
         } else if (after) {
             // A failure that is over.
             const failed = run.length;
-            let text = failed === 1 ? "One check failed, the next one passed" : `${failed} checks failed, then it answered again`;
+            let text = failed === 1 ? t("adapter.oneCheckFailedTheNextOne") : t("adapter.checksFailedThenItAnsweredAgain", { failed });
             if (offlineAt !== -1) {
-                text = `Offline for ${durationText(Date.parse(after.createdAt) - Date.parse(run[offlineAt].createdAt))}, then back`;
+                text = t("adapter.offlineForThenBack", { durationText: durationText(Date.parse(after.createdAt) - Date.parse(run[offlineAt].createdAt), t) });
             }
             events.push({ at: run[0].createdAt, tone: offlineAt === -1 ? "warning" : "destructive", text });
         } else if (offlineAt === -1) {
             // Still failing, but not offline yet: every failed check with its reason.
-            for (const check of run) events.push({ at: check.createdAt, tone: "warning", text: check.error || "The check failed" });
+            for (const check of run) events.push({ at: check.createdAt, tone: "warning", text: check.error || t("common.theCheckFailed") });
         } else {
             // Offline. How many failed checks it took is only known when the first one is listed.
             if (before) {
-                events.push({ at: before.createdAt, tone: "success", text: `Last passed check, ${before.latencyMs} ms` });
-                events.push({ at: run[0].createdAt, tone: "warning", text: "First failed check" });
+                events.push({ at: before.createdAt, tone: "success", text: t("adapter.lastPassedCheckMs", { latencyMs: before.latencyMs }) });
+                events.push({ at: run[0].createdAt, tone: "warning", text: t("adapter.firstFailedCheck") });
             }
             // Offline from the first listed check on means it went offline before them.
             if (before || offlineAt > 0) {
                 events.push({
                     at: run[offlineAt].createdAt,
                     tone: "destructive",
-                    text: before ? `Offline after ${offlineAt + 1} failed checks` : "Went offline",
+                    text: before ? t("adapter.offlineAfterFailedChecks", { value: offlineAt + 1 }) : t("adapter.wentOffline"),
                 });
             }
         }

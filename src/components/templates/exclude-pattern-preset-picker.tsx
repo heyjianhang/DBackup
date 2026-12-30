@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useEffect, useState } from "react";
 import { Filter } from "lucide-react";
 import type { ExcludePatternPreset } from "@prisma/client";
@@ -31,13 +33,13 @@ function patternsOf(preset: ExcludePatternPreset): string[] {
   });
 }
 
-function entryOf(preset: ExcludePatternPreset): PickEntry {
+function entryOf(preset: ExcludePatternPreset, t = english): PickEntry {
   const patterns = patternsOf(preset);
   const first = patterns.slice(0, 2).join(", ");
   return {
     id: preset.id,
     name: preset.name,
-    meta: patterns.length === 0 ? "Leaves out nothing yet" : patterns.length > 2 ? `${first} and ${patterns.length - 2} more` : first,
+    meta: patterns.length === 0 ? t("templates.leavesOutNothingYet") : patterns.length > 2 ? t("common.andMore", { shown: first, value: patterns.length - 2 }) : first,
     keywords: [...patterns, ...(preset.description ? [preset.description] : [])],
     // A preset that ships with DBackup changes with its releases, nobody edits it.
     editable: !preset.isSystem,
@@ -61,7 +63,9 @@ interface Props {
  * job-folder-row.tsx), and picking one only links it, its patterns stay in the preset and show
  * below as they are now.
  */
-export function ExcludePatternPresetPicker({ value, onChange, placeholder = "Pick a preset", usedIds = [] }: Props) {
+export function ExcludePatternPresetPicker({ value, onChange, placeholder: placeholderProp, usedIds = [] }: Props) {
+    const t = useTranslations();
+    const placeholder = placeholderProp ?? t("templates.pickAPreset");
   const [presets, setPresets] = useState<ExcludePatternPreset[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -72,9 +76,9 @@ export function ExcludePatternPresetPicker({ value, onChange, placeholder = "Pic
     setLoading(true);
     const res = await getExcludePatternPresets();
     if (res.success && res.data) setPresets(res.data);
-    else toast.error("The exclude presets could not be loaded.");
+    else toast.error(t("templates.theExcludePresetsCouldNotBe"));
     setLoading(false);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void fetchPresets();
@@ -95,7 +99,7 @@ export function ExcludePatternPresetPicker({ value, onChange, placeholder = "Pic
         <PopoverTrigger asChild>
           <PickTrigger icon={Filter} loading={loading} disabled={loading} aria-expanded={open} size="sm" className="h-8 w-full flex-none">
             {loading ? (
-              <span className="text-muted-foreground">Loading...</span>
+              <span className="text-muted-foreground">{t("common.loading")}</span>
             ) : selected ? (
               <span className="truncate">{selected.name}</span>
             ) : (
@@ -106,17 +110,17 @@ export function ExcludePatternPresetPicker({ value, onChange, placeholder = "Pic
         <PopoverContent tone="pick" align="start" className="w-(--radix-popover-trigger-width) min-w-80 overflow-hidden p-0">
           <PickList
             icon={Filter}
-            title="Pick from Templates"
-            note="Exclude presets"
-            groups={[{ entries: offered.map(entryOf) }]}
+            title={t("common.pickFromTemplates")}
+            note={t("templates.excludePresets")}
+            groups={[{ entries: offered.map((item) => entryOf(item, t)) }]}
             value={value}
-            emptyText={presets.length === 0 ? "There is no exclude preset yet." : "Nothing matches."}
+            emptyText={presets.length === 0 ? t("templates.thereIsNoExcludePresetYet") : t("common.nothingMatches")}
             onPick={(id) => {
               onChange(id);
               setOpen(false);
             }}
             onEdit={canWrite ? (id) => openDialog(presets.find((preset) => preset.id === id)) : undefined}
-            createLabel="New preset"
+            createLabel={t("common.newPreset")}
             onCreate={canWrite ? () => openDialog() : undefined}
           />
         </PopoverContent>
@@ -124,9 +128,9 @@ export function ExcludePatternPresetPicker({ value, onChange, placeholder = "Pic
 
       {selected && (
         <div className="flex flex-wrap items-center gap-1 text-xs">
-          <span className="shrink-0 text-muted-foreground">Leaves out:</span>
+          <span className="shrink-0 text-muted-foreground">{t("templates.leavesOut")}</span>
           {selectedPatterns.length === 0 ? (
-            <span className="text-muted-foreground">nothing yet</span>
+            <span className="text-muted-foreground">{t("templates.nothingYet")}</span>
           ) : (
             selectedPatterns.map((pattern, index) => (
               <Badge key={index} variant="outline" className="font-mono text-xs">{pattern}</Badge>

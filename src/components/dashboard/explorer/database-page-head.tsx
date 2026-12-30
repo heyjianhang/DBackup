@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,11 +22,11 @@ import { engineOf } from "./database-columns";
 import { backupsHref } from "./database-data";
 import { compactCount, databaseHref } from "./database-model";
 
-function entryOf(database: ExplorerDatabase, server: ExplorerServer): PickEntry {
+function entryOf(database: ExplorerDatabase, server: ExplorerServer, t = english): PickEntry {
     const instance = database.kind === "instance";
     const facts = instance
-        ? [engineOf(server), `${compactCount(database.keyCount ?? 0)} keys`]
-        : [database.sizeInBytes !== null ? formatBytes(database.sizeInBytes) : null, database.tableCount !== null ? count(database.tableCount, "table") : null];
+        ? [engineOf(server), t("common.keysDatabaseColumns", { compactCount: compactCount(database.keyCount ?? 0) })]
+        : [database.sizeInBytes !== null ? formatBytes(database.sizeInBytes) : null, database.tableCount !== null ? count(database.tableCount, "table", undefined, t) : null];
     return {
         id: database.key,
         name: database.name,
@@ -37,13 +39,14 @@ function entryOf(database: ExplorerDatabase, server: ExplorerServer): PickEntry 
 
 /** Opens another database of any server, grouped by server like the timeline. In All tenants each server names its tenant. */
 function DatabaseSwitcher({ overview, current, server }: { overview: DatabaseOverview; current: ExplorerDatabase; server: ExplorerServer }) {
+    const t = useTranslations();
     const router = useRouter();
     const [open, setOpen] = useState(false);
     const { allTenants } = useTenantView();
     const nameOf = useTenantName();
     const groups: PickGroup[] = overview.servers.map((entry) => ({
         heading: [entry.name, allTenants ? nameOf(entry.tenantId) : null].filter(Boolean).join(" · "),
-        entries: overview.databases.filter((database) => database.serverId === entry.id).map((database) => entryOf(database, entry)),
+        entries: overview.databases.filter((database) => database.serverId === entry.id).map((database) => entryOf(database, entry, t)),
     }));
 
     return (
@@ -54,7 +57,7 @@ function DatabaseSwitcher({ overview, current, server }: { overview: DatabaseOve
                     size="sm"
                     leading={<AdapterIcon adapterId={server.adapterId} className="size-4 shrink-0" />}
                     aria-expanded={open}
-                    aria-label="Open another database"
+                    aria-label={t("explorer.openAnotherDatabase")}
                     className="w-full sm:w-72 sm:flex-none"
                 >
                     <span className="truncate">
@@ -66,17 +69,17 @@ function DatabaseSwitcher({ overview, current, server }: { overview: DatabaseOve
             <PopoverContent tone="pick" align="end" className="w-80 overflow-hidden p-0">
                 <PickList
                     icon={Database}
-                    title="Open another database"
-                    note={`${count(overview.databases.length, "database")} on ${count(overview.servers.length, "server")}`}
+                    title={t("explorer.openAnotherDatabase")}
+                    note={t("explorer.on", { count: count(overview.databases.length, "database", undefined, t), count2: count(overview.servers.length, "server", undefined, t) })}
                     groups={groups}
                     value={current.key}
-                    emptyText="No database matches."
+                    emptyText={t("common.noDatabaseMatches")}
                     onPick={(key) => {
                         setOpen(false);
                         const picked = overview.databases.find((database) => database.key === key);
                         if (picked && picked.key !== current.key) router.push(databaseHref(picked));
                     }}
-                    searchPlaceholder="Search by database or server"
+                    searchPlaceholder={t("explorer.searchByDatabaseOrServer")}
                 />
             </PopoverContent>
         </Popover>
@@ -93,11 +96,12 @@ interface DatabasePageHeadProps {
 
 /** Back to the list, what is open with its server, a switch to another one, and its backups and jobs. */
 export function DatabasePageHead({ overview, database, server, jobs, canOpenBackups }: DatabasePageHeadProps) {
-    const facts = database.kind === "instance" ? `${engineOf(server)} · backed up as a whole, every database at once` : `A database of ${server.name} · ${engineOf(server)}`;
+    const t = useTranslations();
+    const facts = database.kind === "instance" ? t("explorer.backedUpAsAWholeEvery", { engineOf: engineOf(server) }) : t("explorer.aDatabaseOf", { name: server.name, engineOf: engineOf(server) });
     return (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <Button variant="outline" size="icon" className="size-8 shrink-0" asChild>
-                <Link href="/dashboard/explorer" aria-label="Back to the Database Explorer">
+                <Link href="/dashboard/explorer" aria-label={t("explorer.backToTheDatabaseExplorer")}>
                     <ArrowLeft />
                 </Link>
             </Button>
@@ -114,7 +118,7 @@ export function DatabasePageHead({ overview, database, server, jobs, canOpenBack
                     <Button variant="outline" size="sm" asChild>
                         <Link href={backupsHref(jobs.map((job) => job.id))}>
                             <ArrowRight />
-                            Open backups
+                            {t("history.backups")}
                         </Link>
                     </Button>
                 )}
@@ -122,7 +126,7 @@ export function DatabasePageHead({ overview, database, server, jobs, canOpenBack
                     <Button variant="outline" size="sm" asChild>
                         <Link href={jobs.length > 0 ? `/dashboard/jobs?job=${encodeURIComponent(jobs[0].id)}` : "/dashboard/jobs"}>
                             <CalendarClock />
-                            {jobs.length === 0 ? "Open jobs" : jobs.length === 1 ? "Open job" : `Open ${jobs[0].name}`}
+                            {jobs.length === 0 ? t("explorer.openJobs") : jobs.length === 1 ? t("history.job") : t("common.openDatabasePageHead", { value: jobs[0].name })}
                         </Link>
                     </Button>
                 )}
@@ -139,17 +143,18 @@ export function DatabaseStrip({ database, server, jobs, coverage, jobsById }: {
     coverage: boolean;
     jobsById: Map<string, ExplorerDbJob>;
 }) {
+    const t = useTranslations();
     const last = database.lastBackup;
     const [size, unit] = database.sizeInBytes === null ? ["-", undefined] : formatBytes(database.sizeInBytes, 1).split(" ");
     const total = database.logical.length + database.emptyLogical;
     const holds: StripCell[] = database.kind === "instance"
         ? [
-            { label: "Databases", icon: Database, value: total.toLocaleString(), extra: `${database.logical.length.toLocaleString()} hold keys` },
-            { label: "Keys", icon: Hash, value: (database.keyCount ?? 0).toLocaleString(), extra: server.readAt ? <>counted <RelativeTime date={server.readAt} /></> : "not counted yet" },
+            { label: t("common.databases"), icon: Database, value: total.toLocaleString(), extra: t("explorer.holdKeys", { count: database.logical.length.toLocaleString() }) },
+            { label: t("common.keys"), icon: Hash, value: (database.keyCount ?? 0).toLocaleString(), extra: server.readAt ? <>{t("explorer.counted")} <RelativeTime date={server.readAt} /></> : t("explorer.notCountedYet") },
         ]
         : [
-            { label: "Tables", icon: Table2, value: database.tableCount === null ? "-" : database.tableCount.toLocaleString(), extra: database.tableCount === null ? "not told by the server" : "as the server lists them" },
-            { label: "Size", icon: Layers, value: size, unit, extra: database.sizeInBytes === null ? "not told by the server" : `on ${server.name}` },
+            { label: t("common.tables"), icon: Table2, value: database.tableCount === null ? "-" : database.tableCount.toLocaleString(), extra: database.tableCount === null ? t("explorer.notToldByTheServer") : t("explorer.asTheServerListsThem") },
+            { label: t("history.size"), icon: Layers, value: size, unit, extra: database.sizeInBytes === null ? t("explorer.notToldByTheServer") : t("common.onDatabaseExplorer", { count: server.name }) },
         ];
 
     return (
@@ -158,29 +163,29 @@ export function DatabaseStrip({ database, server, jobs, coverage, jobsById }: {
                 ...holds,
                 coverage
                     ? {
-                        label: "Backed up by",
+                        label: t("explorer.backedUpBy"),
                         icon: CalendarClock,
-                        value: jobs.length === 0 ? "No job" : jobs.length.toLocaleString(),
-                        unit: jobs.length > 0 ? (jobs.length === 1 ? "job" : "jobs") : undefined,
+                        value: jobs.length === 0 ? t("explorer.noJob") : jobs.length.toLocaleString(),
+                        unit: jobs.length > 0 ? (t.unit(jobs.length, "job", "jobs")) : undefined,
                         tone: jobs.length === 0 ? "warning" : undefined,
-                        extra: jobs.length === 0 ? "nothing backs it up" : jobs.map((job) => job.name).join(", "),
+                        extra: jobs.length === 0 ? t("explorer.nothingBacksItUp") : jobs.map((job) => job.name).join(", "),
                     }
-                    : { label: "Server", icon: Server, value: server.name, extra: engineOf(server) },
+                    : { label: t("common.server"), icon: Server, value: server.name, extra: engineOf(server) },
                 coverage
                     ? {
-                        label: "Last backup",
+                        label: t("common.lastBackup"),
                         icon: Archive,
                         value: last ? <RelativeTime date={last.at} /> : "-",
-                        extra: last ? `${jobsById.get(last.jobId)?.name ?? "A deleted job"}${last.size !== null ? `, ${formatBytes(last.size)}` : ""}` : jobs.length > 0 ? "no run yet" : "never",
+                        extra: last ? `${jobsById.get(last.jobId)?.name ?? t("common.aDeletedJob")}${last.size !== null ? `, ${formatBytes(last.size)}` : ""}` : jobs.length > 0 ? t("common.noRunYet") : t("common.neverApiKeyCells"),
                     }
-                    : { label: "Read", icon: RefreshCw, value: server.readAt ? <RelativeTime date={server.readAt} /> : "-", extra: "from the server" },
+                    : { label: t("common.read"), icon: RefreshCw, value: server.readAt ? <RelativeTime date={server.readAt} /> : "-", extra: t("explorer.fromTheServer") },
                 {
-                    label: "Version",
+                    label: t("common.version"),
                     icon: Tag,
                     value: server.version ?? "-",
                     extra: server.previousVersion && server.versionSince
-                        ? <>{server.previousVersion} before, since <DateDisplay date={server.versionSince} format="P" /></>
-                        : "no change seen",
+                        ? <>{server.previousVersion} {t("explorer.beforeSince")} <DateDisplay date={server.versionSince} format="P" /></>
+                        : t("explorer.noChangeSeen"),
                 },
             ]}
         />

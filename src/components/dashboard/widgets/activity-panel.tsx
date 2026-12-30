@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
@@ -28,13 +29,14 @@ interface ActivityPanelProps {
 
 /** Runs per day on top, and below it a switch between the latest executions and the jobs. */
 export function ActivityPanel({ activity, executions, jobs, canViewHistory, canViewJobs, canExecute, className }: ActivityPanelProps) {
+    const t = useTranslations();
     const [view, setView] = useState<View>("executions");
     const [range, setRange] = useState<Range>(14);
     const shown = activity.slice(-range);
 
     const heading = view === "executions"
-        ? { title: "Latest executions", description: `The ${executions.length} most recent runs` }
-        : { title: "Jobs", description: `${jobs.rows.length} of ${jobs.total} shown, sorted by next run` };
+        ? { title: t("widgets.latestExecutions"), description: t("widgets.theMostRecentRuns", { count: executions.length }) }
+        : { title: t("nav.jobs"), description: t("widgets.ofShownSortedByNextRun", { count: jobs.rows.length, total: jobs.total }) };
     const viewAll = view === "executions"
         ? (canViewHistory ? "/dashboard/history" : null)
         : (canViewJobs ? "/dashboard/jobs" : null);
@@ -44,8 +46,8 @@ export function ActivityPanel({ activity, executions, jobs, canViewHistory, canV
             <div className="space-y-4 p-4 md:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                     <div>
-                        <h2 className="font-semibold">Jobs activity</h2>
-                        <p className="text-sm text-muted-foreground">Last {range} days</p>
+                        <h2 className="font-semibold">{t("widgets.jobsActivity")}</h2>
+                        <p className="text-sm text-muted-foreground">{t("common.last")} {range} {t("common.daysTimelineNav")}</p>
                     </div>
                     <Tabs value={String(range)} onValueChange={(value) => setRange(Number(value) as Range)}>
                         <TabsList className="h-8">
@@ -69,15 +71,15 @@ export function ActivityPanel({ activity, executions, jobs, canViewHistory, canV
                     </div>
                     <div className="flex items-center gap-2">
                         <TabsList className="h-8">
-                            <TabsTrigger value="executions" className="px-2.5 text-xs">Executions</TabsTrigger>
-                            <TabsTrigger value="jobs" className="px-2.5 text-xs">Jobs</TabsTrigger>
+                            <TabsTrigger value="executions" className="px-2.5 text-xs">{t("widgets.executions")}</TabsTrigger>
+                            <TabsTrigger value="jobs" className="px-2.5 text-xs">{t("nav.jobs")}</TabsTrigger>
                         </TabsList>
                         {viewAll && (
                             <Link
                                 href={viewAll}
                                 className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
                             >
-                                View all
+                                {t("widgets.viewAll")}
                                 <ChevronRight className="size-4" aria-hidden="true" />
                             </Link>
                         )}

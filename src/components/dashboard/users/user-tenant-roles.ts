@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { HOME_TENANT_ID } from "@/lib/tenant/home";
 import type { UserTenantRole } from "@/services/user/users-types";
 
@@ -60,16 +61,16 @@ export function tenantRoleRows(before: readonly UserTenantRole[], after: readonl
 }
 
 /** "Joins Acme, leaves Shop", the tenants Save changes, for the foot of the dialog. */
-export function tenantChangeLine(changes: readonly TenantRoleChange[], before: readonly UserTenantRole[], nameOf: (tenantId: string) => string | null): string | null {
+export function tenantChangeLine(changes: readonly TenantRoleChange[], before: readonly UserTenantRole[], nameOf: (tenantId: string) => string | null, t = english): string | null {
     const was = new Set(before.map((role) => role.tenantId));
     const names = (keep: (change: TenantRoleChange) => boolean) => changes.filter(keep).map((change) => nameOf(change.tenantId) ?? change.tenantId);
     const joins = names((change) => change.groupId !== null && !was.has(change.tenantId));
     const moves = names((change) => change.groupId !== null && was.has(change.tenantId));
     const leaves = names((change) => change.groupId === null);
     const parts = [
-        ...(joins.length > 0 ? [`joins ${joins.join(", ")}`] : []),
-        ...(moves.length > 0 ? [`another group in ${moves.join(", ")}`] : []),
-        ...(leaves.length > 0 ? [`leaves ${leaves.join(", ")}`] : []),
+        ...(joins.length > 0 ? [t("users.joins", { value: joins.join(", ") })] : []),
+        ...(moves.length > 0 ? [t("users.anotherGroupIn", { value: moves.join(", ") })] : []),
+        ...(leaves.length > 0 ? [t("users.leaves", { value: leaves.join(", ") })] : []),
     ];
     return parts.length > 0 ? `${parts.join(", ").charAt(0).toUpperCase()}${parts.join(", ").slice(1)}` : null;
 }

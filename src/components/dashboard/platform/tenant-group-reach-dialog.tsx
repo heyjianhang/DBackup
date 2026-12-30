@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { Loader2, TriangleAlert } from "lucide-react";
 import { ChoiceCards } from "@/components/adapter/connection-mode-choice";
@@ -27,9 +29,9 @@ interface TenantGroupReachDialogProps {
     onConfirm: (plan: ReachPlan) => void;
 }
 
-const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
+const people = (count: number, t = english) => `${count} ${t.unit(count, "person", "people")}`;
 /** "1 person holds it: test", "2 people hold it: Jonas, Peter". */
-const holders = (list: { name: string }[]) => `${people(list.length)} ${list.length === 1 ? "holds" : "hold"} it: ${names(list)}`;
+const holders = (list: { name: string }[], t = english) => t("platform.it", { people: people(list.length, t), inflection: list.length === 1 ? "holds" : "hold", names: names(list) });
 const names = (list: { name: string }[]) => list.map((entry) => entry.name).join(", ");
 const label = (permission: string) => permissionInfo(permission)?.label ?? permission;
 
@@ -40,6 +42,7 @@ const label = (permission: string) => permissionInfo(permission)?.label ?? permi
  * button waits until every removed group knows where its members go.
  */
 export function TenantGroupReachDialog({ name, preview, confirmLabel, pending, onBack, onConfirm }: TenantGroupReachDialogProps) {
+    const t = useTranslations();
     const [clashes, setClashes] = useState<Record<string, ClashChoice>>(() =>
         Object.fromEntries(preview.clashes.map((clash) => [clash.tenantId, clash.fullAccess || clash.beyondYou ? "leaveOut" : "takeOver"])));
     const leaving = preview.leaving.filter((entry) => entry.members.length > 0);
@@ -49,10 +52,10 @@ export function TenantGroupReachDialog({ name, preview, confirmLabel, pending, o
     const ready = leaving.every((entry) => keep[entry.tenantId] || moveTo[entry.tenantId]);
     const single = preview.clashes.length + leaving.length === 1;
     const title = single && preview.clashes.length === 1
-        ? `${preview.clashes[0].tenantName} has a group named ${name}`
+        ? t("platform.hasAGroupNamed", { value: preview.clashes[0].tenantName, name })
         : single
-          ? `Take ${name} out of ${leaving[0].tenantName}?`
-          : `${preview.clashes.length + leaving.length} tenants need a decision`;
+          ? t("platform.takeOutOf", { name, value: leaving[0].tenantName })
+          : t("platform.tenantsNeedADecision", { count: preview.clashes.length + leaving.length });
 
     const confirm = () => {
         const plan: ReachPlan = {
@@ -69,7 +72,7 @@ export function TenantGroupReachDialog({ name, preview, confirmLabel, pending, o
             <DialogContent tone="warning" showCloseButton={false} className={cn(DIALOG_SURFACE, "sm:max-w-2xl")}>
                 <DialogHead tone="warning" icon={TriangleAlert}>
                     <DialogTitle className="text-base">{title}</DialogTitle>
-                    <DialogDescription className={dialogNoteClass("warning")}>Decide what happens there before the group is saved</DialogDescription>
+                    <DialogDescription className={dialogNoteClass("warning")}>{t("platform.decideWhatHappensThereBeforeThe")}</DialogDescription>
                 </DialogHead>
 
                 <ScrollArea className="*:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-9.5rem)]">
@@ -89,13 +92,13 @@ export function TenantGroupReachDialog({ name, preview, confirmLabel, pending, o
                             />
                         ))}
                         {preview.clashes.length > 0 && (
-                            <p className="text-xs text-muted-foreground">A name is used once inside a tenant. Everything else goes by the id of a group, so a rename never changes who holds it.</p>
+                            <p className="text-xs text-muted-foreground">{t("platform.aNameIsUsedOnceInside")}</p>
                         )}
                     </div>
                 </ScrollArea>
 
                 <div className={cn(DIALOG_FOOTER, "flex justify-end gap-2")}>
-                    <Button variant="outline" onClick={onBack} disabled={pending}>Back</Button>
+                    <Button variant="outline" onClick={onBack} disabled={pending}>{t("common.back")}</Button>
                     <Button onClick={confirm} disabled={pending || !ready}>
                         {pending && <Loader2 className="animate-spin" />}
                         {confirmLabel}
@@ -119,7 +122,8 @@ function TenantLine({ name, line }: { name: string; line: string }) {
 }
 
 function ClashBlock({ name, clash, value, onChange }: { name: string; clash: ReachClash; value: ClashChoice; onChange: (next: ClashChoice) => void }) {
-    const line = clash.members.length > 0 ? `has a ${name} of its own, ${holders(clash.members)}` : `has a ${name} of its own, nobody holds it`;
+    const t = useTranslations();
+    const line = clash.members.length > 0 ? t("platform.hasAOfItsOwn", { name, holders: holders(clash.members, t) }) : t("platform.hasAOfItsOwnNobody", { name });
     return (
         <section className="space-y-3">
             <TenantLine name={clash.tenantName} line={line} />
@@ -130,18 +134,18 @@ function ClashBlock({ name, clash, value, onChange }: { name: string; clash: Rea
                 options={[
                     {
                         value: "takeOver",
-                        title: `Take over the ${name} of ${clash.tenantName}`,
-                        description: "It becomes this group: its members keep it, the platform changes it from now on.",
+                        title: t("platform.takeOverTheOf", { name, tenantName: clash.tenantName }),
+                        description: t("platform.itBecomesThisGroupItsMembers"),
                         // Nobody takes over a group that may do more than they may, the server refuses it too.
                         disabled: clash.fullAccess || clash.beyondYou,
-                        ...(clash.fullAccess ? { badge: "Holds every permission" } : clash.beyondYou ? { badge: "May do more than you" } : {}),
+                        ...(clash.fullAccess ? { badge: t("common.holdsEveryPermission") } : clash.beyondYou ? { badge: t("platform.mayDoMoreThanYou") } : {}),
                     },
-                    { value: "leaveOut", title: `Leave ${clash.tenantName} out`, description: `It keeps its own ${name}. Once that name is free, pick ${clash.tenantName} again.` },
+                    { value: "leaveOut", title: t("platform.leaveOut", { tenantName: clash.tenantName }), description: t("platform.itKeepsItsOwnOnceThat", { name, tenantName: clash.tenantName }) },
                 ]}
             />
             {value === "takeOver" && (clash.added.length > 0 || clash.removed.length > 0) && (
                 <div className="rounded-lg border bg-muted/30 p-3 text-xs">
-                    <p className="mb-1 font-semibold">Its rights change to those of this group</p>
+                    <p className="mb-1 font-semibold">{t("platform.itsRightsChangeToThoseOf")}</p>
                     {clash.added.map((permission) => <p key={permission}><span className="mr-1.5 font-semibold text-success">+</span>{label(permission)}</p>)}
                     {clash.removed.map((permission) => <p key={permission}><span className="mr-1.5 font-semibold text-destructive-text">-</span>{label(permission)}</p>)}
                 </div>
@@ -160,28 +164,29 @@ interface LeaveBlockProps {
 }
 
 function LeaveBlock({ name, entry, keep, onKeepChange, moveTo, onMoveToChange }: LeaveBlockProps) {
+    const t = useTranslations();
     return (
         <section className="space-y-3">
-            <TenantLine name={entry.tenantName} line={`loses ${name}, ${holders(entry.members)}`} />
+            <TenantLine name={entry.tenantName} line={t("platform.loses", { name, holders: holders(entry.members, t) })} />
             <ChoiceCards
                 value={keep ? "keep" : "remove"}
                 onValueChange={(next) => onKeepChange(next === "keep")}
                 className="sm:grid-cols-1"
                 options={[
-                    { value: "remove", title: `Remove it from ${entry.tenantName}`, description: `${name} is gone there, its members get the group you pick.` },
-                    { value: "keep", title: `Keep it as a group of ${entry.tenantName}`, description: "Its members keep their rights. From now on the tenant changes and deletes it." },
+                    { value: "remove", title: t("platform.removeItFrom", { tenantName: entry.tenantName }), description: t("platform.isGoneThereItsMembersGet", { name }) },
+                    { value: "keep", title: t("platform.keepItAsAGroupOf", { tenantName: entry.tenantName }), description: t("platform.itsMembersKeepTheirRightsFrom") },
                 ]}
             />
             {!keep && (
                 <div className="space-y-2">
-                    <Label>Move its {people(entry.members.length)} to</Label>
+                    <Label>{t("platform.moveIts")} {people(entry.members.length, t)} {t("common.toAssignmentOnDemandDialog")}</Label>
                     <Select value={moveTo} onValueChange={onMoveToChange}>
-                        <SelectTrigger className="w-full" aria-label={`Group for the members in ${entry.tenantName}`}>
-                            <SelectValue placeholder="Pick a group" />
+                        <SelectTrigger className="w-full" aria-label={t("platform.groupForTheMembersIn", { tenantName: entry.tenantName })}>
+                            <SelectValue placeholder={t("common.pickAGroup")} />
                         </SelectTrigger>
                         <SelectContent>
                             {entry.groups.map((group) => <SelectItem key={group.id} value={group.id}>{group.name}</SelectItem>)}
-                            <SelectItem value={NO_GROUP}>No group, they leave {entry.tenantName}</SelectItem>
+                            <SelectItem value={NO_GROUP}>{t("platform.noGroupTheyLeave")} {entry.tenantName}</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>

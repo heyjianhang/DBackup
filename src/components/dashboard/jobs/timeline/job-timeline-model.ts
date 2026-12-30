@@ -1,3 +1,4 @@
+import { english, localized } from "@/i18n/translate";
 import { OTHER_TENANT_JOB, OTHER_TENANT_JOB_NAME, type JobTimeline, type TimelinePlannedRun, type TimelineRun } from "@/services/jobs/job-timeline-types";
 
 /**
@@ -11,11 +12,12 @@ export const DAY_MS = 24 * HOUR_MS;
 
 export type TimelineZoom = "day" | "days" | "week";
 
-export const ZOOMS: { value: TimelineZoom; label: string; span: string }[] = [
-    { value: "day", label: "24 h", span: "24 hours" },
-    { value: "days", label: "3 days", span: "3 days" },
-    { value: "week", label: "Week", span: "week" },
-];
+export const localizedZooms = localized<{ value: TimelineZoom; label: string; span: string }[]>((t) => [
+    { value: "day", label: "24 h", span: t("jobs.24Hours") },
+    { value: "days", label: t("jobs.3Days"), span: t("jobs.3Days") },
+    { value: "week", label: t("jobs.week"), span: "week" },
+]);
+export const ZOOMS = localizedZooms(english);
 
 export interface TimeRange {
     from: number;
@@ -163,15 +165,15 @@ export function demandOf(bars: TimelineBar[], range: TimeRange, others: DemandSe
  * The jobs a run waits for by name. The jobs of other tenants come from the server as one
  * `OTHER_TENANT_JOB` at the end, which has no name to show.
  */
-export function waitNames(waitsFor: string[], names: Map<string, string>): string[] {
-    return waitsFor.map((id) => (id === OTHER_TENANT_JOB ? OTHER_TENANT_JOB_NAME : names.get(id) ?? "another job"));
+export function waitNames(waitsFor: string[], names: Map<string, string>, t = english): string[] {
+    return waitsFor.map((id) => (id === OTHER_TENANT_JOB ? OTHER_TENANT_JOB_NAME : names.get(id) ?? t("jobs.anotherJob")));
 }
 
 /** Who holds the queue while a run waits, in one sentence. */
-export function waitSentence(waitsFor: string[], names: Map<string, string>): string {
-    const jobs = waitNames(waitsFor, names);
-    if (jobs.length === 0) return "The queue is full";
-    const sentence = `${jobs.join(", ")} ${jobs.length === 1 ? "holds" : "hold"} the queue`;
+export function waitSentence(waitsFor: string[], names: Map<string, string>, t = english): string {
+    const jobs = waitNames(waitsFor, names, t);
+    if (jobs.length === 0) return t("jobs.theQueueIsFull");
+    const sentence = t("jobs.theQueue", { value: jobs.join(", "), inflection: jobs.length === 1 ? "holds" : "hold" });
     // A job of another tenant starts the sentence only when it is all the run waits for.
     return waitsFor[0] === OTHER_TENANT_JOB ? sentence.charAt(0).toUpperCase() + sentence.slice(1) : sentence;
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useState } from "react";
 import { KeyRound, Unplug } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -12,13 +14,13 @@ import type { HealthBucket } from "@/services/adapters/connection-overview";
 /** `AWAY` is an air-gapped destination that is not connected, which is how it is meant to be. */
 export type ConnectionHealth = "ONLINE" | "DEGRADED" | "OFFLINE" | "AWAY" | "PENDING";
 
-const HEALTH: Record<ConnectionHealth, { label: string; dot: string; text: string }> = {
-    ONLINE: { label: "Online", dot: "bg-success", text: "text-foreground" },
-    DEGRADED: { label: "Degraded", dot: "bg-warning", text: "text-warning" },
-    OFFLINE: { label: "Offline", dot: "bg-destructive", text: "text-destructive" },
-    AWAY: { label: "Not connected", dot: "", text: "text-muted-foreground" },
-    PENDING: { label: "Not checked", dot: "bg-muted-foreground/40", text: "text-muted-foreground" },
-};
+const localizedHealth = localized<Record<ConnectionHealth, { label: string; dot: string; text: string }>>((t) => ({
+    ONLINE: { label: t("common.online"), dot: "bg-success", text: "text-foreground" },
+    DEGRADED: { label: t("common.degraded"), dot: "bg-warning", text: "text-warning" },
+    OFFLINE: { label: t("common.offline"), dot: "bg-destructive", text: "text-destructive" },
+    AWAY: { label: t("common.notConnected"), dot: "", text: "text-muted-foreground" },
+    PENDING: { label: t("restore.unknown"), dot: "bg-muted-foreground/40", text: "text-muted-foreground" },
+}));
 
 const BUCKETS: Record<HealthBucket, string> = {
     ok: "bg-success",
@@ -88,8 +90,9 @@ interface StatusCellProps {
 
 /** The live health status. A click shows the latest checks. */
 export function StatusCell({ status, configId, lastCheckedAt, detail, error, interactive, onOpen }: StatusCellProps) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
-    const style = HEALTH[status];
+    const style = localizedHealth(t)[status];
     const label = (
         <>
             {status === "AWAY" ? (
@@ -133,6 +136,7 @@ export function StatusCell({ status, configId, lastCheckedAt, detail, error, int
 /** One bar per hour of the last day, and the share of checks that passed. */
 /** The checks of the last 24 hours by the hour. An air-gapped destination draws its hours away in gray, not as a failure. */
 export function HealthBars({ buckets, passed, airGapped = false }: { buckets: HealthBucket[]; passed: number | null; airGapped?: boolean }) {
+    const t = useTranslations();
     if (passed === null) return <Muted>-</Muted>;
     return (
         <div className="flex items-center gap-2">
@@ -143,7 +147,7 @@ export function HealthBars({ buckets, passed, airGapped = false }: { buckets: He
             </div>
             <span className="text-xs text-muted-foreground tabular-nums">
                 {Number.isInteger(passed) ? passed : passed.toFixed(1)}%
-                <span className="sr-only"> of the health checks in the last 24 hours passed</span>
+                <span className="sr-only"> {t("adapter.ofTheHealthChecksInThe")}</span>
             </span>
         </div>
     );
@@ -162,12 +166,13 @@ export function LastRunCell({ run, never }: { run: { at: string; status: string 
 }
 
 export function UsedByCell({ usedBy }: { usedBy: { jobs: number; templates: number } | undefined }) {
+    const t = useTranslations();
     if (!usedBy) return <Muted>-</Muted>;
     const parts = [
-        usedBy.jobs > 0 ? `${usedBy.jobs} job${usedBy.jobs === 1 ? "" : "s"}` : null,
-        usedBy.templates > 0 ? `${usedBy.templates} template${usedBy.templates === 1 ? "" : "s"}` : null,
+        usedBy.jobs > 0 ? t("adapter.job", { jobs: usedBy.jobs, suffix: usedBy.jobs === 1 ? "" : "s" }) : null,
+        usedBy.templates > 0 ? t("adapter.template", { templates: usedBy.templates, suffix: usedBy.templates === 1 ? "" : "s" }) : null,
     ].filter(Boolean);
-    return parts.length > 0 ? <span className="text-sm tabular-nums">{parts.join(", ")}</span> : <Muted>Not used</Muted>;
+    return parts.length > 0 ? <span className="text-sm tabular-nums">{parts.join(", ")}</span> : <Muted>{t("adapter.notUsed")}</Muted>;
 }
 
 export function CredentialCell({ name }: { name: string | null | undefined }) {

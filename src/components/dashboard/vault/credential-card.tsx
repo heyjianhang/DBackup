@@ -1,7 +1,8 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
-import { CREDENTIAL_TYPE_INFO } from "@/components/settings/credential-types";
+import { localizedCredentialTypeInfo } from "@/components/settings/credential-types";
 import { isPlainClick } from "@/components/ui/row-click";
 import type { VaultCredential } from "@/services/vault/vault-types";
 import { HoldsCell } from "./credential-columns";
@@ -15,6 +16,7 @@ interface CredentialCardProps {
 
 /** A credential profile on a phone: what it is, who logs in with it and what it holds. */
 export function CredentialCard({ profile, onOpen, actions }: CredentialCardProps) {
+    const t = useTranslations();
     return (
         <div
             onClick={(event) => isPlainClick(event) && onOpen(profile)}
@@ -30,7 +32,7 @@ export function CredentialCard({ profile, onOpen, actions }: CredentialCardProps
                     >
                         {profile.name}
                     </button>
-                    <p className="truncate text-xs text-muted-foreground">{CREDENTIAL_TYPE_INFO[profile.type].title}</p>
+                    <p className="truncate text-xs text-muted-foreground">{localizedCredentialTypeInfo(t)[profile.type].title}</p>
                 </div>
                 <div className="-mt-1 -mr-2">{actions}</div>
             </div>
@@ -39,7 +41,7 @@ export function CredentialCard({ profile, onOpen, actions }: CredentialCardProps
             <div className="flex items-center gap-3 border-t pt-3">
                 <HoldsCell profile={profile} />
                 <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                    changed <RelativeTime date={profile.updatedAt} />
+                    {t("common.changedPlatformGroupEditor")} <RelativeTime date={profile.updatedAt} />
                 </span>
             </div>
         </div>

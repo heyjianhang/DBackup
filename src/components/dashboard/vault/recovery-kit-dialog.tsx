@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import { Download, Loader2, Package, Search, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ interface RecoveryKitDialogProps {
  * there for a kit that only opens what its holder should see.
  */
 export function RecoveryKitDialog({ keys, picked, locked = OPEN, onClose, onDownloaded }: RecoveryKitDialogProps) {
+    const t = useTranslations();
     const [selected, setSelected] = useState<Set<string>>(() => new Set((picked ?? keys.map((key) => key.id)).filter((id) => !keys.some((key) => key.id === id && locked(key)))));
     const [search, setSearch] = useState("");
     const [pending, setPending] = useState(false);
@@ -69,7 +71,7 @@ export function RecoveryKitDialog({ keys, picked, locked = OPEN, onClose, onDown
     const download = async () => {
         const ids = keys.filter((key) => selected.has(key.id)).map((key) => key.id);
         setPending(true);
-        const done = await downloadRecoveryKit(ids);
+        const done = await downloadRecoveryKit(ids, t);
         setPending(false);
         if (done) onDownloaded(ids);
     };
@@ -78,22 +80,22 @@ export function RecoveryKitDialog({ keys, picked, locked = OPEN, onClose, onDown
         <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
             <DialogContent showCloseButton={false} className={DIALOG_SURFACE}>
                 <DialogHead tone="neutral" icon={Package}>
-                    <DialogTitle className="text-base">Recovery kit</DialogTitle>
-                    <DialogDescription className={dialogNoteClass("neutral")}>Restores backups without DBackup</DialogDescription>
+                    <DialogTitle className="text-base">{t("vault.recoveryKit")}</DialogTitle>
+                    <DialogDescription className={dialogNoteClass("neutral")}>{t("vault.restoresBackupsWithoutDBackup")}</DialogDescription>
                 </DialogHead>
 
                 <div className="grid min-w-0 gap-3 p-5">
-                    <p className="text-sm">Pick the keys it holds. Its tool finds the right key for each backup by itself.</p>
+                    <p className="text-sm">{t("vault.pickTheKeysItHoldsIts")}</p>
                     {keys.length >= SEARCH_FROM && (
                         <div className="relative">
                             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search keys" className="pl-8" aria-label="Search keys" />
+                            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("vault.searchKeys")} className="pl-8" aria-label={t("vault.searchKeys")} />
                         </div>
                     )}
                     <div className="min-w-0 overflow-clip rounded-lg border">
                         <label className="flex cursor-pointer items-center gap-3 border-b bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                            <Checkbox checked={allShown ? true : someShown ? "indeterminate" : false} onCheckedChange={toggleShown} aria-label="Pick every key shown" />
-                            <span className="tabular-nums">{selected.size} of {count(keys.length, "key")}</span>
+                            <Checkbox checked={allShown ? true : someShown ? "indeterminate" : false} onCheckedChange={toggleShown} aria-label={t("vault.pickEveryKeyShown")} />
+                            <span className="tabular-nums">{selected.size} {t("common.of")} {count(keys.length, "key", undefined, t)}</span>
                         </label>
                         <ScrollArea className="*:data-[slot=scroll-area-viewport]:max-h-[min(18rem,calc(95dvh-22rem))]">
                             <ul className="divide-y">
@@ -110,7 +112,7 @@ export function RecoveryKitDialog({ keys, picked, locked = OPEN, onClose, onDown
                                                         <span className="block text-xs text-muted-foreground">{reason}</span>
                                                     ) : (
                                                         <span className={cn("block truncate text-xs", key.kit ? "text-muted-foreground" : "text-warning")}>
-                                                            {keyUse(key)} · {key.kit ? "in a kit" : "never in a kit"}
+                                                            {keyUse(key, t)} · {key.kit ? t("vault.inAKitRecoveryKitDialog") : t("vault.neverInAKitRecoveryKitDialog")}
                                                         </span>
                                                     )}
                                                 </span>
@@ -118,7 +120,7 @@ export function RecoveryKitDialog({ keys, picked, locked = OPEN, onClose, onDown
                                         </li>
                                     );
                                 })}
-                                {shown.length === 0 && <li className="px-3 py-4 text-center text-sm text-muted-foreground">No key by that name.</li>}
+                                {shown.length === 0 && <li className="px-3 py-4 text-center text-sm text-muted-foreground">{t("vault.noKeyByThatName")}</li>}
                             </ul>
                         </ScrollArea>
                     </div>
@@ -126,7 +128,7 @@ export function RecoveryKitDialog({ keys, picked, locked = OPEN, onClose, onDown
                         <div className="flex gap-2.5 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2.5 text-sm">
                             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
                             <span>
-                                It opens every backup made with {selected.size === 1 ? "this key" : `these ${selected.size} keys`}. Keep it away from your backups.
+                                {t("vault.itOpensEveryBackupMadeWith")} {selected.size === 1 ? t("vault.thisKeyRecoveryKitDialog") : t("vault.theseKeys", { size: selected.size })}{t("vault.keepItAwayFromYourBackupsRecoveryKitDialog")}
                             </span>
                         </div>
                     )}
@@ -134,11 +136,11 @@ export function RecoveryKitDialog({ keys, picked, locked = OPEN, onClose, onDown
 
                 <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                     <DialogClose asChild>
-                        <Button variant="outline" disabled={pending}>Cancel</Button>
+                        <Button variant="outline" disabled={pending}>{t("common.cancel")}</Button>
                     </DialogClose>
                     <Button onClick={download} disabled={pending || selected.size === 0}>
                         {pending ? <Loader2 className="animate-spin" /> : <Download />}
-                        {selected.size > 1 ? `Download ${selected.size} keys` : "Download kit"}
+                        {selected.size > 1 ? t("vault.downloadKeys", { size: selected.size }) : t("vault.downloadKit")}
                     </Button>
                 </div>
             </DialogContent>

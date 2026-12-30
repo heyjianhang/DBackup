@@ -1,6 +1,9 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { zhCN } from "date-fns/locale/zh-CN";
 import { addDays, format, parseISO, startOfWeek, subWeeks } from "date-fns";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -28,7 +31,7 @@ interface Cell {
     future: boolean;
 }
 
-function buildCalendar(days: CalendarDay[], today: string, weeks: number) {
+function buildCalendar(days: CalendarDay[], today: string, weeks: number, t = english) {
     const byDate = new Map(days.map((day) => [day.date, day]));
     const firstMonday = subWeeks(startOfWeek(parseISO(today), { weekStartsOn: 1 }), weeks - 1);
 
@@ -42,7 +45,7 @@ function buildCalendar(days: CalendarDay[], today: string, weeks: number) {
     const months: { column: number; label: string }[] = [];
     for (let week = 0; week < weeks; week++) {
         const first = cells.slice(week * 7, week * 7 + 7).find((cell) => cell.date.getDate() === 1);
-        if (first) months.push({ column: week, label: format(first.date, "MMM") });
+        if (first) months.push({ column: week, label: format(first.date, t.locale === "zh-CN" ? "M月" : "MMM") });
     }
 
     const maxCompleted = Math.max(0, ...cells.map((cell) => cell.day?.completed ?? 0));
@@ -61,18 +64,18 @@ function cellClassName(cell: Cell, maxCompleted: number): string {
     return level === 2 ? "bg-success/60" : "bg-success/30";
 }
 
-function describe(cell: Cell): string {
+function describe(cell: Cell, t = english): string {
     // Calendar days are plain dates in the scheduler timezone, so they are formatted as they are.
-    const date = format(cell.date, "EEE, MMM d");
+    const date = t.locale === "zh-CN" ? format(cell.date, "M月d日 EEE", { locale: zhCN }) : format(cell.date, "EEE, MMM d");
     if (cell.future) return date;
     const { day } = cell;
-    if (!day || day.total === 0) return `${date}: no backups`;
+    if (!day || day.total === 0) return t("widgets.noBackups", { date });
     const parts = [
-        day.completed > 0 && `${day.completed} successful`,
-        day.failed > 0 && `${day.failed} failed`,
-        day.partial > 0 && `${day.partial} partial`,
+        day.completed > 0 && t("widgets.successful", { completed: day.completed }),
+        day.failed > 0 && t("common.failed", { failed: day.failed }),
+        day.partial > 0 && t("widgets.partial", { partial: day.partial }),
     ].filter(Boolean);
-    return `${date}: ${parts.join(", ") || `${day.total} started`}`;
+    return `${date}: ${parts.join(", ") || t("history.startedToast", { name: day.total })}`;
 }
 
 /**
@@ -80,6 +83,7 @@ function describe(cell: Cell): string {
  * Shows as many weeks as fit the card, so it grows with the screen and a collapsed sidebar.
  */
 export function BackupCalendar({ days, today, className }: BackupCalendarProps) {
+    const t = useTranslations();
     const gridRef = useRef<HTMLDivElement>(null);
     // Unknown until measured. The grid stays invisible until then, so it never jumps in size.
     const [weeks, setWeeks] = useState<number | null>(null);
@@ -98,7 +102,7 @@ export function BackupCalendar({ days, today, className }: BackupCalendarProps) 
     }, []);
 
     const shownWeeks = weeks ?? MIN_WEEKS;
-    const { cells, months, maxCompleted } = useMemo(() => buildCalendar(days, today, shownWeeks), [days, today, shownWeeks]);
+    const { cells, months, maxCompleted } = useMemo(() => buildCalendar(days, today, shownWeeks, t), [days, today, shownWeeks, t]);
     // The column count follows the measured width, the one value here that cannot be a class.
     // Before the first measurement the cells keep their target size, so the hidden grid already
     // takes about its final height and the page does not jump.
@@ -108,8 +112,8 @@ export function BackupCalendar({ days, today, className }: BackupCalendarProps) 
 
     return (
         <div className={cn("min-w-0 rounded-xl border bg-card p-4 text-card-foreground shadow-sm md:p-5", className)}>
-            <h2 className="font-semibold">Backup calendar</h2>
-            <p className={cn("text-sm text-muted-foreground", weeks === null && "invisible")}>Last {shownWeeks} weeks</p>
+            <h2 className="font-semibold">{t("widgets.backupCalendar")}</h2>
+            <p className={cn("text-sm text-muted-foreground", weeks === null && "invisible")}>{t("common.last")} {shownWeeks} {t("widgets.weeks")}</p>
 
             <div className={cn("mt-4", weeks === null && "invisible")}>
                 <div className="mb-1 grid gap-x-1" style={columns} aria-hidden="true">
@@ -130,7 +134,7 @@ export function BackupCalendar({ days, today, className }: BackupCalendarProps) 
                                 <div className={cn("aspect-square rounded-[3px]", cellClassName(cell, maxCompleted))} />
                             </TooltipTrigger>
                             <TooltipContent side="top" className="text-xs">
-                                {describe(cell)}
+                                {describe(cell, t)}
                             </TooltipContent>
                         </Tooltip>
                     ))}
@@ -139,20 +143,20 @@ export function BackupCalendar({ days, today, className }: BackupCalendarProps) 
 
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
-                    Less
+                    {t("common.less")}
                     <span className="size-3 rounded-[2px] bg-muted" />
                     <span className="size-3 rounded-[2px] bg-success/30" />
                     <span className="size-3 rounded-[2px] bg-success/60" />
                     <span className="size-3 rounded-[2px] bg-success" />
-                    More
+                    {t("common.morePasswordsPart")}
                 </span>
                 <span className="flex items-center gap-1.5">
                     <span className="size-3 rounded-[2px] bg-warning/80" />
-                    Partial
+                    {t("run.partial")}
                 </span>
                 <span className="flex items-center gap-1.5">
                     <span className="size-3 rounded-[2px] bg-destructive/80" />
-                    Failed
+                    {t("run.failed")}
                 </span>
             </div>
         </div>

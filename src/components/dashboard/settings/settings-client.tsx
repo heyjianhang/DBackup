@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Globe } from "lucide-react";
@@ -46,14 +47,15 @@ interface SettingsClientProps {
  * holds Recently deleted as well, as before tenants, when the model brings it.
  */
 export function SettingsClient({ model, viewerName, note }: SettingsClientProps) {
+    const t = useTranslations();
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const isMobile = useIsMobileState();
     // Recently deleted belongs to the tenant, so it is only a part here when the model brings it.
     const withTrash = model.trash !== null;
-    const fromAddress = partFromAddress(searchParams.get("part"), searchParams.get("tab"));
-    const addressed = fromAddress && (withTrash || !isTenantPart(fromAddress)) ? fromAddress : null;
+    const fromAddress = partFromAddress(searchParams.get("part"), searchParams.get("tab"), t);
+    const addressed = fromAddress && (withTrash || !isTenantPart(fromAddress, t)) ? fromAddress : null;
     const current: SettingsPartId = addressed ?? "general";
     const [term, setTerm] = useState("");
     const [mark, setMark] = useState<string | null>(null);
@@ -122,10 +124,10 @@ export function SettingsClient({ model, viewerName, note }: SettingsClientProps)
     const clearOpenTask = useCallback(() => setOpenTaskId(null), []);
     const clearOpenEvent = useCallback(() => setOpenEventId(null), []);
 
-    const groups = useMemo(() => settingsGroups(withTrash), [withTrash]);
-    const index = useMemo(() => settingsIndex(model.tasks, model.notifications.events, withTrash), [model.tasks, model.notifications.events, withTrash]);
+    const groups = useMemo(() => settingsGroups(withTrash, t), [withTrash, t]);
+    const index = useMemo(() => settingsIndex(model.tasks, model.notifications.events, withTrash, t), [model.tasks, model.notifications.events, withTrash, t]);
     const search = useMemo(() => searchSettings(index, term), [index, term]);
-    const states = useMemo(() => partStates(model), [model]);
+    const states = useMemo(() => partStates(model, t), [model, t]);
     const searching = term.trim().length > 0;
 
     if (isMobile === undefined) return <SettingsSkeleton />;
@@ -166,7 +168,7 @@ export function SettingsClient({ model, viewerName, note }: SettingsClientProps)
                     <div className="space-y-3">
                         <Button variant="ghost" size="sm" className="-ml-2" onClick={() => guarded(() => navigate(null))}>
                             <ArrowLeft />
-                            Settings
+                            {t("nav.settings")}
                         </Button>
                         <div className="flex min-h-[calc(100svh-9.25rem)] flex-col overflow-clip rounded-xl border bg-card text-card-foreground shadow-sm">{part}</div>
                     </div>
@@ -176,7 +178,7 @@ export function SettingsClient({ model, viewerName, note }: SettingsClientProps)
                 <div className="flex min-h-[calc(100svh-6.75rem)] min-w-0 overflow-clip rounded-xl border bg-card text-card-foreground shadow-sm">
                     <div className="shrink-0 border-r">
                         <div className={RAIL_STICKY}>
-                            <SettingsNav groups={groups} label="Settings" current={current} states={states} term={term} onTermChange={setTerm} counts={searching ? search.counts : null} onOpen={open} />
+                            <SettingsNav groups={groups} label={t("nav.settings")} current={current} states={states} term={term} onTermChange={setTerm} counts={searching ? search.counts : null} onOpen={open} />
                         </div>
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col">{searching ? results : part}</div>
@@ -186,11 +188,11 @@ export function SettingsClient({ model, viewerName, note }: SettingsClientProps)
             <ConfirmDialog
                 open={leaving !== null}
                 onOpenChange={(next) => !next && setLeaving(null)}
-                title="Leave without saving?"
-                note="The changes are lost"
-                description={`${partOf(current).label} holds changes that are not saved yet.`}
+                title={t("common.leaveWithoutSaving")}
+                note={t("common.theChangesAreLost")}
+                description={t("common.holdsChangesThatAreNotSaved", { value: partOf(current, t).label })}
                 tone="warning"
-                confirmLabel="Discard and leave"
+                confirmLabel={t("common.discardAndLeave")}
                 onConfirm={() => {
                     const go = leaving;
                     dirty.current.delete(current);

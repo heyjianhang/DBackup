@@ -1,10 +1,14 @@
+"use client";
+
+import { useTranslations } from "@/i18n/client";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** The restore page while it loads: the backup on top, its steps, its rows and the bar at its foot. */
 export default function RestoreLoading() {
+    const t = useTranslations();
     return (
         <div className="space-y-4 md:space-y-6" aria-busy="true">
-            <span className="sr-only">Loading the restore</span>
+            <span className="sr-only">{t("restore.loadingTheRestore")}</span>
             <div className="flex items-center gap-3">
                 <Skeleton className="h-8 w-24" />
                 <Skeleton className="size-10 shrink-0 rounded-lg" />

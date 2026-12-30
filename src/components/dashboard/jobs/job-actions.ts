@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type * as React from "react";
 import { Building2, CirclePause, CirclePlay, Copy, FolderOpen, History, Pencil, Play, Trash, Webhook } from "lucide-react";
 import type { Tone } from "@/components/ui/tone";
@@ -42,27 +43,27 @@ export interface JobActionHandlers {
  * same list, so they can never drift apart. Actions the user may not take have no handler and
  * are left out.
  */
-export function jobActions({ onRun, onOpenLastRun, backups = [], onApiTrigger, openInTenant, onEdit, onClone, toggle, onDelete, busy = false }: JobActionHandlers): JobActionGroup[] {
+export function jobActions({ onRun, onOpenLastRun, backups = [], onApiTrigger, openInTenant, onEdit, onClone, toggle, onDelete, busy = false }: JobActionHandlers, t = english): JobActionGroup[] {
     const run: JobAction[] = [
-        ...(onRun ? [{ id: "run", label: "Run now", icon: Play, onSelect: onRun, disabled: busy, tone: "neutral" as const }] : []),
-        ...(onOpenLastRun ? [{ id: "last-run", label: "Open the last run", icon: History, onSelect: onOpenLastRun, tone: "neutral" as const }] : []),
+        ...(onRun ? [{ id: "run", label: t("job.trigger"), icon: Play, onSelect: onRun, disabled: busy, tone: "neutral" as const }] : []),
+        ...(onOpenLastRun ? [{ id: "last-run", label: t("job.last"), icon: History, onSelect: onOpenLastRun, tone: "neutral" as const }] : []),
         ...backups.map((entry, index) => ({ id: `backups-${index}`, label: entry.label, icon: FolderOpen, onSelect: entry.onSelect, tone: "neutral" as const })),
-        ...(onApiTrigger ? [{ id: "api", label: "Trigger by API", icon: Webhook, onSelect: onApiTrigger, tone: "neutral" as const }] : []),
+        ...(onApiTrigger ? [{ id: "api", label: t("jobs.triggerByAPI"), icon: Webhook, onSelect: onApiTrigger, tone: "neutral" as const }] : []),
     ];
     const manage: JobAction[] = [
         ...(openInTenant ? [{ id: "open-in-tenant", label: openInTenant.label, icon: Building2, onSelect: openInTenant.onSelect, tone: "neutral" as const }] : []),
-        ...(onEdit ? [{ id: "edit", label: "Edit", icon: Pencil, onSelect: onEdit, tone: "edit" as const }] : []),
+        ...(onEdit ? [{ id: "edit", label: t("common.edit"), icon: Pencil, onSelect: onEdit, tone: "edit" as const }] : []),
         // A clone adds a new job, so it has the blue of adding.
-        ...(onClone ? [{ id: "clone", label: "Clone", icon: Copy, onSelect: onClone, disabled: busy, tone: "create" as const }] : []),
+        ...(onClone ? [{ id: "clone", label: t("job.clone"), icon: Copy, onSelect: onClone, disabled: busy, tone: "create" as const }] : []),
         ...(toggle
-            ? [{ id: "toggle", label: toggle.paused ? "Resume" : "Pause", icon: toggle.paused ? CirclePlay : CirclePause, onSelect: toggle.onSelect, tone: "neutral" as const }]
+            ? [{ id: "toggle", label: toggle.paused ? t("job.resume") : t("job.pause"), icon: toggle.paused ? CirclePlay : CirclePause, onSelect: toggle.onSelect, tone: "neutral" as const }]
             : []),
     ];
-    const remove: JobAction[] = onDelete ? [{ id: "delete", label: "Delete", icon: Trash, onSelect: onDelete, tone: "destructive" as const }] : [];
+    const remove: JobAction[] = onDelete ? [{ id: "delete", label: t("common.delete"), icon: Trash, onSelect: onDelete, tone: "destructive" as const }] : [];
 
     return [
-        ...(run.length > 0 ? [{ label: "Run", actions: run }] : []),
-        ...(manage.length > 0 ? [{ label: "Manage", actions: manage }] : []),
+        ...(run.length > 0 ? [{ label: t("run.action"), actions: run }] : []),
+        ...(manage.length > 0 ? [{ label: t("common.manage"), actions: manage }] : []),
         ...(remove.length > 0 ? [{ actions: remove }] : []),
     ];
 }

@@ -4,6 +4,7 @@
  * several holds `keys/<name>.key` and an index in `keys/keys.json`, see `recovery-kit.ts`.
  */
 
+import { english } from "@/i18n/translate";
 export interface KitKey {
     /** The name the key had in the Vault it came from, when the file says. */
     name: string | null;
@@ -26,7 +27,7 @@ interface Entry {
 }
 
 /** The files a zip lists in its central directory at its end. */
-function entriesOf(bytes: Uint8Array): Entry[] {
+function entriesOf(bytes: Uint8Array, t = english): Entry[] {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     // The end record sits in the last 22 bytes plus a comment of up to 64 KB.
     let end = -1;
@@ -36,14 +37,14 @@ function entriesOf(bytes: Uint8Array): Entry[] {
             break;
         }
     }
-    if (end < 0) throw new Error("This is no zip file.");
+    if (end < 0) throw new Error(t("vault.thisIsNoZipFile"));
 
     const total = view.getUint16(end + 10, true);
     let at = view.getUint32(end + 16, true);
     const decoder = new TextDecoder();
     const entries: Entry[] = [];
     for (let index = 0; index < total; index++) {
-        if (view.getUint32(at, true) !== CENTRAL_HEADER) throw new Error("The zip file is damaged.");
+        if (view.getUint32(at, true) !== CENTRAL_HEADER) throw new Error(t("vault.theZipFileIsDamaged"));
         const method = view.getUint16(at + 10, true);
         const size = view.getUint32(at + 20, true);
         const nameLength = view.getUint16(at + 28, true);
@@ -57,31 +58,31 @@ function entriesOf(bytes: Uint8Array): Entry[] {
 }
 
 /** The content of one file of the zip as text, inflated by the browser itself. */
-async function readEntry(bytes: Uint8Array, entry: Entry): Promise<string> {
+async function readEntry(bytes: Uint8Array, entry: Entry, t = english): Promise<string> {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    if (view.getUint32(entry.offset, true) !== LOCAL_HEADER) throw new Error("The zip file is damaged.");
+    if (view.getUint32(entry.offset, true) !== LOCAL_HEADER) throw new Error(t("vault.theZipFileIsDamaged"));
     const start = entry.offset + 30 + view.getUint16(entry.offset + 26, true) + view.getUint16(entry.offset + 28, true);
     const packed = bytes.slice(start, start + entry.size);
     if (entry.method === 0) return new TextDecoder().decode(packed);
-    if (entry.method !== 8) throw new Error("The zip file is packed in a way the browser cannot open.");
-    if (typeof DecompressionStream === "undefined") throw new Error("This browser cannot open a zip. Drop the .key file from it instead.");
+    if (entry.method !== 8) throw new Error(t("vault.theZipFileIsPackedIn"));
+    if (typeof DecompressionStream === "undefined") throw new Error(t("vault.thisBrowserCannotOpenAZip"));
     const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
     return new Response(stream).text();
 }
 
 /** The keys a kit holds, with their names from its index or its README. */
-async function keysOfZip(bytes: Uint8Array): Promise<KitKey[]> {
-    const entries = entriesOf(bytes);
+async function keysOfZip(bytes: Uint8Array, t = english): Promise<KitKey[]> {
+    const entries = entriesOf(bytes, t);
     const byName = new Map(entries.map((entry) => [entry.name.replace(/^\.\//, ""), entry]));
 
     const single = byName.get("master.key");
     if (single) {
         const readme = byName.get("README.txt");
-        const text = readme ? await readEntry(bytes, readme) : "";
+        const text = readme ? await readEntry(bytes, readme, t) : "";
         return [{
             name: text.match(/^# Recovery Kit for Profile: (.+)$/m)?.[1].trim() ?? null,
             profileId: text.match(/^Profile ID: (\S+)$/m)?.[1] ?? null,
-            key: (await readEntry(bytes, single)).trim(),
+            key: (await readEntry(bytes, single, t)).trim(),
         }];
     }
 
@@ -89,7 +90,7 @@ async function keysOfZip(bytes: Uint8Array): Promise<KitKey[]> {
     const index = byName.get("keys/keys.json");
     if (index) {
         try {
-            const parsed = JSON.parse(await readEntry(bytes, index)) as { keys?: { name?: unknown; file?: unknown; profileId?: unknown }[] };
+            const parsed = JSON.parse(await readEntry(bytes, index, t)) as { keys?: { name?: unknown; file?: unknown; profileId?: unknown }[] };
             for (const item of parsed.keys ?? []) {
                 if (typeof item.file === "string" && typeof item.name === "string") {
                     known.set(item.file, { name: item.name, profileId: typeof item.profileId === "string" ? item.profileId : null });
@@ -103,7 +104,7 @@ async function keysOfZip(bytes: Uint8Array): Promise<KitKey[]> {
     return Promise.all(files.map(async (entry) => {
         const file = entry.name.slice("keys/".length);
         const listed = known.get(file);
-        return { name: listed?.name ?? file.replace(/\.key$/, ""), profileId: listed?.profileId ?? null, key: (await readEntry(bytes, entry)).trim() };
+        return { name: listed?.name ?? file.replace(/\.key$/, ""), profileId: listed?.profileId ?? null, key: (await readEntry(bytes, entry, t)).trim() };
     }));
 }
 
@@ -111,13 +112,13 @@ async function keysOfZip(bytes: Uint8Array): Promise<KitKey[]> {
  * The keys in a dropped file. A `.key` file holds one key as text, a kit holds one or several.
  * Throws with a sentence for the user when the file holds none.
  */
-export async function keysFromFile(file: File): Promise<KitKey[]> {
+export async function keysFromFile(file: File, t = english): Promise<KitKey[]> {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const zipped = bytes.length >= 4 && new DataView(bytes.buffer).getUint32(0, true) === LOCAL_HEADER;
     const keys = zipped
-        ? await keysOfZip(bytes)
+        ? await keysOfZip(bytes, t)
         : [{ name: file.name.endsWith(".key") && file.name !== "master.key" ? file.name.slice(0, -4) : null, profileId: null, key: new TextDecoder().decode(bytes).trim() }];
     const valid = keys.filter((entry) => HEX_KEY.test(entry.key));
-    if (valid.length === 0) throw new Error(zipped ? "This zip holds no key of a recovery kit." : "This file holds no key. A key is 64 hex characters.");
+    if (valid.length === 0) throw new Error(zipped ? t("vault.thisZipHoldsNoKeyOf") : t("vault.thisFileHoldsNoKeyA"));
     return valid;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -19,9 +20,10 @@ import { ServerPageHead, ServerStrip } from "./server-page-head";
 import { ServerVersions } from "./server-versions";
 
 function ServerPageSkeleton() {
+    const t = useTranslations();
     return (
         <div className="space-y-4 md:space-y-6" aria-busy="true">
-            <span className="sr-only">Loading the server</span>
+            <span className="sr-only">{t("explorer.loadingTheServer")}</span>
             <div className="flex items-center gap-4">
                 <Skeleton className="size-8 rounded-md" />
                 <Skeleton className="size-11 rounded-lg" />
@@ -61,10 +63,11 @@ export interface ServerSharing {
  * reads, and a note on top opens it in the tenant of the server.
  */
 export function ServerPage({ canOpenBackups, sharing = null }: { canOpenBackups: boolean; sharing?: ServerSharing | null }) {
+    const t = useTranslations();
     const searchParams = useSearchParams();
     const serverId = searchParams.get("server");
     const overview = useDatabaseData<DatabaseOverview>("/api/databases");
-    const details = useDatabaseData<ServerDetails>(serverId ? `/api/databases/servers/${encodeURIComponent(serverId)}` : null, "The server could not be loaded.");
+    const details = useDatabaseData<ServerDetails>(serverId ? `/api/databases/servers/${encodeURIComponent(serverId)}` : null, t("explorer.theServerCouldNotBeLoaded"));
     const data = overview.data;
     const server = data?.servers.find((entry) => entry.id === serverId) ?? null;
     const jobsById = useMemo(() => new Map((data?.jobs ?? []).map((job) => [job.id, job])), [data]);
@@ -72,21 +75,21 @@ export function ServerPage({ canOpenBackups, sharing = null }: { canOpenBackups:
     if (overview.loading) return <ServerPageSkeleton />;
     if (!data) {
         return (
-            <DatabasesEmpty title="The server could not be loaded">
-                {overview.error ?? "Something went wrong."}{" "}
-                <Button variant="link" className="h-auto p-0" onClick={overview.reload}>Try again</Button>
+            <DatabasesEmpty title={t("explorer.theServerCouldNotBeLoadedServerPage")}>
+                {overview.error ?? t("common.somethingWentWrong")}{" "}
+                <Button variant="link" className="h-auto p-0" onClick={overview.reload}>{t("common.tryAgain")}</Button>
             </DatabasesEmpty>
         );
     }
     if (!server) {
         return (
-            <DatabasesEmpty title="This server is not listed">
-                Its connection may have been removed.
+            <DatabasesEmpty title={t("explorer.thisServerIsNotListed")}>
+                {t("explorer.itsConnectionMayHaveBeenRemoved")}
                 <div>
                     <Button variant="outline" className="mt-4" asChild>
                         <Link href="/dashboard/explorer?tab=servers">
                             <ArrowLeft />
-                            Back to the servers
+                            {t("explorer.backToTheServers")}
                         </Link>
                     </Button>
                 </div>
@@ -104,8 +107,8 @@ export function ServerPage({ canOpenBackups, sharing = null }: { canOpenBackups:
             <AllTenantsNotice tenantId={server.tenantId} />
             <ServerPageHead overview={data} server={server} details={details.data} jobIds={jobIds} canOpenBackups={canOpenBackups} />
             {behind && (
-                <Banner tone="warning" icon={TriangleAlert} title={`Behind ${behind.serverName}`}>
-                    Its backups of {kind} {behind.version} do not restore onto {server.name}. With {behind.version} or newer they would.
+                <Banner tone="warning" icon={TriangleAlert} title={t("explorer.behindServerPage", { serverName: behind.serverName })}>
+                    {t("explorer.itsBackupsOf")} {kind} {behind.version} {t("explorer.doNotRestoreOnto")} {server.name}{t("explorer.withServerPage")} {behind.version} {t("explorer.orNewerTheyWould")}
                 </Banner>
             )}
             <ServerStrip server={server} details={details.data} databases={databases} coverage={data.coverage} />

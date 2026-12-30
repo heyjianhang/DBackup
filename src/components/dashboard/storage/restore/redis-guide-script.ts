@@ -7,6 +7,7 @@
  * script checks everything that would make Redis start without the dump before it changes
  * anything, since redis-cli exits with 0 even when Redis says no.
  */
+import { english } from "@/i18n/translate";
 import { bashAof, bashScript, bashSteps } from "./redis-guide-bash";
 import type { GuideCode, GuideStep, RedisEngine, RedisGuideInput, RedisHost } from "./redis-guide-common";
 import { powershellAof, powershellScript, powershellSteps } from "./redis-guide-powershell";
@@ -21,12 +22,12 @@ export const HOST_DEFAULTS: Record<RedisHost, Record<RedisEngine, { target: stri
 };
 
 /** Where the commands run, as the name above their code. */
-export function hostPlace(host: RedisHost, engine: RedisEngine): string {
+export function hostPlace(host: RedisHost, engine: RedisEngine, t = english): string {
     return {
-        docker: "on the Docker host",
-        compose: "in the folder of the compose file",
-        service: `on the ${engine} host`,
-        windows: `in PowerShell on the ${engine} host`,
+        docker: t("restore.onTheDockerHost"),
+        compose: t("restore.inTheFolderOfTheCompose"),
+        service: t("restore.onTheHost", { engine }),
+        windows: t("restore.inPowerShellOnTheHost", { engine }),
     }[host];
 }
 
@@ -41,12 +42,12 @@ export function scriptFileName(job: string, host: RedisHost): string {
 }
 
 /** How to run the script, for the line under it. */
-export function runHint(input: RedisGuideInput, fileName: string): string {
+export function runHint(input: RedisGuideInput, fileName: string, t = english): string {
     if (input.host === "windows") {
-        return `Paste it into PowerShell as an administrator on the ${input.engine} host, or save it and run powershell -ExecutionPolicy Bypass -File ${fileName}.`;
+        return t("restore.pasteItIntoPowerShellAsAn", { engine: input.engine, fileName });
     }
-    const where = { docker: "on the Docker host", compose: "in the folder of the compose file", service: `on the ${input.engine} host` }[input.host];
-    return `Paste it into a shell ${where}, or save it there and run bash ${fileName}${input.host === "service" ? " as a user with sudo rights" : ""}.`;
+    const where = { docker: t("restore.onTheDockerHost"), compose: t("restore.inTheFolderOfTheCompose"), service: t("restore.onTheHost", { engine: input.engine }) }[input.host];
+    return t("restore.pasteItIntoAShellOr", { where, fileName, detail: input.host === "service" ? t("restore.asAUserWithSudoRights") : "" });
 }
 
 /** The whole restore as one script, which stops before it changes anything Redis would not read. */
@@ -55,8 +56,8 @@ export function redisScript(input: RedisGuideInput): GuideCode {
 }
 
 /** The same restore one step at a time, every value filled in. */
-export function redisSteps(input: RedisGuideInput): GuideStep[] {
-    return input.host === "windows" ? powershellSteps(input) : bashSteps(input);
+export function redisSteps(input: RedisGuideInput, t = english): GuideStep[] {
+    return input.host === "windows" ? powershellSteps(input, t) : bashSteps(input, t);
 }
 
 /**

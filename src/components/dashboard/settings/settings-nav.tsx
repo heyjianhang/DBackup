@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ChevronRight, Search, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,9 @@ interface SearchFieldProps {
 }
 
 /** The search of a page of settings, above its parts. */
-export function SettingsSearchField({ value, onChange, className, placeholder = "Search settings" }: SearchFieldProps) {
+export function SettingsSearchField({ value, onChange, className, placeholder: placeholderProp }: SearchFieldProps) {
+    const t = useTranslations();
+    const placeholder = placeholderProp ?? t("settings.searchSettings");
     return (
         <div className={cn("relative", className)}>
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -36,7 +39,7 @@ export function SettingsSearchField({ value, onChange, className, placeholder = 
                 className="h-9 w-full pr-8 pl-8 [&::-webkit-search-cancel-button]:hidden"
             />
             {value && (
-                <Button type="button" variant="ghost" size="icon" className="absolute top-1/2 right-0.5 size-8 -translate-y-1/2 text-muted-foreground" onClick={() => onChange("")} aria-label="Clear the search">
+                <Button type="button" variant="ghost" size="icon" className="absolute top-1/2 right-0.5 size-8 -translate-y-1/2 text-muted-foreground" onClick={() => onChange("")} aria-label={t("common.clearTheSearch")}>
                     <X className="size-3.5" />
                 </Button>
             )}

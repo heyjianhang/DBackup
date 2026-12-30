@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useMemo, useState } from "react";
 import { StorageHistoryChart } from "@/components/dashboard/widgets/storage-history-chart";
 import { plotPoints, signedBytes } from "@/components/dashboard/widgets/storage-history-data";
@@ -20,6 +21,7 @@ type RangeDays = (typeof RANGES)[number]["days"];
 
 /** What a destination stored over time, one bar per measured day, beside its alerts in its details. */
 export function DestinationHistory({ destination }: { destination: ExplorerDestination }) {
+    const t = useTranslations();
     const [range, setRange] = useState<RangeDays>(30);
     const current = useStorageHistory(destination.id);
     const { formatDate } = useDateFormatter();
@@ -32,19 +34,19 @@ export function DestinationHistory({ destination }: { destination: ExplorerDesti
     );
     const limit = destination.alerts.storageLimit.enabled ? destination.alerts.storageLimit.bytes : null;
     const sub = [
-        limit ? `${formatBytes(destination.size)} of ${formatBytes(limit)}` : formatBytes(destination.size),
-        destination.growth !== null ? `${signedBytes(destination.growth)} in 7 days` : null,
+        limit ? t("common.ofSharedServerActions", { backups: formatBytes(destination.size), namesFor: formatBytes(limit) }) : formatBytes(destination.size),
+        destination.growth !== null ? t("backups.in7DaysDestinationHistory", { signedBytes: signedBytes(destination.growth) }) : null,
     ].filter(Boolean).join(" · ");
 
     return (
         <section className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground shadow-sm md:p-5">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <h3 className="font-semibold">Storage history</h3>
+                    <h3 className="font-semibold">{t("common.storageHistory")}</h3>
                     <p className="truncate text-sm text-muted-foreground">{sub}</p>
                 </div>
                 <Tabs value={String(range)} onValueChange={(next) => setRange(Number(next) as RangeDays)}>
-                    <TabsList className="h-8" aria-label="Range">
+                    <TabsList className="h-8" aria-label={t("common.range")}>
                         {RANGES.map((option) => (
                             <TabsTrigger key={option.days} value={String(option.days)} className="px-2.5 text-xs">{option.label}</TabsTrigger>
                         ))}
@@ -58,7 +60,7 @@ export function DestinationHistory({ destination }: { destination: ExplorerDesti
                     <p className="flex size-full items-center justify-center text-sm text-destructive">{"error" in current ? current.error : null}</p>
                 ) : points.length < 2 ? (
                     <p className="flex size-full items-center justify-center px-6 text-center text-sm text-muted-foreground">
-                        Not enough measurements yet. The size is measured with every storage refresh, hourly by default.
+                        {t("backups.notEnoughMeasurementsYetTheSize")}
                     </p>
                 ) : (
                     <StorageHistoryChart points={points} daily={daily} dayKey={dayKey} />

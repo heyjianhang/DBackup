@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Loader2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -36,6 +37,7 @@ interface TenantMembersPaneProps {
  * gets the list alone.
  */
 export function TenantMembersPane({ tenant, viewerId, canManage, viewerPlatformAdmin, onChanged }: TenantMembersPaneProps) {
+    const t = useTranslations();
     const [data, setData] = useState<TenantMembersData | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
@@ -56,9 +58,9 @@ export function TenantMembersPane({ tenant, viewerId, canManage, viewerPlatformA
             }
         } catch (error: unknown) {
             log.warn("Loading the members of a tenant failed", { tenantId: tenant.id }, wrapError(error));
-            setProblem("The members could not be loaded.");
+            setProblem(t("tenants.theMembersCouldNotBeLoaded"));
         }
-    }, [tenant.id]);
+    }, [tenant.id, t]);
 
     useEffect(() => {
         void load();
@@ -79,7 +81,7 @@ export function TenantMembersPane({ tenant, viewerId, canManage, viewerPlatformA
             return true;
         } catch (error: unknown) {
             log.warn("Changing a member of a tenant failed", { tenantId: tenant.id }, wrapError(error));
-            toast.error("The member could not be changed.");
+            toast.error(t("tenants.theMemberCouldNotBeChanged"));
             return false;
         } finally {
             setBusy(null);
@@ -87,15 +89,15 @@ export function TenantMembersPane({ tenant, viewerId, canManage, viewerPlatformA
     };
 
     const nameOf = (member: Pick<TenantMember, "name" | "email">) => member.name || member.email;
-    const groupName = (id: string) => data?.groups.find((group) => group.id === id)?.name ?? "the group";
+    const groupName = (id: string) => data?.groups.find((group) => group.id === id)?.name ?? t("common.theGroup");
 
     const setGroup = (member: TenantMember, next: string) =>
-        void change(member.id, () => setTenantMember(tenant.id, member.id, next), `${nameOf(member)} is in ${groupName(next)} now`);
+        void change(member.id, () => setTenantMember(tenant.id, member.id, next), t("tenants.isInNow", { nameOf: nameOf(member), groupName: groupName(next) }));
 
     const add = async () => {
         const account = data?.accounts.find((entry) => entry.id === accountId);
         if (!account || !groupId) return;
-        const added = await change("add", () => setTenantMember(tenant.id, account.id, groupId), `${nameOf(account)} works in ${tenant.name} now`);
+        const added = await change("add", () => setTenantMember(tenant.id, account.id, groupId), t("common.worksInNow", { nameOf: nameOf(account), name: tenant.name }));
         if (added) {
             setAccountId("");
             setGroupId("");
@@ -105,8 +107,8 @@ export function TenantMembersPane({ tenant, viewerId, canManage, viewerPlatformA
     const confirmed = async (entry: MemberConfirm) => {
         const name = nameOf(entry.member);
         const done = entry.kind === "remove"
-            ? await change(entry.member.id, () => setTenantMember(tenant.id, entry.member.id, null), `${name} is removed from ${tenant.name}`)
-            : await change(entry.member.id, () => setPlatformAdmin(entry.member.id, entry.on), entry.on ? `${name} is a platform admin now` : `${name} is no platform admin any more`);
+            ? await change(entry.member.id, () => setTenantMember(tenant.id, entry.member.id, null), t("tenants.isRemovedFrom", { name, name2: tenant.name }))
+            : await change(entry.member.id, () => setPlatformAdmin(entry.member.id, entry.on), entry.on ? t("common.isAPlatformAdminNow", { name }) : t("common.isNoPlatformAdminAnyMore", { name }));
         if (done) setConfirm(null);
     };
 
@@ -118,16 +120,16 @@ export function TenantMembersPane({ tenant, viewerId, canManage, viewerPlatformA
             {canManage && (
                 <div className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_auto] sm:items-end">
                     <div className="min-w-0 space-y-2">
-                        <Label htmlFor={accountField}>Add member</Label>
+                        <Label htmlFor={accountField}>{t("tenants.addMember")}</Label>
                         <AccountPicker id={accountField} accounts={addable} value={accountId} onChange={setAccountId} tenantName={tenant.name} disabled={!data || busy === "add"} />
                     </div>
                     <div className="min-w-0 space-y-2">
-                        <Label htmlFor={groupField}>Group</Label>
-                        <TenantGroupPicker id={groupField} groups={data?.groups ?? []} value={groupId} onChange={setGroupId} note={`What they may do in ${tenant.name}`} disabled={!data || busy === "add"} />
+                        <Label htmlFor={groupField}>{t("common.group")}</Label>
+                        <TenantGroupPicker id={groupField} groups={data?.groups ?? []} value={groupId} onChange={setGroupId} note={t("tenants.whatTheyMayDoIn", { name: tenant.name })} disabled={!data || busy === "add"} />
                     </div>
                     <Button type="button" tone="create" onClick={() => void add()} disabled={!accountId || !groupId || busy === "add"}>
                         {busy === "add" ? <Loader2 className="animate-spin" /> : <UserPlus />}
-                        Add
+                        {t("common.add")}
                     </Button>
                 </div>
             )}
@@ -135,7 +137,7 @@ export function TenantMembersPane({ tenant, viewerId, canManage, viewerPlatformA
             {problem ? (
                 <p role="alert" className="py-8 text-center text-sm text-muted-foreground">{problem}</p>
             ) : !data ? (
-                <ul className="divide-y rounded-lg border" aria-label="Loading the members">
+                <ul className="divide-y rounded-lg border" aria-label={t("tenants.loadingTheMembers")}>
                     {[0, 1, 2].map((index) => (
                         <li key={index} className="flex items-center gap-3 px-3 py-3">
                             <Skeleton className="size-8 rounded-full" />
@@ -150,8 +152,8 @@ export function TenantMembersPane({ tenant, viewerId, canManage, viewerPlatformA
             ) : data.members.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed px-5 py-10 text-center">
                     <Users className="size-6 text-muted-foreground" aria-hidden="true" />
-                    <p className="text-sm font-medium">Nobody works in {tenant.name} yet</p>
-                    {canManage && <p className="max-w-sm text-sm text-muted-foreground">Add an account above with a group that may manage the users, so the tenant can invite its own people.</p>}
+                    <p className="text-sm font-medium">{t("users.noTenantMembers", { name: tenant.name })}</p>
+                    {canManage && <p className="max-w-sm text-sm text-muted-foreground">{t("tenants.addAnAccountAboveWithA")}</p>}
                 </div>
             ) : (
                 <ul className="divide-y rounded-lg border">
@@ -171,7 +173,7 @@ export function TenantMembersPane({ tenant, viewerId, canManage, viewerPlatformA
                     ))}
                 </ul>
             )}
-            <p className="text-xs text-muted-foreground">A change here counts at once. Platform admins open every tenant, member or not.</p>
+            <p className="text-xs text-muted-foreground">{t("tenants.aChangeHereCountsAtOnce")}</p>
 
             {confirm && (
                 <MemberConfirmDialog confirm={confirm} tenantName={tenant.name} pending={busy === confirm.member.id} onClose={() => setConfirm(null)} onConfirm={(entry) => void confirmed(entry)} />

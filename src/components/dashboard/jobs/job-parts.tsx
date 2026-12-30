@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useFormContext } from "react-hook-form";
 import { KeyRound, Lock, ShieldCheck } from "lucide-react";
 import { ChoiceCards } from "@/components/adapter/connection-mode-choice";
@@ -15,17 +16,19 @@ import { useSchedulerTimezone } from "./use-scheduler-timezone";
 
 /** The label of the preset field, with the time zone the times of the presets are in. */
 function PresetLabel() {
+    const t = useTranslations();
     const timezone = useSchedulerTimezone();
     return (
         <div className="flex items-baseline justify-between gap-3">
-            <FormLabel>Preset</FormLabel>
-            {timezone && <span className="text-xs text-muted-foreground">Times in {timezone}</span>}
+            <FormLabel>{t("jobs.presetLabel")}</FormLabel>
+            {timezone && <span className="text-xs text-muted-foreground">{t("jobs.timesIn")} {timezone}</span>}
         </div>
     );
 }
 
 /** Its name, whether it runs on its own and when. The job being edited is left out of the jobs its schedule could meet. */
 export function BasicsPart({ jobId }: { jobId?: string }) {
+    const t = useTranslations();
     const form = useFormContext<JobFormValues>();
     const mode = form.watch("scheduleMode");
 
@@ -36,9 +39,9 @@ export function BasicsPart({ jobId }: { jobId?: string }) {
                 name="name"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Name</FormLabel>
+                        <FormLabel>{t("jobs.name")}</FormLabel>
                         <FormControl>
-                            <Input placeholder="Shop nightly" autoComplete="off" {...field} />
+                            <Input placeholder={t("jobs.shopNightly")} autoComplete="off" {...field} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -51,8 +54,8 @@ export function BasicsPart({ jobId }: { jobId?: string }) {
                     render={({ field }) => (
                         <FormItem className="flex items-center gap-4 px-4 py-3">
                             <div className="grid min-w-0 flex-1 gap-0.5">
-                                <FormLabel>Runs on its schedule</FormLabel>
-                                <p className="text-xs text-muted-foreground">A paused job only runs when it is started by hand or through the API.</p>
+                                <FormLabel>{t("jobs.auto")}</FormLabel>
+                                <p className="text-xs text-muted-foreground">{t("jobs.pausedHelp")}</p>
                             </div>
                             <FormControl>
                                 <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -66,15 +69,15 @@ export function BasicsPart({ jobId }: { jobId?: string }) {
                 name="scheduleMode"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel>When it runs</FormLabel>
+                        <FormLabel>{t("jobs.when")}</FormLabel>
                         <FormControl>
                             <ChoiceCards
                                 value={field.value}
                                 onValueChange={field.onChange}
-                                aria-label="When it runs"
+                                aria-label={t("jobs.when")}
                                 options={[
-                                    { value: "own", title: "Its own schedule", description: "Set here, for this job only." },
-                                    { value: "preset", title: "A schedule preset", description: "Follows the preset, changes to it apply here too." },
+                                    { value: "own", title: t("jobs.own"), description: t("jobs.ownHelp") },
+                                    { value: "preset", title: t("jobs.preset"), description: t("jobs.presetHelp") },
                                 ]}
                             />
                         </FormControl>
@@ -124,6 +127,7 @@ export function BasicsPart({ jobId }: { jobId?: string }) {
  * destinations whose provider takes only encrypted backups, which the save checks too.
  */
 export function EncryptionPart({ encryptionProfiles, strict = [] }: { encryptionProfiles: EncryptionOption[]; strict?: string[] }) {
+    const t = useTranslations();
     const form = useFormContext<JobFormValues>();
     const encrypted = form.watch("encryptionProfileId") !== NO_ENCRYPTION;
 
@@ -134,7 +138,7 @@ export function EncryptionPart({ encryptionProfiles, strict = [] }: { encryption
                 name="encryptionProfileId"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Key</FormLabel>
+                        <FormLabel>{t("common.key")}</FormLabel>
                         <FormControl>
                             <EncryptionKeyPicker keys={encryptionProfiles} value={field.value} onChange={field.onChange} />
                         </FormControl>
@@ -145,20 +149,20 @@ export function EncryptionPart({ encryptionProfiles, strict = [] }: { encryption
             {!encrypted && strict.length > 0 && (
                 <p className="flex gap-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm">
                     <Lock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-                    {strict.join(", ")} {strict.length === 1 ? "takes" : "take"} only encrypted backups. Pick a key, or the job cannot be saved.
+                    {strict.join(", ")} {strict.length === 1 ? t("jobs.takes") : t("jobs.take")} {t("jobs.onlyEncryptedBackupsPickAKey")}
                 </p>
             )}
             <ul className="grid gap-3 text-sm text-muted-foreground">
                 <li className="flex gap-3">
                     <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     {encrypted
-                        ? "Every backup is encrypted before it is uploaded, so the destinations only ever hold encrypted files."
-                        : "Without a key the backups are stored as they are, readable by anyone who can open the destination."}
+                        ? t("jobs.everyBackupIsEncryptedBeforeIt")
+                        : t("jobs.withoutAKeyTheBackupsAre")}
                 </li>
                 {encrypted && (
                     <li className="flex gap-3">
                         <KeyRound className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                        A restore needs the key. Keep its recovery kit from the Vault somewhere safe, without it the backups cannot be opened.
+                        {t("jobs.aRestoreNeedsTheKeyKeep")}
                     </li>
                 )}
             </ul>

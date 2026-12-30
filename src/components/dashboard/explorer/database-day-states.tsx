@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import Link from "next/link";
 import { ArrowUpRight, CalendarClock, CircleX, Clock, Loader2, Play, Unlink } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -33,11 +34,12 @@ interface StateProps {
 }
 
 function HistoryLink({ runId }: { runId: string }) {
+    const t = useTranslations();
     return (
         <Button variant="outline" size="sm" className="mt-1" asChild>
             <Link href={runHref(runId, "explorer")}>
                 <ArrowUpRight />
-                Open in History
+                {t("common.openInHistory")}
             </Link>
         </Button>
     );
@@ -45,6 +47,7 @@ function HistoryLink({ runId }: { runId: string }) {
 
 /** A kept backup around the entry, which a click shows in the panel instead. */
 function NearbyBackup({ title, run, jobName, format, onShow }: { title: string; run: DatabaseRun; jobName: string; format: TimelineFormat; onShow: () => void }) {
+    const t = useTranslations();
     return (
         <section className="space-y-2">
             <p className="text-sm font-semibold">{title}</p>
@@ -56,7 +59,7 @@ function NearbyBackup({ title, run, jobName, format, onShow }: { title: string; 
                     <p className="truncate text-sm font-medium">{format.dateOf(run.startedAt)}, {format.time(run.startedAt)}</p>
                     <p className="truncate text-xs text-muted-foreground">{jobName}{run.size !== null ? ` · ${formatBytes(run.size)}` : ""}</p>
                 </div>
-                <Button variant="outline" size="sm" onClick={onShow}>Show</Button>
+                <Button variant="outline" size="sm" onClick={onShow}>{t("common.show")}</Button>
             </div>
         </section>
     );
@@ -79,6 +82,7 @@ function StateHead({ entry, jobName, format, state }: { entry: DayEntry; jobName
 
 /** Where a run uploaded to and whether each upload worked. */
 function Uploads({ run }: { run: DatabaseRun }) {
+    const t = useTranslations();
     if (run.destinations.length === 0) return null;
     return (
         <div className="flex flex-wrap gap-1.5">
@@ -86,7 +90,7 @@ function Uploads({ run }: { run: DatabaseRun }) {
                 <span
                     key={destination.name}
                     className={cn("inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium", destination.ok ? "bg-muted" : "border border-dashed border-warning/70 text-warning")}
-                    title={destination.ok ? undefined : "The upload failed"}
+                    title={destination.ok ? undefined : t("explorer.theUploadFailed")}
                 >
                     {destination.adapterId && <AdapterIcon adapterId={destination.adapterId} className="size-3" />}
                     {destination.name}
@@ -104,25 +108,27 @@ function Body({ children, nearby, jobName, format, onShow, skipAfter = false }: 
     onShow: (run: DatabaseRun) => void;
     skipAfter?: boolean;
 }) {
+    const t = useTranslations();
     return (
         <ScrollArea className="min-h-0 flex-1">
             <div className="space-y-6 p-5">
                 {children}
-                {nearby.before && <NearbyBackup title="The backup before it" run={nearby.before} jobName={jobName(nearby.before.jobId)} format={format} onShow={() => onShow(nearby.before!)} />}
-                {!skipAfter && nearby.after && <NearbyBackup title="The backup after it" run={nearby.after} jobName={jobName(nearby.after.jobId)} format={format} onShow={() => onShow(nearby.after!)} />}
+                {nearby.before && <NearbyBackup title={t("explorer.theBackupBeforeIt")} run={nearby.before} jobName={jobName(nearby.before.jobId)} format={format} onShow={() => onShow(nearby.before!)} />}
+                {!skipAfter && nearby.after && <NearbyBackup title={t("explorer.theBackupAfterIt")} run={nearby.after} jobName={jobName(nearby.after.jobId)} format={format} onShow={() => onShow(nearby.after!)} />}
             </div>
         </ScrollArea>
     );
 }
 
 export function FailedState({ entry, jobName, format, nearby, canViewHistory, onShow }: StateProps) {
+    const t = useTranslations();
     const run = entry.run!;
     return (
         <>
-            <StateHead entry={entry} jobName={jobName(entry.jobId)} format={format} state="the run failed" />
+            <StateHead entry={entry} jobName={jobName(entry.jobId)} format={format} state={t("explorer.theRunFailed")} />
             <Body nearby={nearby} jobName={jobName} format={format} onShow={onShow}>
-                <Banner tone="warning" icon={CircleX} title="No backup was made" action={canViewHistory ? <HistoryLink runId={run.id} /> : undefined}>
-                    <span className="break-words">{run.error ?? "The run logged no error message."}</span>
+                <Banner tone="warning" icon={CircleX} title={t("explorer.noBackupWasMade")} action={canViewHistory ? <HistoryLink runId={run.id} /> : undefined}>
+                    <span className="break-words">{run.error ?? t("explorer.theRunLoggedNoErrorMessage")}</span>
                 </Banner>
             </Body>
         </>
@@ -130,13 +136,14 @@ export function FailedState({ entry, jobName, format, nearby, canViewHistory, on
 }
 
 export function RunningState({ entry, jobName, format, nearby, canViewHistory, onShow }: StateProps) {
+    const t = useTranslations();
     const run = entry.run!;
     return (
         <>
-            <StateHead entry={entry} jobName={jobName(entry.jobId)} format={format} state={run.status === "Pending" ? "waiting for its turn" : "running"} />
+            <StateHead entry={entry} jobName={jobName(entry.jobId)} format={format} state={run.status === "Pending" ? t("explorer.waitingForItsTurn") : "running"} />
             <Body nearby={nearby} jobName={jobName} format={format} onShow={onShow} skipAfter>
-                <Banner tone="neutral" icon={Loader2} title={run.status === "Pending" ? "The run waits in the queue" : `Running since ${format.time(run.startedAt)}`} action={canViewHistory ? <HistoryLink runId={run.id} /> : undefined}>
-                    Its backup shows here once the run is done.
+                <Banner tone="neutral" icon={Loader2} title={run.status === "Pending" ? t("explorer.theRunWaitsInTheQueue") : t("explorer.runningSince", { value: format.time(run.startedAt) })} action={canViewHistory ? <HistoryLink runId={run.id} /> : undefined}>
+                    {t("explorer.itsBackupShowsHereOnceThe")}
                 </Banner>
             </Body>
         </>
@@ -144,6 +151,7 @@ export function RunningState({ entry, jobName, format, nearby, canViewHistory, o
 }
 
 export function PlannedState({ entry, jobName, format, nearby, onShow, onRunNow, starting }: StateProps & { onRunNow?: () => void; starting: boolean }) {
+    const t = useTranslations();
     return (
         <>
             <StateHead entry={entry} jobName={jobName(entry.jobId)} format={format} state="planned" />
@@ -151,25 +159,25 @@ export function PlannedState({ entry, jobName, format, nearby, onShow, onRunNow,
                 <Banner
                     tone="neutral"
                     icon={Clock}
-                    title={`Planned at ${format.time(entry.at)}`}
+                    title={t("explorer.plannedAt", { value: format.time(entry.at) })}
                     action={(
                         <div className="flex flex-wrap gap-2 pt-1">
                             {onRunNow && (
                                 <Button variant="outline" size="sm" onClick={onRunNow} disabled={starting}>
                                     {starting ? <Loader2 className="animate-spin" /> : <Play />}
-                                    Run now
+                                    {t("job.trigger")}
                                 </Button>
                             )}
                             <Button variant="outline" size="sm" asChild>
                                 <Link href={`/dashboard/jobs?job=${encodeURIComponent(entry.jobId)}`}>
                                     <CalendarClock />
-                                    Open job
+                                    {t("history.job")}
                                 </Link>
                             </Button>
                         </div>
                     )}
                 >
-                    {jobName(entry.jobId)} backs it up then, as its schedule says.
+                    {jobName(entry.jobId)} {t("explorer.backsItUpThenAsIts")}
                 </Banner>
             </Body>
         </>
@@ -178,20 +186,21 @@ export function PlannedState({ entry, jobName, format, nearby, onShow, onRunNow,
 
 /** A run that made a backup the panel cannot open: gone from every destination, or hidden from this viewer. */
 export function FactsState({ entry, jobName, format, nearby, canViewHistory, onShow, reason }: StateProps & { reason: "gone" | "hidden" }) {
+    const t = useTranslations();
     const run = entry.run!;
     return (
         <>
-            <StateHead entry={entry} jobName={jobName(entry.jobId)} format={format} state={run.size !== null ? formatBytes(run.size) : "backed up"} />
+            <StateHead entry={entry} jobName={jobName(entry.jobId)} format={format} state={run.size !== null ? formatBytes(run.size) : t("explorer.backedUp")} />
             <Body nearby={nearby} jobName={jobName} format={format} onShow={onShow}>
                 <Banner
                     tone="neutral"
                     icon={Unlink}
-                    title={reason === "gone" ? "No destination holds this backup anymore" : "Its backup is on the Backups page"}
+                    title={reason === "gone" ? t("explorer.noDestinationHoldsThisBackupAnymore") : t("explorer.itsBackupIsOnTheBackups")}
                     action={canViewHistory ? <HistoryLink runId={run.id} /> : undefined}
                 >
                     {reason === "gone"
-                        ? "Retention or a deletion removed it. The run stays in History."
-                        : "Restoring and downloading it needs the permission to see backups."}
+                        ? t("explorer.retentionOrADeletionRemovedIt")
+                        : t("explorer.restoringAndDownloadingItNeedsThe")}
                 </Banner>
                 <Uploads run={run} />
             </Body>

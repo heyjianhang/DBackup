@@ -1,3 +1,4 @@
+import { english, localized } from "@/i18n/translate";
 import { DEFAULT_DOCKER_SOCKET } from "@/lib/adapters/definitions/storage";
 
 export const STORAGE_CONNECTION_KEYS = [
@@ -47,7 +48,7 @@ export const NOTIFICATION_CONNECTION_KEYS = [
 
 export const NOTIFICATION_CONFIG_KEYS = ['from', 'to', 'username', 'avatarUrl', 'channel', 'iconEmoji', 'customHeaders', 'payloadTemplate', 'priority', 'failurePriority', 'retry', 'expire', 'sound', 'parseMode', 'disableNotification'];
 
-export const PLACEHOLDERS: Record<string, string> = {
+export const localizedPlaceholders = localized<Record<string, string>>((t) => ({
     "email.from": "\"Backup Service\" <backup@example.com>",
     "email.host": "smtp.example.com",
     "email.user": "user@example.com",
@@ -158,7 +159,7 @@ export const PLACEHOLDERS: Record<string, string> = {
     // Google Drive
     "google-drive.clientId": "123456789-abc.apps.googleusercontent.com",
     "google-drive.clientSecret": "GOCSPX-...",
-    "google-drive.folderId": "1AbCdEfGhIjKlMnOpQrStUvWxYz (optional)",
+    "google-drive.folderId": t("adapter.1AbCdEfGhIjKlMnOpQrStUvWxYzOptional"),
 
     // Dropbox
     "dropbox.clientId": "your-app-key",
@@ -213,4 +214,5 @@ export const PLACEHOLDERS: Record<string, string> = {
     "twilio-sms.authToken": "your-auth-token",
     "twilio-sms.from": "+1234567890",
     "twilio-sms.to": "+0987654321",
-};
+}));
+export const PLACEHOLDERS = localizedPlaceholders(english);

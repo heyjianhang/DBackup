@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ArrowDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { OutcomeTone } from "./restore-parts";
@@ -85,6 +86,7 @@ export function LinesView({ lines, foot }: { lines: Line[]; foot?: React.ReactNo
 
 /** A few names as small chips, the rest counted. */
 export function NameChips({ names, max = 4 }: { names: string[]; max?: number }) {
+    const t = useTranslations();
     return (
         <span className="mt-2 flex flex-wrap items-center gap-1">
             {names.slice(0, max).map((name) => (
@@ -92,7 +94,7 @@ export function NameChips({ names, max = 4 }: { names: string[]; max?: number })
                     {name}
                 </span>
             ))}
-            {names.length > max && <span className="text-[11px] text-muted-foreground">+{names.length - max} more</span>}
+            {names.length > max && <span className="text-[11px] text-muted-foreground">+{names.length - max} {t("common.more")}</span>}
         </span>
     );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ClockAlert } from "lucide-react";
 import { kindNames } from "@/components/adapter/connection-columns";
@@ -19,7 +21,8 @@ interface ColumnsInput {
 
 /** The jobs of a destination as small overlapping logos and how many there are. */
 function JobsCell({ jobs }: { jobs: ExplorerJob[] }) {
-    if (jobs.length === 0) return <span className="text-sm text-muted-foreground">None</span>;
+    const t = useTranslations();
+    if (jobs.length === 0) return <span className="text-sm text-muted-foreground">{t("common.none")}</span>;
     return (
         <span className="flex min-w-0 items-center">
             {jobs.slice(0, 4).map((job, index) => (
@@ -27,20 +30,21 @@ function JobsCell({ jobs }: { jobs: ExplorerJob[] }) {
                     <JobIcon job={job} className="size-3" />
                 </span>
             ))}
-            <span className="ml-2 truncate text-xs text-muted-foreground">{jobs.length === 1 ? jobs[0].name : count(jobs.length, "job")}</span>
+            <span className="ml-2 truncate text-xs text-muted-foreground">{jobs.length === 1 ? jobs[0].name : count(jobs.length, "job", undefined, t)}</span>
         </span>
     );
 }
 
 /** What a destination stores and, with a limit alert on, how much of that limit it fills. */
 function StoredCell({ destination }: { destination: ExplorerDestination }) {
+    const t = useTranslations();
     const share = limitShare(destination);
     return (
         <div className="min-w-0">
             <div className="flex items-baseline gap-2 text-sm tabular-nums">
                 {formatBytes(destination.size)}
                 <span className="truncate text-xs text-muted-foreground">
-                    {share !== null ? `${Math.round(share * 100)} % of ${formatBytes(destination.alerts.storageLimit.bytes)}` : "No limit"}
+                    {share !== null ? t("backups.of", { value: Math.round(share * 100), size: formatBytes(destination.alerts.storageLimit.bytes) }) : t("common.noLimit")}
                 </span>
             </div>
             {share !== null && (
@@ -54,8 +58,9 @@ function StoredCell({ destination }: { destination: ExplorerDestination }) {
 
 /** How old the list of a destination is, the date in amber when it is behind. An air-gapped one away keeps its list without a warning. */
 function ListCell({ destination }: { destination: ExplorerDestination }) {
+    const t = useTranslations();
     const behind = isStale(destination) || !destination.listedAt;
-    if (!destination.listedAt) return <span className={cn("text-xs", answerOf(destination) === "away" ? "text-muted-foreground" : "text-warning")}>Not compared yet</span>;
+    if (!destination.listedAt) return <span className={cn("text-xs", answerOf(destination) === "away" ? "text-muted-foreground" : "text-warning")}>{t("backups.notComparedYet")}</span>;
     if (behind) {
         return (
             <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-warning">
@@ -64,11 +69,12 @@ function ListCell({ destination }: { destination: ExplorerDestination }) {
             </span>
         );
     }
-    return <span className="text-xs whitespace-nowrap text-muted-foreground">Compared <RelativeTime date={destination.listedAt} /></span>;
+    return <span className="text-xs whitespace-nowrap text-muted-foreground">{t("backups.compared")} <RelativeTime date={destination.listedAt} /></span>;
 }
 
 function AlertsCell({ destination }: { destination: ExplorerDestination }) {
-    const names = activeAlerts(destination);
+    const t = useTranslations();
+    const names = activeAlerts(destination, t);
     if (names.length === 0) return <span className="text-sm text-muted-foreground">-</span>;
     const missing = destination.alerts.missingBackup.active;
     return (
@@ -80,12 +86,12 @@ function AlertsCell({ destination }: { destination: ExplorerDestination }) {
 }
 
 /** The columns of the list of destinations, with two only for the filters. */
-export function destinationColumns({ jobs, renderActions }: ColumnsInput): ColumnDef<ExplorerDestination>[] {
+export function destinationColumns({ jobs, renderActions }: ColumnsInput, t = english): ColumnDef<ExplorerDestination>[] {
     return [
         {
             id: "destination",
             accessorFn: (destination) => destination.name,
-            header: "Destination",
+            header: t("job.destination"),
             cell: ({ row }) => (
                 <div className="flex min-w-0 items-center gap-3">
                     <DestinationTile destination={row.original} />
@@ -93,34 +99,34 @@ export function destinationColumns({ jobs, renderActions }: ColumnsInput): Colum
                         <p className="truncate font-medium">{row.original.name}</p>
                         <p className="truncate text-xs text-muted-foreground">
                             {kindNames.get(row.original.adapterId) ?? row.original.adapterId}
-                            {row.original.airGapped && " · air-gapped"}
-                            {row.original.provider && ` · provided by ${row.original.provider}`}
+                            {row.original.airGapped && t("backups.airGapped")}
+                            {row.original.provider && t("common.providedBy", { providerName: row.original.provider })}
                         </p>
                     </div>
                 </div>
             ),
         },
-        { id: "status", header: "Status", enableSorting: false, cell: ({ row }) => <AnswerText destination={row.original} /> },
-        { id: "stored", accessorFn: (destination) => destination.size, header: "Stored", cell: ({ row }) => <StoredCell destination={row.original} /> },
+        { id: "status", header: t("history.status"), enableSorting: false, cell: ({ row }) => <AnswerText destination={row.original} /> },
+        { id: "stored", accessorFn: (destination) => destination.size, header: t("common.stored"), cell: ({ row }) => <StoredCell destination={row.original} /> },
         {
             id: "growth",
             accessorFn: (destination) => destination.growth ?? 0,
-            header: () => <div className="text-right">Last 7 days</div>,
+            header: () => <div className="text-right">{t("common.last7Days")}</div>,
             cell: ({ row }) => (
                 <div className="text-right text-sm text-muted-foreground tabular-nums">
-                    {row.original.growth === null ? "-" : row.original.growth === 0 ? "No change" : signedBytes(row.original.growth)}
+                    {row.original.growth === null ? "-" : row.original.growth === 0 ? t("common.noChange") : signedBytes(row.original.growth)}
                 </div>
             ),
         },
         {
             id: "backups",
             accessorFn: (destination) => destination.count,
-            header: () => <div className="text-right">Backups</div>,
+            header: () => <div className="text-right">{t("nav.backups")}</div>,
             cell: ({ row }) => <div className="text-right text-sm tabular-nums">{row.original.count.toLocaleString()}</div>,
         },
-        { id: "jobs", header: "Jobs", enableSorting: false, cell: ({ row }) => <JobsCell jobs={jobsOfDestination(row.original.id, jobs)} /> },
-        { id: "list", header: "List", enableSorting: false, cell: ({ row }) => <ListCell destination={row.original} /> },
-        { id: "alerts", header: "Alerts", enableSorting: false, cell: ({ row }) => <AlertsCell destination={row.original} /> },
+        { id: "jobs", header: t("nav.jobs"), enableSorting: false, cell: ({ row }) => <JobsCell jobs={jobsOfDestination(row.original.id, jobs)} /> },
+        { id: "list", header: t("backups.list"), enableSorting: false, cell: ({ row }) => <ListCell destination={row.original} /> },
+        { id: "alerts", header: t("backups.alerts"), enableSorting: false, cell: ({ row }) => <AlertsCell destination={row.original} /> },
         { id: "actions", header: "", enableSorting: false, cell: ({ row }) => <div className="flex justify-end">{renderActions(row.original)}</div> },
         // Only here for the filters.
         { id: "type", accessorFn: (destination) => destination.adapterId, filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)) },

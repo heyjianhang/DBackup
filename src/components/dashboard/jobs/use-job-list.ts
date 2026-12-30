@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { TENANT_COLUMN_ID } from "@/components/tenant/tenant-rows";
@@ -18,19 +20,19 @@ const IDLE_INTERVAL_MS = 30000;
 export const TIMELINE_JOBS = 500;
 
 /** Reads jobs from the server: a page, or the jobs of `ids` whatever the filters. */
-export async function fetchJobPage(params: URLSearchParams): Promise<JobPage> {
+export async function fetchJobPage(params: URLSearchParams, t = english): Promise<JobPage> {
     const response = await fetch(`/api/jobs/list?${params.toString()}`);
     const body = await response.json().catch(() => null);
-    if (!response.ok || !body?.success) throw new Error(body?.error ?? "The jobs could not be loaded.");
+    if (!response.ok || !body?.success) throw new Error(body?.error ?? t("jobs.theJobsCouldNotBeLoaded"));
     return body.data as JobPage;
 }
 
 /** The jobs of these ids as the list shows them, whatever page they are on. */
-export async function fetchJobs(ids: string[]): Promise<JobListItem[]> {
+export async function fetchJobs(ids: string[], t = english): Promise<JobListItem[]> {
     if (ids.length === 0) return [];
     const params = new URLSearchParams();
     for (const id of ids) params.append("id", id);
-    return (await fetchJobPage(params)).rows;
+    return (await fetchJobPage(params, t)).rows;
 }
 
 function pageParams(query: PagedQuery, filter: JobFilter, timeline: boolean): URLSearchParams {
@@ -62,19 +64,20 @@ interface UseJobListOptions {
  * all, and a poll that fails stays quiet.
  */
 export function useJobList({ filter, timeline, pageSize, enabled = true }: UseJobListOptions) {
+    const t = useTranslations();
     const [page, setPage] = useState<JobPage | null>(null);
     const [pollMs, setPollMs] = useState(IDLE_INTERVAL_MS);
 
     const load = useCallback(async (query: PagedQuery) => {
-        const data = await fetchJobPage(pageParams(query, filter, timeline));
+        const data = await fetchJobPage(pageParams(query, filter, timeline), t);
         setPage(data);
         // A live run anywhere is followed closely, the list at an easy pace otherwise.
         setPollMs(data.live ? LIVE_INTERVAL_MS : IDLE_INTERVAL_MS);
         return { rows: data.rows, total: data.total };
-    }, [filter, timeline]);
+    }, [filter, timeline, t]);
     const onError = useCallback((error: unknown, quiet: boolean) => {
-        if (!quiet) toast.error(error instanceof Error ? error.message : "The jobs could not be loaded.");
-    }, []);
+        if (!quiet) toast.error(error instanceof Error ? error.message : t("jobs.theJobsCouldNotBeLoaded"));
+    }, [t]);
     const list = usePagedList<JobListItem>({ load, enabled, pollMs, onError, initialPageSize: pageSize });
     const { setPagination } = list;
 
@@ -92,6 +95,7 @@ export function useJobList({ filter, timeline, pageSize, enabled = true }: UseJo
  * every page that arrives, so they stay as fresh as the list. `ready` once the ones asked for came.
  */
 export function useJobsBeside(rows: JobListItem[], ids: (string | null | undefined)[]) {
+    const t = useTranslations();
     const wanted = [...new Set(ids.filter((id): id is string => typeof id === "string" && id.length > 0 && !rows.some((row) => row.id === id)))];
     const key = wanted.join(",");
     const [state, setState] = useState<{ key: string; jobs: JobListItem[] } | null>(null);
@@ -99,7 +103,7 @@ export function useJobsBeside(rows: JobListItem[], ids: (string | null | undefin
     useEffect(() => {
         if (!key) return;
         let ignore = false;
-        fetchJobs(key.split(","))
+        fetchJobs(key.split(","), t)
             .then((jobs) => {
                 if (!ignore) setState({ key, jobs });
             })
@@ -110,14 +114,14 @@ export function useJobsBeside(rows: JobListItem[], ids: (string | null | undefin
         return () => {
             ignore = true;
         };
-    }, [key, rows]);
+    }, [key, rows, t]);
 
     const current = state?.key === key ? state.jobs : [];
     return { jobs: key ? current : [], ready: !key || state?.key === key };
 }
 
 /** The names of the jobs whose name holds this one, like the copies of a job, for a clone to pick a free name. */
-export async function namesLike(name: string): Promise<string[]> {
+export async function namesLike(name: string, t = english): Promise<string[]> {
     const params = new URLSearchParams({ search: name, pageSize: String(TIMELINE_JOBS) });
-    return (await fetchJobPage(params)).rows.map((job) => job.name);
+    return (await fetchJobPage(params, t)).rows.map((job) => job.name);
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useMemo, useState } from "react";
 import { Globe } from "lucide-react";
 import { PickList, PickTrigger, type PickEntry, type PickGroup } from "@/components/ui/pick-list";
@@ -25,10 +27,10 @@ export const zoneEntry = (zone: string): PickEntry => ({
 });
 
 /** The zones by the region they start with, like Europe or America. */
-export function regionGroups(zones: string[]): PickGroup[] {
+export function regionGroups(zones: string[], t = english): PickGroup[] {
     const regions = new Map<string, string[]>();
     for (const zone of zones) {
-        const region = zone.includes("/") ? zone.split("/")[0] : "Other";
+        const region = zone.includes("/") ? zone.split("/")[0] : t("settings.other");
         regions.set(region, [...(regions.get(region) ?? []), zone]);
     }
     return [...regions.entries()]
@@ -37,8 +39,8 @@ export function regionGroups(zones: string[]): PickGroup[] {
 }
 
 /** The zones by the region they start with, the one in use on top. */
-export function zoneGroups(zones: string[], current: string): PickGroup[] {
-    return [{ heading: "In use", entries: [zoneEntry(current)] }, ...regionGroups(zones)];
+export function zoneGroups(zones: string[], current: string, t = english): PickGroup[] {
+    return [{ heading: t("common.inUse"), entries: [zoneEntry(current)] }, ...regionGroups(zones, t)];
 }
 
 interface TimezoneFieldProps {
@@ -53,10 +55,11 @@ interface TimezoneFieldProps {
  * UTC on the button, and a list of every zone the browser knows by region, with a search.
  */
 export function TimezoneField({ id, value, onChange, disabled }: TimezoneFieldProps) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     // Browsers disagree on which IANA name is canonical, so a zone stored from one browser can be
     // absent from another's list. It stays pickable on top as the one in use.
-    const groups = useMemo(() => (open ? zoneGroups(Intl.supportedValuesOf("timeZone").filter((zone) => zone !== value), value) : []), [open, value]);
+    const groups = useMemo(() => (open ? zoneGroups(Intl.supportedValuesOf("timeZone").filter((zone) => zone !== value), value, t) : []), [open, value, t]);
 
     return (
         <Popover open={open} onOpenChange={setOpen} modal>
@@ -69,12 +72,12 @@ export function TimezoneField({ id, value, onChange, disabled }: TimezoneFieldPr
             <PopoverContent tone="pick" align="start" className="w-(--radix-popover-trigger-width) min-w-80 overflow-hidden p-0">
                 <PickList
                     icon={Globe}
-                    title="Pick a time zone"
-                    note="Every zone the browser knows"
+                    title={t("common.pickATimeZone")}
+                    note={t("settings.everyZoneTheBrowserKnows")}
                     groups={groups}
                     value={value}
-                    emptyText="No time zone matches."
-                    searchPlaceholder="Search by city or zone"
+                    emptyText={t("common.noTimeZoneMatches")}
+                    searchPlaceholder={t("common.searchByCityOrZone")}
                     onPick={(zone) => {
                         onChange(zone);
                         setOpen(false);

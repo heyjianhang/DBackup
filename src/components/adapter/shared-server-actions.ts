@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type * as React from "react";
 import { Archive, Download, Eye, Play, RotateCcw } from "lucide-react";
 import { canBackUpNow, onDemandLine, sharedKey } from "@/components/dashboard/shared/shared-model";
@@ -64,8 +65,8 @@ export function sharedServerBackupsHref(terms: Pick<SharedServerTerms, "database
 }
 
 /** What is left of Back up now of a database today, or that its provider allows none. */
-export function backUpLine(database: Pick<SharedDatabase, "onDemand">, providerName: string): string {
-    return database.onDemand ? onDemandLine(database.onDemand) : `${providerName} allows none`;
+export function backUpLine(database: Pick<SharedDatabase, "onDemand">, providerName: string, t = english): string {
+    return database.onDemand ? onDemandLine(database.onDemand, t) : t("adapter.allowsNone", { providerName });
 }
 
 /** Whether Back up now of a database can start right now: its provider allows it, the day has room, none runs or starts. */
@@ -74,12 +75,12 @@ export function backUpReady(database: Pick<SharedDatabase, "onDemand">, starting
 }
 
 /** The entry of one database in the group Back up now. One its provider allows none of stays, switched off. */
-function backUpEntry(entry: ProvidedDatabase, terms: SharedServerTerms, handlers: SharedServerHandlers): SharedMenuEntry {
+function backUpEntry(entry: ProvidedDatabase, terms: SharedServerTerms, handlers: SharedServerHandlers, t = english): SharedMenuEntry {
     const { database } = entry;
     return {
         id: `back-up:${sharedKey(database)}`,
         label: database.databaseName,
-        note: backUpLine(database, terms.providerName),
+        note: backUpLine(database, terms.providerName, t),
         icon: Play,
         onSelect: () => handlers.onBackUp(database),
         disabled: !backUpReady(database, handlers.starting),
@@ -88,15 +89,15 @@ function backUpEntry(entry: ProvidedDatabase, terms: SharedServerTerms, handlers
 }
 
 /** The entries of the row of a provided server: Back up now per database, its details and its backups. */
-export function sharedServerMenu(terms: SharedServerTerms, access: SharedServerAccess, handlers: SharedServerHandlers): SharedMenuGroup[] {
+export function sharedServerMenu(terms: SharedServerTerms, access: SharedServerAccess, handlers: SharedServerHandlers, t = english): SharedMenuGroup[] {
     const names = terms.databases.map(({ database }) => database.databaseName);
     return [
-        ...(access.canBackUp && terms.databases.length > 0 ? [{ label: "Back up now", entries: terms.databases.map((entry) => backUpEntry(entry, terms, handlers)) }] : []),
+        ...(access.canBackUp && terms.databases.length > 0 ? [{ label: t("common.backUpNow"), entries: terms.databases.map((entry) => backUpEntry(entry, terms, handlers, t)) }] : []),
         {
             entries: [
-                { id: "details", label: "Show details", icon: Eye, onSelect: handlers.onShowDetails, tone: "neutral" as const },
+                { id: "details", label: t("common.showDetails"), icon: Eye, onSelect: handlers.onShowDetails, tone: "neutral" as const },
                 ...(access.canViewBackups
-                    ? [{ id: "backups", label: "Show its backups", note: `${terms.backups.toLocaleString()} of ${namesFor(names)}`, icon: Archive, onSelect: handlers.onShowBackups, tone: "neutral" as const }]
+                    ? [{ id: "backups", label: t("adapter.showItsBackups"), note: t("common.ofSharedServerActions", { backups: terms.backups.toLocaleString(), namesFor: namesFor(names) }), icon: Archive, onSelect: handlers.onShowBackups, tone: "neutral" as const }]
                     : []),
             ],
         },
@@ -113,21 +114,21 @@ export interface SharedDatabaseHandlers {
 }
 
 /** The menu of one database in the panel: the restore and the download of its newest backup. */
-export function sharedDatabaseMenu(entry: ProvidedDatabase, access: SharedServerAccess, handlers: SharedDatabaseHandlers): SharedMenuEntry[] {
+export function sharedDatabaseMenu(entry: ProvidedDatabase, access: SharedServerAccess, handlers: SharedDatabaseHandlers, t = english): SharedMenuEntry[] {
     const newest = entry.newest;
     if (!newest) return [];
     const when = handlers.when(newest.createdAt);
     return [
         ...(access.canRestore
-            ? [{ id: "restore", label: "Restore the newest", note: `${when} into ${entry.database.databaseName}`, icon: RotateCcw, onSelect: () => handlers.onRestore(entry), tone: "warning" as const }]
+            ? [{ id: "restore", label: t("adapter.restoreTheNewest"), note: t("adapter.into", { when, databaseName: entry.database.databaseName }), icon: RotateCcw, onSelect: () => handlers.onRestore(entry), tone: "warning" as const }]
             : []),
         ...(access.canDownload
-            ? [{ id: "download", label: "Download the newest", note: `The dump of ${when}`, icon: Download, onSelect: () => handlers.onDownload(entry), disabled: handlers.downloading, tone: "neutral" as const }]
+            ? [{ id: "download", label: t("adapter.downloadTheNewest"), note: t("adapter.theDumpOf", { when }), icon: Download, onSelect: () => handlers.onDownload(entry), disabled: handlers.downloading, tone: "neutral" as const }]
             : []),
     ];
 }
 
 /** The muted line at the foot of the menu, which says where the rest went. */
-export function providerKeepsNote(terms: Pick<SharedServerTerms, "providerName">): string {
-    return `${terms.providerName} runs the server. Edit, test and delete stay with them.`;
+export function providerKeepsNote(terms: Pick<SharedServerTerms, "providerName">, t = english): string {
+    return t("adapter.runsTheServerEditTestAnd", { providerName: terms.providerName });
 }

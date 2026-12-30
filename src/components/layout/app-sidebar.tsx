@@ -1,5 +1,6 @@
 "use client"
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -55,11 +56,12 @@ interface NavItemsProps {
 
 /** The entries of one section, each a link that marks the page it leads to. */
 function NavItems({ items, pathname, onNavigate, onPick }: NavItemsProps) {
+    const t = useTranslations();
     return (
         <SidebarMenu>
             {items.map((item) => {
                 const isActive = isActiveRoute(pathname, item.href)
-                const page = onPick ? oneTenantPage(item.href) : null
+                const page = onPick ? oneTenantPage(item.href, t) : null
                 if (page && onPick) {
                     return (
                         <SidebarMenuItem key={item.href}>
@@ -86,6 +88,7 @@ function NavItems({ items, pathname, onNavigate, onPick }: NavItemsProps) {
 }
 
 export function AppSidebar({ permissions = [], isPlatformAdmin = false, currentVersion, instanceName, showQuickSetup = false, ownDatabases = true, groupName, tenants = [], activeTenantId = null, allTenants = false, tenantCount = 1, tenantAccess }: AppSidebarProps) {
+    const t = useTranslations();
     const pathname = usePathname()
     const { isMobile, setOpenMobile } = useSidebar()
 
@@ -95,7 +98,7 @@ export function AppSidebar({ permissions = [], isPlatformAdmin = false, currentV
     }
 
     const held = new Set(permissions)
-    const sections = navSections({ tenantCount, isPlatformAdmin, allTenants, showQuickSetup, ownDatabases }, (permission) => held.has(permission))
+    const sections = navSections({ tenantCount, isPlatformAdmin, allTenants, showQuickSetup, ownDatabases }, (permission) => held.has(permission), t)
     // What belongs to one tenant, like the Vault, asks for the tenant right here in All tenants, like New does.
     const [picking, setPicking] = useState<OneTenantPage | null>(null)
     const [pickOpen, setPickOpen] = useState(false)

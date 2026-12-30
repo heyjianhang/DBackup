@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Check, CircleX, HardDrive, Info, SquareTerminal, TriangleAlert } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { stageLabel } from "@/lib/core/logs";
@@ -37,11 +38,12 @@ export function visibleLines(lines: RunLine[]): RunLine[] {
 }
 
 function LevelIcon({ line }: { line: RunLine }) {
+    const t = useTranslations();
     const className = "mt-0.5 size-3.5 shrink-0";
-    if (line.level === "error") return <CircleX className={cn(className, "text-destructive")} aria-label="Error" />;
-    if (line.level === "warning") return <TriangleAlert className={cn(className, "text-warning")} aria-label="Warning" />;
-    if (line.level === "success") return <Check className={cn(className, "text-success")} aria-label="Done" />;
-    if (line.type === "command") return <SquareTerminal className={cn(className, "text-muted-foreground")} aria-label="Command" />;
+    if (line.level === "error") return <CircleX className={cn(className, "text-destructive")} aria-label={t("history.error")} />;
+    if (line.level === "warning") return <TriangleAlert className={cn(className, "text-warning")} aria-label={t("history.warning")} />;
+    if (line.level === "success") return <Check className={cn(className, "text-success")} aria-label={t("common.doneRunLogLines")} />;
+    if (line.type === "command") return <SquareTerminal className={cn(className, "text-muted-foreground")} aria-label={t("common.command")} />;
     if (line.type === "storage") return <HardDrive className={cn(className, "text-muted-foreground")} aria-hidden="true" />;
     return <Info className={cn(className, "text-muted-foreground")} aria-hidden="true" />;
 }
@@ -58,6 +60,7 @@ export function Mono({ children, tone }: { children: React.ReactNode; tone?: "er
 }
 
 export function LogLine({ line, marked = false }: { line: RunLine; marked?: boolean }) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const tint = marked ? "" : line.level === "error" ? "bg-destructive/5 shadow-[inset_3px_0_0_var(--destructive)]" : line.level === "warning" ? "bg-warning/5 shadow-[inset_3px_0_0_var(--warning)]" : "";
     const { source, text } = sourceOf(line.message);
@@ -75,7 +78,7 @@ export function LogLine({ line, marked = false }: { line: RunLine; marked?: bool
                 {command && <CommandBlock command={command} className="mt-1.5" />}
                 {line.details && !command && (
                     <details className="mt-1">
-                        <summary className="cursor-pointer text-xs text-muted-foreground">Show details</summary>
+                        <summary className="cursor-pointer text-xs text-muted-foreground">{t("common.showDetails")}</summary>
                         <ScrollArea className="mt-1 rounded-md bg-muted *:data-[slot=scroll-area-viewport]:max-h-60">
                             <pre className="p-2 font-mono text-xs whitespace-pre-wrap">{line.details}</pre>
                         </ScrollArea>
@@ -87,13 +90,14 @@ export function LogLine({ line, marked = false }: { line: RunLine; marked?: bool
 }
 
 export function GroupHead({ step, now }: { step: RunStep; now: number }) {
+    const t = useTranslations();
     const duration = step.state === "running" && step.startedAt ? now - Date.parse(step.startedAt) : step.durationMs;
     return (
         <div className="mt-2 flex items-center gap-2 px-3 py-2 text-sm font-semibold first:mt-0">
             <StepIcon state={step.state} className="size-3.5" />
-            {stageLabel(step.name)}
-            {duration !== null && <span className="font-normal text-muted-foreground tabular-nums">{formatDuration(Math.max(0, duration))}{step.state === "running" ? " so far" : ""}</span>}
-            {step.usualMs !== null && <span className="font-normal text-muted-foreground/70">· usual {formatDuration(step.usualMs)}</span>}
+            {t.schema(stageLabel(step.name))}
+            {duration !== null && <span className="font-normal text-muted-foreground tabular-nums">{formatDuration(Math.max(0, duration))}{step.state === "running" ? t("history.soFarRunLogLines") : ""}</span>}
+            {step.usualMs !== null && <span className="font-normal text-muted-foreground/70">{t("history.usualRunLogLines")} {formatDuration(step.usualMs)}</span>}
             <span className="h-px flex-1 bg-border" aria-hidden="true" />
             <ProblemBadges errors={step.errors} warnings={step.warnings} />
             {step.state === "running" && <LivePill />}
@@ -103,6 +107,7 @@ export function GroupHead({ step, now }: { step: RunStep; now: number }) {
 
 /** The lines of one problem, marked as one, with its title on top. */
 export function ProblemBlock({ problem, lines, focused, anchor }: { problem: RunProblem; lines: RunLine[]; focused: boolean; anchor: boolean }) {
+    const t = useTranslations();
     const error = problem.tone === "error";
     return (
         <div
@@ -116,7 +121,7 @@ export function ProblemBlock({ problem, lines, focused, anchor }: { problem: Run
             <p className={cn("flex items-center gap-2 px-3 pb-1 text-sm font-semibold", error ? "text-destructive" : "text-warning")}>
                 {error ? <CircleX className="size-3.5" aria-hidden="true" /> : <TriangleAlert className="size-3.5" aria-hidden="true" />}
                 {problem.title}
-                <span className="font-normal text-muted-foreground">{lines.length === 1 ? "the line of this problem" : `the ${lines.length} lines of this problem`}</span>
+                <span className="font-normal text-muted-foreground">{lines.length === 1 ? t("history.theLineOfThisProblem") : t("history.theLinesOfThisProblem", { count: lines.length })}</span>
             </p>
             {lines.map((line, index) => <LogLine key={`${line.at}-${index}`} line={line} marked />)}
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { Building2, Loader2 } from "lucide-react";
 import { tenantInitials, isHomeTenant } from "@/components/layout/tenant-switch";
@@ -43,11 +44,12 @@ interface TenantPickListProps {
 
 /** The tenants with a search, for picking the one a page or a new record belongs to. */
 export function TenantPickList({ tenants, onPick, busyId = null, className }: TenantPickListProps) {
+    const t = useTranslations();
     return (
         <Command className={cn("bg-transparent", className)}>
-            <CommandInput placeholder="Find a tenant" />
+            <CommandInput placeholder={t("common.findATenant")} />
             <CommandList scrollClassName="*:data-[slot=scroll-area-viewport]:max-h-80">
-                <CommandEmpty className="px-4 py-6 text-center text-sm text-muted-foreground">No tenant matches.</CommandEmpty>
+                <CommandEmpty className="px-4 py-6 text-center text-sm text-muted-foreground">{t("common.noTenantMatches")}</CommandEmpty>
                 <CommandGroup>
                     {tenants.map((tenant) => (
                         <CommandItem
@@ -59,8 +61,8 @@ export function TenantPickList({ tenants, onPick, busyId = null, className }: Te
                         >
                             <TenantTileMark name={tenant.name} logo={tenant.logo} />
                             <span className="min-w-0 flex-1 truncate font-medium">{tenant.name}</span>
-                            {isHomeTenant(tenant.id) && <span className="shrink-0 text-xs text-muted-foreground">Home</span>}
-                            {busyId === tenant.id && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Opening" />}
+                            {isHomeTenant(tenant.id) && <span className="shrink-0 text-xs text-muted-foreground">{t("common.home")}</span>}
+                            {busyId === tenant.id && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t("tenant.opening")} />}
                         </CommandItem>
                     ))}
                 </CommandGroup>
@@ -123,9 +125,10 @@ export function TenantPickDialog({ open, onOpenChange, title, description, href,
  * that its entry in the sidebar opens too.
  */
 export function PickTenantPage({ href }: { href: string }) {
-    const page = oneTenantPage(href);
-    const title = page?.title ?? "This page";
-    const description = page?.description ?? "It belongs to one tenant, pick the one to open.";
+    const t = useTranslations();
+    const page = oneTenantPage(href, t);
+    const title = page?.title ?? t("tenant.thisPage");
+    const description = page?.description ?? t("tenant.itBelongsToOneTenantPick");
     const [open, setOpen] = useState(true);
 
     return (
@@ -136,7 +139,7 @@ export function PickTenantPage({ href }: { href: string }) {
                 actions={
                     <Button tone="pick" onClick={() => setOpen(true)}>
                         <Building2 />
-                        Pick a tenant
+                        {t("common.pickATenant")}
                     </Button>
                 }
             >

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import type { AdapterDefinition } from "@/lib/adapters/definitions";
 import { ConfigField, ConfigSwitches, HostPortFields, LoginField, NameField, isBooleanSchema } from "./connection-form-fields";
 import type { SectionId } from "./connection-form-layout";
@@ -8,64 +10,66 @@ import { notificationReachKeys } from "./notification-form-layout";
 import type { ConnectionSectionProps } from "./use-connection-form";
 
 /** Names that read better than the ones made from the keys. */
-const LABELS: Record<string, string> = {
-    secure: "Security",
-    contentType: "Content type",
-    serverUrl: "Server URL",
-    chatId: "Chat ID",
-    messageThreadId: "Thread ID",
-    accountSid: "Account SID",
-    username: "Display name",
-    avatarUrl: "Avatar URL",
-    iconEmoji: "Icon emoji",
-    customHeaders: "Extra headers",
-    payloadTemplate: "Payload template",
-    parseMode: "Parse mode",
-    userKey: "User key",
-    failurePriority: "Failure priority",
-    retry: "Retry (seconds)",
-    expire: "Expire (seconds)",
-};
+const localizedLabels = localized<Record<string, string>>((t) => ({
+    secure: t("common.security"),
+    contentType: t("adapter.contentType"),
+    serverUrl: t("adapter.serverURL"),
+    chatId: t("adapter.chatID"),
+    messageThreadId: t("adapter.threadID"),
+    accountSid: t("adapter.accountSID"),
+    username: t("adapter.displayName"),
+    avatarUrl: t("adapter.avatarURL"),
+    iconEmoji: t("adapter.iconEmoji"),
+    customHeaders: t("adapter.extraHeaders"),
+    payloadTemplate: t("adapter.payloadTemplate"),
+    parseMode: t("adapter.parseMode"),
+    userKey: t("adapter.userKey"),
+    failurePriority: t("adapter.failurePriority"),
+    retry: t("adapter.retrySeconds"),
+    expire: t("adapter.expireSeconds"),
+}));
 
-const DESCRIPTIONS: Record<string, string> = {
-    secure: "STARTTLS on port 587 suits most servers, SSL/TLS goes with port 465.",
+const localizedDescriptions = localized<Record<string, string>>((t) => ({
+    secure: t("adapter.sTARTTLSOnPort587SuitsMost"),
     method: "",
-    userKey: "Your user key or the key of a delivery group, from pushover.net.",
-    device: "Leave empty to reach every device of the user.",
-    failurePriority: "Emergency repeats the alert until someone acknowledges it in the app.",
-    retry: "How often an emergency alert repeats, at least every 30 seconds.",
-    expire: "When an emergency alert stops repeating, at most after 10800 seconds.",
-};
+    userKey: t("adapter.yourUserKeyOrTheKey"),
+    device: t("adapter.leaveEmptyToReachEveryDevice"),
+    failurePriority: t("adapter.emergencyRepeatsTheAlertUntilSomeone"),
+    retry: t("adapter.howOftenAnEmergencyAlertRepeats"),
+    expire: t("adapter.whenAnEmergencyAlertStopsRepeating"),
+}));
 
-const SWITCHES: Record<string, { title: string; description: string }> = {
-    disableNotification: { title: "Send silently", description: "Telegram delivers the message without a sound." },
-};
+const localizedSwitches = localized<Record<string, { title: string; description: string }>>((t) => ({
+    disableNotification: { title: t("adapter.sendSilently"), description: t("adapter.telegramDeliversTheMessageWithoutA") },
+}));
 
 /** The login of each channel under the name its service gives it. */
-const LOGIN_LABELS: Record<string, string> = {
-    gotify: "App token",
-    ntfy: "Access token",
-    pushover: "API token",
-    telegram: "Bot token",
-    "twilio-sms": "Auth token",
-    email: "SMTP login",
-};
+const localizedLoginLabels = localized<Record<string, string>>((t) => ({
+    gotify: t("adapter.appToken"),
+    ntfy: t("adapter.accessToken"),
+    pushover: t("common.aPIToken"),
+    telegram: t("adapter.botToken"),
+    "twilio-sms": t("adapter.authToken"),
+    email: t("common.sMTPLogin"),
+}));
 
 function Field({ adapter, fieldKey }: { adapter: AdapterDefinition; fieldKey: string }) {
-    return <ConfigField adapter={adapter} fieldKey={fieldKey} label={LABELS[fieldKey]} description={DESCRIPTIONS[fieldKey]} />;
+    const t = useTranslations();
+    return <ConfigField adapter={adapter} fieldKey={fieldKey} label={localizedLabels(t)[fieldKey]} description={localizedDescriptions(t)[fieldKey]} />;
 }
 
 function ConnectionPart(props: ConnectionSectionProps) {
+    const t = useTranslations();
     const { adapter } = props;
     const keys = notificationReachKeys(adapter);
     const webhook = adapter.credentials?.primary === "WEBHOOK";
 
     return (
         <>
-            <NameField placeholder="Ops channel" />
+            <NameField placeholder={t("adapter.opsChannel")} />
             {keys.map((key) => {
                 if (key === "port" && keys.includes("host")) return null;
-                if (key === "host" && keys.includes("port")) return <HostPortFields key={key} adapter={adapter} hostKey="host" portKey="port" hostLabel="SMTP host" />;
+                if (key === "host" && keys.includes("port")) return <HostPortFields key={key} adapter={adapter} hostKey="host" portKey="port" hostLabel={t("adapter.sMTPHost")} />;
                 return <Field key={key} adapter={adapter} fieldKey={key} />;
             })}
             <LoginField
@@ -73,13 +77,14 @@ function ConnectionPart(props: ConnectionSectionProps) {
                 slot="primary"
                 value={props.primaryCredentialId}
                 onChange={props.onPrimaryChange}
-                label={webhook ? "Webhook" : LOGIN_LABELS[adapter.id]}
+                label={webhook ? "Webhook" : localizedLoginLabels(t)[adapter.id]}
             />
         </>
     );
 }
 
 function MessagePart({ adapter, keys }: { adapter: AdapterDefinition; keys: string[] }) {
+    const t = useTranslations();
     const shape = adapter.configSchema.shape as Record<string, unknown>;
     return (
         <>
@@ -87,7 +92,7 @@ function MessagePart({ adapter, keys }: { adapter: AdapterDefinition; keys: stri
                 // Email takes several recipients, each checked as it is added.
                 adapter.id === "email" && key === "to" ? <EmailTagField key={key} /> : <Field key={key} adapter={adapter} fieldKey={key} />
             )}
-            <ConfigSwitches adapter={adapter} keys={keys} copy={SWITCHES} />
+            <ConfigSwitches adapter={adapter} keys={keys} copy={localizedSwitches(t)} />
         </>
     );
 }

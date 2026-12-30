@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bell, Database, FolderTree, HardDrive, Lock, Plus, type LucideIcon } from "lucide-react";
@@ -38,28 +40,28 @@ export const CONNECTION_TABS = {
 export type ConnectionTab = typeof CONNECTION_TABS[keyof typeof CONNECTION_TABS];
 
 // One name per list, the one its strip, the pickers and the search use too.
-const TAB_NAMES: Record<ConnectionTab, string> = {
-    [CONNECTION_TABS.DATABASES]: "Databases",
-    [CONNECTION_TABS.DIRECTORY_SOURCES]: "Directory sources",
-    [CONNECTION_TABS.DESTINATIONS]: "Destinations",
-    [CONNECTION_TABS.NOTIFICATIONS]: "Channels",
-};
+const localizedTabNames = localized<Record<ConnectionTab, string>>((t) => ({
+    [CONNECTION_TABS.DATABASES]: t("common.databases"),
+    [CONNECTION_TABS.DIRECTORY_SOURCES]: t("common.directorySources"),
+    [CONNECTION_TABS.DESTINATIONS]: t("jobs.destinations"),
+    [CONNECTION_TABS.NOTIFICATIONS]: t("common.channels"),
+}));
 
 /** What the pick of a tenant says before a new connection in All tenants. */
-const NEW_PICK_NOTES: Record<ConnectionTab, string> = {
-    [CONNECTION_TABS.DATABASES]: "A database belongs to one tenant, pick the one it is added to.",
-    [CONNECTION_TABS.DIRECTORY_SOURCES]: "A directory source belongs to one tenant, pick the one it is added to.",
-    [CONNECTION_TABS.DESTINATIONS]: "A destination belongs to one tenant, pick the one it is added to.",
-    [CONNECTION_TABS.NOTIFICATIONS]: "A channel belongs to one tenant, pick the one it is added to.",
-};
+const localizedNewPickNotes = localized<Record<ConnectionTab, string>>((t) => ({
+    [CONNECTION_TABS.DATABASES]: t("adapter.aDatabaseBelongsToOneTenant"),
+    [CONNECTION_TABS.DIRECTORY_SOURCES]: t("adapter.aDirectorySourceBelongsToOne"),
+    [CONNECTION_TABS.DESTINATIONS]: t("adapter.aDestinationBelongsToOneTenant"),
+    [CONNECTION_TABS.NOTIFICATIONS]: t("adapter.aChannelBelongsToOneTenant"),
+}));
 
 /** The New button of each list, which names what it adds like on every other page. */
-const NEW_LABELS: Record<ConnectionTab, string> = {
-    [CONNECTION_TABS.DATABASES]: "New database",
-    [CONNECTION_TABS.DIRECTORY_SOURCES]: "New directory source",
-    [CONNECTION_TABS.DESTINATIONS]: "New destination",
-    [CONNECTION_TABS.NOTIFICATIONS]: "New channel",
-};
+const localizedNewLabels = localized<Record<ConnectionTab, string>>((t) => ({
+    [CONNECTION_TABS.DATABASES]: t("adapter.newDatabase"),
+    [CONNECTION_TABS.DIRECTORY_SOURCES]: t("adapter.newDirectorySource"),
+    [CONNECTION_TABS.DESTINATIONS]: t("common.newDestination"),
+    [CONNECTION_TABS.NOTIFICATIONS]: t("common.newChannel"),
+}));
 
 interface ConnectionsTabsProps {
     permissions: string[];
@@ -88,6 +90,7 @@ const TAB_ICONS: Record<ConnectionTab, LucideIcon> = {
 };
 
 export function ConnectionsTabs({ permissions, attention, layouts, initialView }: ConnectionsTabsProps) {
+    const t = useTranslations();
     const router = useRouter();
     const searchParams = useSearchParams();
     const [view, setView] = useState<ListViewMode>(listView(initialView));
@@ -102,9 +105,9 @@ export function ConnectionsTabs({ permissions, attention, layouts, initialView }
             .then((result) => result.success)
             .catch(() => false)
             .then((saved) => {
-                if (!saved) toast.error("Your view could not be saved.");
+                if (!saved) toast.error(t("common.yourViewCouldNotBeSaved"));
             });
-    }, []);
+    }, [t]);
     // The Add button sits beside the tabs, the dialog it opens belongs to the active list.
     const managers = useRef<Partial<Record<ConnectionTab, AdapterManagerHandle | null>>>({});
 
@@ -155,8 +158,8 @@ export function ConnectionsTabs({ permissions, attention, layouts, initialView }
     }, [active]);
     const newConnection = useNewInTenant({
         canCreate: active ? canAdd(active) : false,
-        title: active ? NEW_LABELS[active] : "New connection",
-        description: active ? NEW_PICK_NOTES[active] : "",
+        title: active ? localizedNewLabels(t)[active] : t("adapter.newConnection"),
+        description: active ? localizedNewPickNotes(t)[active] : "",
         href: `/dashboard/connections?tab=${active}&new=1`,
         onCreate: openCreate,
     });
@@ -182,10 +185,10 @@ export function ConnectionsTabs({ permissions, attention, layouts, initialView }
         <Tabs value={active} onValueChange={onTabChange} className="w-full gap-4 md:gap-0">
             <PageHead>
                 <PageTabs
-                    tabs={visible.map((tab) => ({ value: tab, label: TAB_NAMES[tab], icon: TAB_ICONS[tab], attention: attentionOf(tab, attention) }))}
+                    tabs={visible.map((tab) => ({ value: tab, label: localizedTabNames(t)[tab], icon: TAB_ICONS[tab], attention: attentionOf(tab, attention) }))}
                     value={active}
                     onValueChange={onTabChange}
-                    label="Connection list"
+                    label={t("adapter.connectionList")}
                 />
                 <div className="ml-auto flex shrink-0 items-center gap-2 self-start md:self-auto">
                     {/* Hidden by CSS rather than by the measured screen, so it never pops in after loading. */}
@@ -193,9 +196,9 @@ export function ConnectionsTabs({ permissions, attention, layouts, initialView }
                         <ViewSwitch value={view} onChange={changeView} />
                     </div>
                     {newConnection.available && (
-                        <Button tone="create" onClick={newConnection.start} aria-label={NEW_LABELS[active]}>
+                        <Button tone="create" onClick={newConnection.start} aria-label={localizedNewLabels(t)[active]}>
                             <Plus />
-                            <span className="hidden sm:inline">{NEW_LABELS[active]}</span>
+                            <span className="hidden sm:inline">{localizedNewLabels(t)[active]}</span>
                         </Button>
                     )}
                     {!allTenants && active && canManage[active] && !mayAdd[active] && (
@@ -203,13 +206,13 @@ export function ConnectionsTabs({ permissions, attention, layouts, initialView }
                             <TooltipTrigger asChild>
                                 <span tabIndex={0} className="inline-flex h-9 items-center gap-2 rounded-md border border-dashed px-3 text-sm text-muted-foreground">
                                     <Lock className="size-4" aria-hidden="true" />
-                                    <span className="hidden sm:inline">{TAB_NAMES[active]} come from {platformName ?? "the platform"}</span>
+                                    <span className="hidden sm:inline">{localizedTabNames(t)[active]} {t("adapter.comeFrom")} {platformName ?? t("common.thePlatform")}</span>
                                 </span>
                             </TooltipTrigger>
                             <TooltipContent className="max-w-72">
-                                <p className="font-medium">Set by {platformName ?? "the platform"}</p>
+                                <p className="font-medium">{t("common.setBy")} {platformName ?? t("common.thePlatform")}</p>
                                 <p className="text-muted-foreground">
-                                    This tenant adds no {TAB_NAMES[active].toLowerCase()} of its own. Its jobs pick from the ones other tenants share with it.
+                                    {t("adapter.thisTenantAddsNo")} {localizedTabNames(t)[active].toLowerCase()} {t("adapter.ofItsOwnItsJobsPick")}
                                 </p>
                             </TooltipContent>
                         </Tooltip>

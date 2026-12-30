@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import { CalendarClock, TriangleAlert } from "lucide-react";
 import { kindNames } from "@/components/adapter/connection-columns";
@@ -22,18 +24,20 @@ export function JobChip({ name }: { name: string }) {
 
 /** A database that no enabled job backs up. */
 export function NoJobChip() {
+    const t = useTranslations();
     return (
         <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-dashed border-warning/70 px-1.5 py-0.5 text-xs font-medium text-warning">
             <TriangleAlert className="size-3" aria-hidden="true" />
-            In no job
+            {t("explorer.inNoJob")}
         </span>
     );
 }
 
 /** The jobs that back up a database, the first two by name and the rest counted. */
 export function JobsCell({ jobIds, jobsById }: { jobIds: string[]; jobsById: Map<string, ExplorerDbJob> }) {
+    const t = useTranslations();
     if (jobIds.length === 0) return <NoJobChip />;
-    const names = jobIds.map((id) => jobsById.get(id)?.name ?? "Unknown job");
+    const names = jobIds.map((id) => jobsById.get(id)?.name ?? t("explorer.unknownJob"));
     return (
         <span className="flex min-w-0 flex-wrap items-center gap-1">
             {names.slice(0, 2).map((name) => <JobChip key={name} name={name} />)}
@@ -43,15 +47,15 @@ export function JobsCell({ jobIds, jobsById }: { jobIds: string[]; jobsById: Map
 }
 
 /** What an entry is beside its name: the engine, and for an instance how many of its databases hold keys. */
-export function subOf(database: ExplorerDatabase, server: ExplorerServer | undefined): string {
+export function subOf(database: ExplorerDatabase, server: ExplorerServer | undefined, t = english): string {
     if (database.kind === "database") return engineOf(server);
     const total = database.logical.length + database.emptyLogical;
-    return `${engineOf(server)} · ${database.logical.length} of ${total} databases hold keys`;
+    return t("explorer.ofDatabasesHoldKeys", { engineOf: engineOf(server), count: database.logical.length, total });
 }
 
 /** The tables of a database, or the keys of an instance. */
-export function holdsOf(database: ExplorerDatabase): string {
-    if (database.kind === "instance") return `${compactCount(database.keyCount ?? 0)} keys`;
+export function holdsOf(database: ExplorerDatabase, t = english): string {
+    if (database.kind === "instance") return t("common.keysDatabaseColumns", { compactCount: compactCount(database.keyCount ?? 0) });
     return database.tableCount === null ? "-" : database.tableCount.toLocaleString();
 }
 
@@ -73,14 +77,14 @@ interface ColumnsInput {
 }
 
 /** The columns of the list of databases, with four only for the filters. */
-export function databaseColumns({ serversById, jobsById, coverage, biggest, renderActions }: ColumnsInput): ColumnDef<ExplorerDatabase>[] {
+export function databaseColumns({ serversById, jobsById, coverage, biggest, renderActions }: ColumnsInput, t = english): ColumnDef<ExplorerDatabase>[] {
     const jobsOf = (database: ExplorerDatabase) => (database.jobIds.length > 0 ? database.jobIds : ["none"]);
     const stateOf = (database: ExplorerDatabase) => statesOf(database, serversById.get(database.serverId), coverage);
     const columns: ColumnDef<ExplorerDatabase>[] = [
         {
             id: "database",
             accessorFn: (database) => database.name,
-            header: "Database",
+            header: t("common.database"),
             cell: ({ row }) => {
                 const server = serversById.get(row.original.serverId);
                 return (
@@ -95,7 +99,7 @@ export function databaseColumns({ serversById, jobsById, coverage, biggest, rend
                             >
                                 {row.original.name}
                             </RecordLink>
-                            <p className="truncate text-xs text-muted-foreground">{subOf(row.original, server)}</p>
+                            <p className="truncate text-xs text-muted-foreground">{subOf(row.original, server, t)}</p>
                         </div>
                     </div>
                 );
@@ -104,14 +108,14 @@ export function databaseColumns({ serversById, jobsById, coverage, biggest, rend
         {
             id: "serverName",
             accessorFn: (database) => serversById.get(database.serverId)?.name ?? "",
-            header: "Server",
+            header: t("common.server"),
             cell: ({ row }) => {
                 const server = serversById.get(row.original.serverId);
                 return (
                     <div className="flex min-w-0 items-center gap-2 text-sm">
                         <span className="truncate">{server?.name}</span>
                         {server && server.status !== "ONLINE" && (
-                            <span className={cn("size-1.5 shrink-0 rounded-full", server.status === "OFFLINE" ? "bg-destructive" : "bg-warning")} title={server.status === "OFFLINE" ? "Offline" : "Missed its last check"} />
+                            <span className={cn("size-1.5 shrink-0 rounded-full", server.status === "OFFLINE" ? "bg-destructive" : "bg-warning")} title={server.status === "OFFLINE" ? t("common.offline") : t("common.missedItsLastCheck")} />
                         )}
                     </div>
                 );
@@ -120,11 +124,11 @@ export function databaseColumns({ serversById, jobsById, coverage, biggest, rend
         {
             id: "size",
             accessorFn: (database) => database.sizeInBytes ?? -1,
-            header: "Size",
+            header: t("history.size"),
             cell: ({ row }) => {
                 const size = row.original.sizeInBytes;
                 if (size === null) {
-                    const why = row.original.kind === "instance" ? "The server tells no size of its databases" : "The server does not tell the size to this login";
+                    const why = row.original.kind === "instance" ? t("explorer.theServerTellsNoSizeOf") : t("explorer.theServerDoesNotTellThe");
                     return <span className="text-sm text-muted-foreground" title={why}>-</span>;
                 }
                 return (
@@ -140,10 +144,10 @@ export function databaseColumns({ serversById, jobsById, coverage, biggest, rend
         {
             id: "tables",
             accessorFn: (database) => database.tableCount ?? -1,
-            header: () => <div className="text-right">Tables</div>,
+            header: () => <div className="text-right">{t("common.tables")}</div>,
             cell: ({ row }) => (
                 <div className={cn("text-right text-sm whitespace-nowrap tabular-nums", row.original.tableCount === null && row.original.kind === "database" && "text-muted-foreground")}>
-                    {holdsOf(row.original)}
+                    {holdsOf(row.original, t)}
                 </div>
             ),
         },
@@ -153,22 +157,22 @@ export function databaseColumns({ serversById, jobsById, coverage, biggest, rend
         columns.push(
             {
                 id: "jobs",
-                header: "Backed up by",
+                header: t("explorer.backedUpBy"),
                 enableSorting: false,
                 cell: ({ row }) => <JobsCell jobIds={row.original.jobIds} jobsById={jobsById} />,
             },
             {
                 id: "last",
                 accessorFn: (database) => (database.lastBackup ? Date.parse(database.lastBackup.at) : 0),
-                header: "Last backup",
+                header: t("common.lastBackup"),
                 cell: ({ row }) => {
                     const last = row.original.lastBackup;
-                    if (!last) return <span className="text-sm text-muted-foreground">{row.original.jobIds.length > 0 ? "Not yet" : "Never"}</span>;
+                    if (!last) return <span className="text-sm text-muted-foreground">{row.original.jobIds.length > 0 ? t("explorer.notYet") : t("common.never")}</span>;
                     return (
                         <div className="min-w-0 text-sm">
                             <RelativeTime date={last.at} className="whitespace-nowrap" />
                             <p className="truncate text-xs text-muted-foreground">
-                                {jobsById.get(last.jobId)?.name ?? "A deleted job"}
+                                {jobsById.get(last.jobId)?.name ?? t("common.aDeletedJob")}
                                 {last.size !== null && ` · ${formatBytes(last.size)}`}
                             </p>
                         </div>

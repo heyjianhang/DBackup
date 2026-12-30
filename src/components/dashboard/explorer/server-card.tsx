@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { kindNames } from "@/components/adapter/connection-columns";
 import { DestinationTile } from "@/components/dashboard/storage/explorer/explorer-cells";
 import { count } from "@/components/dashboard/storage/explorer/explorer-format";
@@ -23,6 +24,7 @@ interface ServerCardProps {
 
 /** A server on a phone, which has no room for the table. The whole card opens its page. */
 export function ServerCard({ row, coverage, backups, href, actions, tenantName = null }: ServerCardProps) {
+    const t = useTranslations();
     const { server, summary } = row;
     const kept = summary?.keptBackups ?? 0;
     return (
@@ -45,10 +47,10 @@ export function ServerCard({ row, coverage, backups, href, actions, tenantName =
             </div>
             <div className="mt-3 flex items-end justify-between gap-3">
                 {/* Without the share in a job the bare number would say nothing on its own. */}
-                {coverage || row.instance ? <DatabasesCell row={row} coverage={coverage} /> : <span className="text-sm">{count(row.databases.length, "database")}</span>}
+                {coverage || row.instance ? <DatabasesCell row={row} coverage={coverage} /> : <span className="text-sm">{count(row.databases.length, "database", undefined, t)}</span>}
                 <div className="shrink-0 text-right">
                     {row.size !== null && <p className="text-sm tabular-nums">{formatBytes(row.size)}</p>}
-                    {backups && <p className="text-xs text-muted-foreground tabular-nums">{kept > 0 ? `${kept.toLocaleString()} kept` : "none kept"}</p>}
+                    {backups && <p className="text-xs text-muted-foreground tabular-nums">{kept > 0 ? t("common.kept", { kept: kept.toLocaleString() }) : t("explorer.noneKept")}</p>}
                 </div>
             </div>
         </div>

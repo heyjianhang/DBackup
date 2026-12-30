@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Lock, TriangleAlert } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
-import { CREDENTIAL_TYPE_INFO, CREDENTIAL_TYPE_ORDER } from "@/components/settings/credential-types";
+import { localizedCredentialTypeInfo, CREDENTIAL_TYPE_ORDER } from "@/components/settings/credential-types";
 import type { DataTableFilterableColumn } from "@/components/ui/data-table";
 import { DateDisplay } from "@/components/utils/date-display";
 import { cn } from "@/lib/utils";
@@ -14,15 +16,16 @@ import { ConnectionStack, TypeTile } from "./vault-cells";
 const usersOf = (profile: VaultCredential) => [...new Set(profile.usedBy.map((use) => use.id))];
 
 /** The headings of the Used by filter, in the order of the tabs of the Connections page. */
-const GROUPS: Record<VaultConnectionRole, { label: string; order: number }> = {
-    database: { label: "Databases", order: 0 },
-    source: { label: "Directory sources", order: 1 },
-    destination: { label: "Destinations", order: 2 },
-    notification: { label: "Notification channels", order: 3 },
-};
+const localizedGroups = localized<Record<VaultConnectionRole, { label: string; order: number }>>((t) => ({
+    database: { label: t("common.databases"), order: 0 },
+    source: { label: t("common.directorySources"), order: 1 },
+    destination: { label: t("jobs.destinations"), order: 2 },
+    notification: { label: t("common.notificationChannels"), order: 3 },
+}));
 
 /** Tile, name and what the profile is for, the button in it opens the details for keyboards. */
 function ProfileCell({ profile, compact, onOpen }: { profile: VaultCredential; compact: boolean; onOpen: (profile: VaultCredential) => void }) {
+    const t = useTranslations();
     return (
         <div className="flex min-w-0 items-center gap-3">
             <TypeTile type={profile.type} size={compact ? "sm" : "md"} />
@@ -35,7 +38,7 @@ function ProfileCell({ profile, compact, onOpen }: { profile: VaultCredential; c
                 >
                     {profile.name}
                 </button>
-                <div className="min-w-0 truncate text-xs text-muted-foreground">{profile.description || CREDENTIAL_TYPE_INFO[profile.type].title}</div>
+                <div className="min-w-0 truncate text-xs text-muted-foreground">{profile.description || localizedCredentialTypeInfo(t)[profile.type].title}</div>
             </div>
         </div>
     );
@@ -58,23 +61,23 @@ interface ColumnOptions {
 }
 
 /** The columns of the credential profiles. Name and actions stay put, the rest can move and hide. */
-export function credentialColumns({ onOpen, renderActions }: ColumnOptions): ColumnDef<VaultCredential>[] {
+export function credentialColumns({ onOpen, renderActions }: ColumnOptions, t = english): ColumnDef<VaultCredential>[] {
     return [
         {
             accessorKey: "name",
-            header: "Profile",
+            header: t("common.profile"),
             meta: { pin: "start" },
             cell: ({ row, table }) => <ProfileCell profile={row.original} compact={table.options.meta?.density === "compact"} onOpen={onOpen} />,
         },
         {
             accessorKey: "type",
-            header: "Type",
+            header: t("common.type"),
             filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
-            cell: ({ row }) => <span className="text-sm whitespace-nowrap">{CREDENTIAL_TYPE_INFO[row.original.type].title}</span>,
+            cell: ({ row }) => <span className="text-sm whitespace-nowrap">{localizedCredentialTypeInfo(t)[row.original.type].title}</span>,
         },
         {
             id: "usedBy",
-            header: "Used by",
+            header: t("common.usedByConnectionColumns"),
             // A profile counts once for each connection in the numbers of the filter, not as one list.
             accessorFn: usersOf,
             getUniqueValues: usersOf,
@@ -83,32 +86,32 @@ export function credentialColumns({ onOpen, renderActions }: ColumnOptions): Col
         },
         {
             id: "holds",
-            header: "Stored",
+            header: t("common.stored"),
             cell: ({ row }) => <div className="max-w-64"><HoldsCell profile={row.original} /></div>,
         },
         {
             id: "changed",
-            header: "Changed",
+            header: t("common.changedGroupColumns"),
             cell: ({ row }) => <RelativeTime date={row.original.updatedAt} className="text-sm whitespace-nowrap text-muted-foreground" />,
         },
         {
             id: "created",
-            header: "Created",
+            header: t("common.createdExcludeColumns"),
             meta: { defaultHidden: true },
             cell: ({ row }) => <span className="text-sm whitespace-nowrap"><DateDisplay date={row.original.createdAt} format="P" /></span>,
         },
         {
             id: "revealed",
-            header: "Revealed",
+            header: t("vault.revealed"),
             meta: { defaultHidden: true },
             cell: ({ row }) => row.original.revealed
                 ? <RelativeTime date={row.original.revealed.at} className="text-sm whitespace-nowrap" />
-                : <span className="text-sm text-muted-foreground">Not lately</span>,
+                : <span className="text-sm text-muted-foreground">{t("vault.notLately")}</span>,
         },
         {
             id: "actions",
-            header: () => <span className="sr-only">Actions</span>,
-            meta: { pin: "end", label: "Actions" },
+            header: () => <span className="sr-only">{t("common.actions")}</span>,
+            meta: { pin: "end", label: t("common.actions") },
             enableHiding: false,
             cell: ({ row }) => <div className="flex justify-end">{renderActions(row.original)}</div>,
         },
@@ -116,31 +119,31 @@ export function credentialColumns({ onOpen, renderActions }: ColumnOptions): Col
 }
 
 /** The Type and Used by filters, with only the values some profile has. */
-export function credentialFilters(profiles: VaultCredential[]): DataTableFilterableColumn<VaultCredential>[] {
-    const shared = { note: "The numbers count the profiles", unavailableLabel: "No profiles with the other filters" };
+export function credentialFilters(profiles: VaultCredential[], t = english): DataTableFilterableColumn<VaultCredential>[] {
+    const shared = { note: t("vault.theNumbersCountTheProfiles"), unavailableLabel: t("vault.noProfilesWithTheOtherFilters") };
     const types = CREDENTIAL_TYPE_ORDER.filter((type) => profiles.some((profile) => profile.type === type));
     const connections = new Map(profiles.flatMap((profile) => profile.usedBy.map((use) => [use.id, use] as const)));
     return [
         {
             id: "type",
-            title: "Type",
+            title: t("common.type"),
             ...shared,
             options: types.map((type) => {
-                const Icon = CREDENTIAL_TYPE_INFO[type].icon;
-                return { value: type, label: CREDENTIAL_TYPE_INFO[type].title, lead: <Icon className="size-4 shrink-0 text-muted-foreground" /> };
+                const Icon = localizedCredentialTypeInfo(t)[type].icon;
+                return { value: type, label: localizedCredentialTypeInfo(t)[type].title, lead: <Icon className="size-4 shrink-0 text-muted-foreground" /> };
             }),
         },
         {
             id: "usedBy",
-            title: "Used by",
+            title: t("common.usedByConnectionColumns"),
             ...shared,
             contentClassName: "w-72",
             options: [...connections.values()]
-                .sort((a, b) => GROUPS[a.role].order - GROUPS[b.role].order || a.name.localeCompare(b.name))
+                .sort((a, b) => localizedGroups(t)[a.role].order - localizedGroups(t)[b.role].order || a.name.localeCompare(b.name))
                 .map((connection) => ({
                     value: connection.id,
                     label: connection.name,
-                    group: GROUPS[connection.role].label,
+                    group: localizedGroups(t)[connection.role].label,
                     lead: <AdapterIcon adapterId={connection.adapterId} className="size-4 shrink-0" />,
                 })),
         },

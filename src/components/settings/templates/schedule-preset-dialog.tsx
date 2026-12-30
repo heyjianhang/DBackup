@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { CalendarClock, Loader2, Pencil } from "lucide-react";
 import type { SchedulePreset } from "@prisma/client";
@@ -31,6 +32,7 @@ interface PresetFormProps {
 
 /** The content of the dialog, mounted on every open, so it always starts from the saved preset. */
 function PresetForm({ preset, jobId, onSuccess }: PresetFormProps) {
+    const t = useTranslations();
     const [name, setName] = useState(preset?.name ?? "");
     const [description, setDescription] = useState(preset?.description ?? "");
     const [schedule, setSchedule] = useState(preset?.schedule ?? DEFAULT_SCHEDULE);
@@ -53,26 +55,26 @@ function PresetForm({ preset, jobId, onSuccess }: PresetFormProps) {
         const res = preset ? await updateSchedulePreset(preset.id, input) : await createSchedulePreset(input);
         setIsSaving(false);
         if (res.success && res.data) {
-            toast.success(preset ? "Schedule preset updated" : "Schedule preset created");
+            toast.success(preset ? t("settings.schedulePresetUpdated") : t("settings.schedulePresetCreated"));
             onSuccess(res.data);
         } else {
-            toast.error(res.error || "Failed to save schedule preset");
+            toast.error(res.error || t("settings.failedToSaveSchedulePreset"));
         }
     };
 
     return (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
             <DialogHead tone={tone} icon={preset ? Pencil : CalendarClock} className="px-5 py-4">
-                <DialogTitle className="text-base">{preset ? "Edit schedule preset" : "New schedule preset"}</DialogTitle>
+                <DialogTitle className="text-base">{preset ? t("settings.editSchedulePreset") : t("settings.newSchedulePreset")}</DialogTitle>
                 <DialogDescription className={cn(dialogNoteClass(tone), "truncate")}>
-                    {preset ? `${preset.name} · A change applies to every job that follows it` : "A schedule that jobs can follow"}
+                    {preset ? t("settings.aChangeAppliesToEveryJobSchedulePresetDialog", { name: preset.name }) : t("settings.aScheduleThatJobsCanFollow")}
                 </DialogDescription>
             </DialogHead>
 
             <ScrollArea className={BODY_SCROLL}>
                 <div className="space-y-5 p-5">
                     <div className="space-y-2">
-                        <Label htmlFor={nameId}>Name</Label>
+                        <Label htmlFor={nameId}>{t("common.name")}</Label>
                         <Input
                             id={nameId}
                             value={name}
@@ -80,29 +82,29 @@ function PresetForm({ preset, jobId, onSuccess }: PresetFormProps) {
                                 setName(event.target.value);
                                 setNameMissing(false);
                             }}
-                            placeholder="e.g. Daily at 3 AM"
+                            placeholder={t("settings.eGDailyAt3AM")}
                             autoComplete="off"
                             aria-invalid={nameMissing || undefined}
                             aria-describedby={nameMissing ? `${nameId}-message` : undefined}
                         />
                         {nameMissing && (
                             <p id={`${nameId}-message`} className="text-sm text-destructive">
-                                Give the preset a name.
+                                {t("settings.giveThePresetAName")}
                             </p>
                         )}
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor={descriptionId}>Description</Label>
+                        <Label htmlFor={descriptionId}>{t("common.description")}</Label>
                         <Input
                             id={descriptionId}
                             value={description}
                             onChange={(event) => setDescription(event.target.value)}
-                            placeholder="Optional, like which jobs it is meant for"
+                            placeholder={t("common.optionalLikeWhichJobsItIs")}
                             autoComplete="off"
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label>Schedule</Label>
+                        <Label>{t("job.schedule")}</Label>
                         <SchedulePicker value={schedule} onChange={setSchedule} presetId={preset?.id} jobId={jobId} subject="preset" />
                     </div>
                 </div>
@@ -110,11 +112,11 @@ function PresetForm({ preset, jobId, onSuccess }: PresetFormProps) {
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                 <DialogClose asChild>
-                    <Button type="button" variant="ghost">Cancel</Button>
+                    <Button type="button" variant="ghost">{t("common.cancel")}</Button>
                 </DialogClose>
                 <Button type="submit" disabled={isSaving}>
                     {isSaving && <Loader2 className="animate-spin" />}
-                    {preset ? "Save changes" : "Create preset"}
+                    {preset ? t("jobs.save") : t("settings.createPreset")}
                 </Button>
             </div>
         </form>

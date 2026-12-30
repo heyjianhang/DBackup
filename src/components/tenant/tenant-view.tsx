@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { createContext, useCallback, useContext, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -125,6 +126,7 @@ export function useMayOpenTenant(): (tenantId: string | null | undefined) => boo
  * history of the browser, for a link that only switches the tenant of the page it opened.
  */
 export function useOpenInTenant(): (tenantId: string, href: string, options?: { replace?: boolean }) => Promise<boolean> {
+    const t = useTranslations();
     const router = useRouter();
     const { allTenants, activeTenantId } = useTenantView();
     return useCallback(async (tenantId: string, href: string, options?: { replace?: boolean }) => {
@@ -141,15 +143,15 @@ export function useOpenInTenant(): (tenantId: string, href: string, options?: { 
                 router.refresh();
                 return false;
             }
-            toast.success(`You work in ${result.data.name} now`);
+            toast.success(t("common.youWorkInNow", { tenantName: result.data.name }));
             announceTenantSwitch(tenantId, result.data.name);
             go(href);
             router.refresh();
             return true;
         } catch (error: unknown) {
             log.warn("Opening a page in its tenant failed", { tenantId }, wrapError(error));
-            toast.error("The tenant could not be opened.");
+            toast.error(t("common.theTenantCouldNotBeOpened"));
             return false;
         }
-    }, [router, allTenants, activeTenantId]);
+    }, [router, allTenants, activeTenantId, t]);
 }

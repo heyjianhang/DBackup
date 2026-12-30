@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useState } from "react";
 import { Globe, Lock, Minus } from "lucide-react";
 import { toast } from "sonner";
@@ -8,7 +10,7 @@ import { Section } from "@/components/adapter/connection-details-sections";
 import { PickList, PickTrigger, type PickEntry } from "@/components/ui/pick-list";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BEYOND_REACH_ACCOUNT } from "@/components/dashboard/users/user-access";
+import { localizedBeyondReachAccount } from "@/components/dashboard/users/user-access";
 import { usePageModel } from "@/hooks/use-page-model";
 import { pickerLine, scopeText } from "@/lib/auth/platform-group-summary";
 import { wrapError } from "@/lib/logging/errors";
@@ -23,10 +25,10 @@ const log = logger.child({ component: "user-platform-group" });
 /** The pick of no platform group. */
 export const NO_PLATFORM_GROUP = "none";
 
-const NONE_ENTRY: PickEntry = { id: NO_PLATFORM_GROUP, name: "No platform group", meta: "Only their groups in the tenants count", glyph: Minus };
+const localizedNoneEntry = localized<PickEntry>((t) => ({ id: NO_PLATFORM_GROUP, name: t("common.noPlatformGroup"), meta: t("platform.onlyTheirGroupsInTheTenants"), glyph: Minus }));
 
-function entryOf(group: PlatformGroupRow): PickEntry {
-    const meta = group.builtIn ? `Everything, every tenant · ${group.members.length} ${group.members.length === 1 ? "member" : "members"}` : pickerLine(group);
+function entryOf(group: PlatformGroupRow, t = english): PickEntry {
+    const meta = group.builtIn ? t("platform.everythingEveryTenantUserPlatformGroup", { count: group.members.length, value: t.unit(group.members.length, "member", "members") }) : pickerLine(group);
     return { id: group.id, name: group.name, meta, keywords: [meta], glyph: group.builtIn ? Lock : Globe };
 }
 
@@ -44,13 +46,13 @@ export const asksFirst = (user: Pick<UserRow, "superAdmin">, id: string) => id =
  * own account, a platform admin's only a platform admin, one that works beyond the tenants of the
  * viewer's platform group stays, and so does a group beyond the viewer.
  */
-export function platformGroupLock(user: Pick<UserRow, "isYou" | "superAdmin" | "platformGroup" | "beyondReach">, model: PlatformGroupsModel | null): string | null {
+export function platformGroupLock(user: Pick<UserRow, "isYou" | "superAdmin" | "platformGroup" | "beyondReach">, model: PlatformGroupsModel | null, t = english): string | null {
     const viewer = model?.viewer;
     const current = model?.groups.find((group) => group.id === platformGroupOf(user));
-    if (user.isYou) return "Another admin changes your own platform group.";
-    if (user.superAdmin && viewer && !viewer.platformAdmin) return "Only a platform admin takes the platform admin role.";
-    if (user.beyondReach && !viewer?.platformAdmin) return BEYOND_REACH_ACCOUNT;
-    if (current && viewer && !givableBy(current, viewer)) return "Their platform group may do more than you may.";
+    if (user.isYou) return t("platform.anotherAdminChangesYourOwnPlatform");
+    if (user.superAdmin && viewer && !viewer.platformAdmin) return t("platform.onlyAPlatformAdminTakesThe");
+    if (user.beyondReach && !viewer?.platformAdmin) return localizedBeyondReachAccount(t);
+    if (current && viewer && !givableBy(current, viewer)) return t("platform.theirPlatformGroupMayDoMore");
     return null;
 }
 
@@ -72,39 +74,40 @@ interface PlatformGroupPickProps extends Omit<React.ComponentProps<typeof PickTr
  * land on the button, so its label names it.
  */
 export function PlatformGroupPick({ user, model, value, onPick, withNone = true, disabled = false, loading = false, ...props }: PlatformGroupPickProps) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     if (!model) return <Skeleton className="h-9 w-full" />;
     const groups = model.groups;
     const current: PickEntry | null = value === NO_PLATFORM_GROUP
-        ? NONE_ENTRY
-        : groups.map(entryOf).find((entry) => entry.id === value) ?? (value ? { id: value, name: user.platformGroup?.name ?? "Platform admin", meta: "" } : null);
+        ? localizedNoneEntry(t)
+        : groups.map((item) => entryOf(item, t)).find((entry) => entry.id === value) ?? (value ? { id: value, name: user.platformGroup?.name ?? t("common.platformAdmin"), meta: "" } : null);
     const givable = groups.filter((group) => givableBy(group, model.viewer));
     const leftOut = groups.length - givable.length;
 
     return (
         <Popover open={open} onOpenChange={setOpen} modal>
             <PopoverTrigger asChild>
-                <PickTrigger icon={current?.glyph ?? Globe} aria-expanded={open} aria-label="Platform group" {...props} disabled={disabled || loading} loading={loading} className="w-full">
+                <PickTrigger icon={current?.glyph ?? Globe} aria-expanded={open} aria-label={t("common.platformGroupUserPlatformGroup")} {...props} disabled={disabled || loading} loading={loading} className="w-full">
                     {current ? (
                         <>
                             <span className="max-w-full flex-none truncate font-medium">{current.name}</span>
                             {current.meta && <span className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:inline">{current.meta}</span>}
                         </>
                     ) : (
-                        <span className="truncate text-muted-foreground">Pick a platform group</span>
+                        <span className="truncate text-muted-foreground">{t("platform.pickAPlatformGroup")}</span>
                     )}
                 </PickTrigger>
             </PopoverTrigger>
             <PopoverContent tone="pick" align="start" className="w-(--radix-popover-trigger-width) min-w-80 overflow-hidden bg-raised p-0">
                 <PickList
                     icon={Globe}
-                    title="Pick a platform group"
-                    note="What it gives on the platform and where"
-                    searchPlaceholder="Find a platform group"
-                    groups={[...(withNone ? [{ entries: [NONE_ENTRY] }] : []), { heading: withNone ? "Platform groups" : undefined, entries: givable.map(entryOf) }]}
+                    title={t("platform.pickAPlatformGroup")}
+                    note={t("platform.whatItGivesOnThePlatform")}
+                    searchPlaceholder={t("platform.findAPlatformGroup")}
+                    groups={[...(withNone ? [{ entries: [localizedNoneEntry(t)] }] : []), { heading: withNone ? t("platform.platformGroups") : undefined, entries: givable.map((item) => entryOf(item, t)) }]}
                     value={value}
-                    emptyText="Nothing matches."
-                    aside={leftOut > 0 ? <p className="text-xs text-muted-foreground">{leftOut === 1 ? "1 group may do more than you may, so it is not listed" : `${leftOut} groups may do more than you may, so they are not listed`}</p> : undefined}
+                    emptyText={t("common.nothingMatches")}
+                    aside={leftOut > 0 ? <p className="text-xs text-muted-foreground">{leftOut === 1 ? t("platform.1GroupMayDoMoreThan") : t("common.groupsMayDoMoreThanYou", { leftOut })}</p> : undefined}
                     onPick={(id) => {
                         setOpen(false);
                         onPick(id);
@@ -116,11 +119,11 @@ export function PlatformGroupPick({ user, model, value, onPick, withNone = true,
 }
 
 /** What the line under the pick says about the platform group of an account. */
-export function platformGroupNote(user: Pick<UserRow, "superAdmin">, group: PlatformGroupRow | undefined): string {
-    if (user.superAdmin) return "One per account. A platform admin holds every right in every tenant.";
-    if (!group) return "One per account. Only their groups in the tenants count.";
+export function platformGroupNote(user: Pick<UserRow, "superAdmin">, group: PlatformGroupRow | undefined, t = english): string {
+    if (user.superAdmin) return t("platform.onePerAccountAPlatformAdmin");
+    if (!group) return t("platform.onePerAccountOnlyTheirGroups");
     const scope = !group.builtIn && group.tenantPermissions.length > 0 ? scopeText(group).toLowerCase() : null;
-    return `One per account. It counts on top of their group in each tenant${scope ? `, here in ${scope}` : ""}.`;
+    return t("platform.onePerAccountItCountsOn", { detail: scope ? t("platform.hereIn", { scope }) : "" });
 }
 
 interface UserPlatformGroupSectionProps {
@@ -136,11 +139,12 @@ interface UserPlatformGroupSectionProps {
  * Platform admin, and taking it, ask first and are a platform admin's to give.
  */
 export function UserPlatformGroupSection({ user, canManage, onChanged }: UserPlatformGroupSectionProps) {
+    const t = useTranslations();
     const { model } = usePageModel<PlatformGroupsModel>("/api/platform/platform-groups", "The platform groups could not be loaded.");
     const [pending, setPending] = useState(false);
     const [asked, setAsked] = useState<string | null>(null);
     const value = platformGroupOf(user);
-    const lock = canManage ? platformGroupLock(user, model) : null;
+    const lock = canManage ? platformGroupLock(user, model, t) : null;
 
     const apply = async (id: string) => {
         setPending(true);
@@ -150,12 +154,12 @@ export function UserPlatformGroupSection({ user, canManage, onChanged }: UserPla
                 toast.error(result.error);
                 return;
             }
-            toast.success(`${user.name} holds ${result.data.to === "No platform group" ? "no platform group" : result.data.to} now`);
+            toast.success(t("platform.holdsNow", { name: user.name, detail: result.data.to === "No platform group" ? t("platform.noPlatformGroup") : result.data.to }));
             setAsked(null);
             onChanged();
         } catch (error: unknown) {
             log.warn("Giving a platform group failed", { userId: user.id }, wrapError(error));
-            toast.error("The platform group could not be changed.");
+            toast.error(t("platform.thePlatformGroupCouldNotBeUserPlatformGroup"));
         } finally {
             setPending(false);
         }
@@ -169,9 +173,9 @@ export function UserPlatformGroupSection({ user, canManage, onChanged }: UserPla
     };
 
     return (
-        <Section title="Platform group" aside="from Platform, Users & Groups, Platform groups">
+        <Section title={t("common.platformGroupUserPlatformGroup")} aside={t("platform.fromPlatformUsersGroupsPlatformGroups")}>
             <PlatformGroupPick user={user} model={model} value={value} onPick={pick} disabled={!canManage || lock !== null} loading={pending} />
-            <p className="text-xs text-muted-foreground">{lock ?? platformGroupNote(user, model?.groups.find((group) => group.id === value))}</p>
+            <p className="text-xs text-muted-foreground">{lock ?? platformGroupNote(user, model?.groups.find((group) => group.id === value), t)}</p>
 
             {asked && (
                 <PlatformAdminConfirmDialog

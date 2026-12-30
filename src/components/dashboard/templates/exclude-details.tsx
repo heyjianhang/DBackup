@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Pencil, Star } from "lucide-react";
 import { DetailStats, FactList, Section } from "@/components/adapter/connection-details-sections";
 import type { BackupActionGroup } from "@/components/dashboard/storage/explorer/backup-actions";
@@ -26,22 +27,23 @@ function Chips({ patterns, off = [] }: { patterns: string[]; off?: string[] }) {
 
 /** The groups a preset follows, each with the patterns it leaves out struck through, and its own patterns. */
 function WhatItSkips({ row }: { row: ExcludeRow }) {
+    const t = useTranslations();
     const groups = row.groups.map((id) => findExcludeGroup(id)).filter((group): group is ExcludeGroup => group !== undefined);
-    if (groups.length === 0 && row.patterns.length === 0) return <p className="text-sm text-muted-foreground">It skips nothing yet.</p>;
+    if (groups.length === 0 && row.patterns.length === 0) return <p className="text-sm text-muted-foreground">{t("templates.itSkipsNothingYet")}</p>;
     return (
         <ul className="divide-y rounded-lg border">
             {groups.map((group) => (
                 <li key={group.id} className="space-y-2 px-3 py-2.5">
                     <p className="text-sm">
                         <span className="font-medium">{group.label}</span>
-                        <span className="text-xs text-muted-foreground"> · a group of DBackup, follows its updates</span>
+                        <span className="text-xs text-muted-foreground"> {t("templates.aGroupOfDBackupFollowsIts")}</span>
                     </p>
                     <Chips patterns={group.patterns} off={row.excludedGroupPatterns} />
                 </li>
             ))}
             {row.patterns.length > 0 && (
                 <li className="space-y-2 px-3 py-2.5">
-                    <p className="text-sm font-medium">Its own patterns</p>
+                    <p className="text-sm font-medium">{t("common.itsOwnPatterns")}</p>
                     <Chips patterns={row.patterns} />
                 </li>
             )}
@@ -70,6 +72,7 @@ export function ExcludeDetails({ open, row, onClose, ...rest }: ExcludeDetailsPr
 }
 
 function Content({ row, jobs, onEdit, onDefault, groups }: Omit<ExcludeDetailsProps, "open" | "row" | "onClose"> & { row: ExcludeRow }) {
+    const t = useTranslations();
     const patterns = resolveExcludePatterns(row);
     const jobCount = new Set(row.folders.map((folder) => folder.jobId)).size;
     const leftOut = row.excludedGroupPatterns.filter((pattern) => row.groups.some((id) => findExcludeGroup(id)?.patterns.includes(pattern))).length;
@@ -79,20 +82,20 @@ function Content({ row, jobs, onEdit, onDefault, groups }: Omit<ExcludeDetailsPr
             <TemplateSheetHead
                 kind="exclude"
                 name={row.name}
-                description={[row.description, row.isDefault && "Default for new folders", row.isSystem && "Built in"].filter(Boolean).join(" · ") || count(patterns.length, "pattern")}
+                description={[row.description, row.isDefault && t("templates.defaultForNewFolders"), row.isSystem && t("common.builtIn")].filter(Boolean).join(" · ") || count(patterns.length, "pattern", undefined, t)}
                 groups={groups}
                 buttons={
                     <>
                         {onEdit && (
                             <Button variant="outline" size="sm" onClick={() => onEdit(row)}>
                                 <Pencil />
-                                Edit
+                                {t("common.edit")}
                             </Button>
                         )}
                         {onDefault && !row.isDefault && (
                             <Button variant="outline" size="sm" onClick={() => onDefault(row)}>
                                 <Star />
-                                Default for new folders
+                                {t("templates.defaultForNewFolders")}
                             </Button>
                         )}
                     </>
@@ -101,19 +104,19 @@ function Content({ row, jobs, onEdit, onDefault, groups }: Omit<ExcludeDetailsPr
             <TemplateSheetBody>
                 <DetailStats
                     stats={[
-                        { label: "Patterns", value: patterns.length.toLocaleString(), extra: `from ${count(row.groups.length, "group")} and ${row.patterns.length} own` },
-                        { label: "Folders", value: row.folders.length.toLocaleString(), extra: `of ${count(jobCount, "job")}` },
-                        { label: "Left out", value: leftOut.toLocaleString(), extra: leftOut === 1 ? "pattern of a group" : "patterns of its groups" },
+                        { label: t("templates.patterns"), value: patterns.length.toLocaleString(), extra: t("templates.fromAndOwn", { count: count(row.groups.length, "group", undefined, t), count2: row.patterns.length }) },
+                        { label: t("jobs.folders"), value: row.folders.length.toLocaleString(), extra: t("common.ofConnectionStrip", { count: count(jobCount, "job", undefined, t) }) },
+                        { label: t("common.leftOut"), value: leftOut.toLocaleString(), extra: leftOut === 1 ? t("templates.patternOfAGroup") : t("templates.patternsOfItsGroups") },
                     ]}
                 />
 
-                <Section title="What it skips" aside={count(patterns.length, "pattern")}>
+                <Section title={t("common.whatItSkips")} aside={count(patterns.length, "pattern", undefined, t)}>
                     <WhatItSkips row={row} />
                 </Section>
 
-                <Section title={row.folders.length > 0 ? `Used by ${count(row.folders.length, "folder")}` : "Used by"} aside={row.folders.length > 0 ? "a change reaches their next run" : undefined}>
+                <Section title={row.folders.length > 0 ? t("common.usedBy", { value: count(row.folders.length, "folder", undefined, t) }) : t("common.usedByConnectionColumns")} aside={row.folders.length > 0 ? t("templates.aChangeReachesTheirNextRun") : undefined}>
                     {row.folders.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">{row.isDefault ? "No folder uses it yet. New folders start with it." : "No folder uses it yet."}</p>
+                        <p className="text-sm text-muted-foreground">{row.isDefault ? t("templates.noFolderUsesItYetNew") : t("templates.noFolderUsesItYet")}</p>
                     ) : (
                         <UseList
                             entries={row.folders.map((folder) => ({
@@ -121,19 +124,19 @@ function Content({ row, jobs, onEdit, onDefault, groups }: Omit<ExcludeDetailsPr
                                 href: jobHref(folder.jobId),
                                 tile: <ConnectionRowTile adapterId={folder.adapterId} />,
                                 name: folder.path,
-                                detail: `folder of ${jobs.get(folder.jobId)?.name ?? "a job"} at ${folder.connectionName}`,
+                                detail: t("templates.folderOfAt", { value: jobs.get(folder.jobId)?.name ?? t("templates.aJob"), connectionName: folder.connectionName }),
                             }))}
                         />
                     )}
                 </Section>
 
-                <Section title="Details">
+                <Section title={t("common.details")}>
                     <FactList
                         facts={[
-                            { label: "Default", value: row.isDefault ? "New folders start with it" : "No" },
-                            { label: "Built in", value: row.isSystem ? "Yes, it can be edited but not deleted" : "No" },
-                            { label: "Changed", value: <DateDisplay date={row.updatedAt} format="P" /> },
-                            { label: "Created", value: <DateDisplay date={row.createdAt} format="P" /> },
+                            { label: t("common.default"), value: row.isDefault ? t("templates.newFoldersStartWithItExcludeDetails") : "No" },
+                            { label: t("common.builtIn"), value: row.isSystem ? t("templates.yesItCanBeEditedBut") : "No" },
+                            { label: t("common.changedGroupColumns"), value: <DateDisplay date={row.updatedAt} format="P" /> },
+                            { label: t("common.createdExcludeColumns"), value: <DateDisplay date={row.createdAt} format="P" /> },
                         ]}
                     />
                 </Section>

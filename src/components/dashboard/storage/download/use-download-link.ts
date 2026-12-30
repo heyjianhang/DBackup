@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -35,6 +36,7 @@ export type InterceptKey = (response: Response, retry: (extra?: Record<string, u
  * page can say when it ran out or was used up.
  */
 export function useDownloadLink(destinationId: string, file: string, options: { intercept?: InterceptKey } = {}) {
+    const t = useTranslations();
     const [link, setLink] = useState<Link | null>(null);
     const [creating, setCreating] = useState(false);
     const [now, setNow] = useState(() => Date.now());
@@ -57,9 +59,9 @@ export function useDownloadLink(destinationId: string, file: string, options: { 
             if (res.ok && typeof url === "string") {
                 return { url, token: data.data?.token ?? null, fileName: data.data?.fileName ?? null, expiresAt: Date.now() + LIFETIME_MS };
             }
-            toast.error(typeof data.error === "string" ? data.error : "The download link could not be made");
+            toast.error(typeof data.error === "string" ? data.error : t("download.theDownloadLinkCouldNotBe"));
         } catch {
-            toast.error("The download link could not be made");
+            toast.error(t("download.theDownloadLinkCouldNotBe"));
         }
         return null;
     }

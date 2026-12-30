@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { saveTableLayout } from "@/app/actions/auth/table-preferences";
@@ -15,6 +16,7 @@ const SAVE_DELAY_MS = 600;
  * `columnLayout`.
  */
 export function useTableLayout(tableId: string, initial: TablePreferences | null) {
+    const t = useTranslations();
     const pending = useRef<{ value: TablePreferences | null } | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -28,9 +30,9 @@ export function useTableLayout(tableId: string, initial: TablePreferences | null
         const result = await saveTableLayout(tableId, next.value);
         if (!result.success) {
             log.warn("Saving a table layout failed", { tableId, error: result.error });
-            toast.error("Your column layout could not be saved.");
+            toast.error(t("src.yourColumnLayoutCouldNotBe"));
         }
-    }, [tableId]);
+    }, [tableId, t]);
 
     const onChange = useCallback((value: TablePreferences | null) => {
         pending.current = { value };

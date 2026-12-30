@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
 import { CARD, TEMPLATE_ICONS, Tile } from "@/components/dashboard/groups/group-start";
 import { GroupTile, LevelStrip, TOTAL_PERMISSIONS } from "@/components/dashboard/groups/group-cells";
@@ -19,11 +20,12 @@ import { presetRights, reachLabel, type TenantGroupStart } from "./tenant-group-
  * The second step is the editor, which also picks the tenants.
  */
 export function TenantGroupTemplateStart({ templates, onPick }: { templates: readonly TenantGroupTemplateRow[]; onPick: (choice: TenantGroupStart) => void }) {
+    const t = useTranslations();
     return (
         <>
             <DialogHead tone="create" icon={Plus}>
-                <DialogTitle className="text-base">New group for tenants</DialogTitle>
-                <DialogDescription className={dialogNoteClass("create")}>Pick what it starts with, the permissions and the tenants change in the next step</DialogDescription>
+                <DialogTitle className="text-base">{t("platform.newGroupForTenants")}</DialogTitle>
+                <DialogDescription className={dialogNoteClass("create")}>{t("platform.pickWhatItStartsWithThe")}</DialogDescription>
             </DialogHead>
 
             <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-9rem)]">
@@ -31,14 +33,14 @@ export function TenantGroupTemplateStart({ templates, onPick }: { templates: rea
                     <button type="button" onClick={() => onPick({ kind: "custom" })} className={cn(CARD, "items-center border-dashed")}>
                         <Tile icon={SlidersHorizontal} />
                         <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium">Custom</span>
-                            <span className="block text-xs text-muted-foreground">Starts with no permission, you pick every one yourself</span>
+                            <span className="block text-sm font-medium">{t("common.custom")}</span>
+                            <span className="block text-xs text-muted-foreground">{t("common.startsWithNoPermissionYouPick")}</span>
                         </span>
                         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     </button>
 
                     <section className="space-y-2">
-                        <h3 className="text-xs font-medium text-muted-foreground">For common uses of a tenant</h3>
+                        <h3 className="text-xs font-medium text-muted-foreground">{t("platform.forCommonUsesOfATenant")}</h3>
                         <div className="grid gap-2 sm:grid-cols-2">
                             {TENANT_GROUP_TEMPLATES.map((template) => {
                                 const rights = presetRights(template);
@@ -50,9 +52,9 @@ export function TenantGroupTemplateStart({ templates, onPick }: { templates: rea
                                                 <span className="flex items-baseline gap-2">
                                                     <span className="truncate text-sm font-medium">{template.label}</span>
                                                     {template.id === "client" && (
-                                                        <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">For customers</span>
+                                                        <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{t("platform.forCustomers")}</span>
                                                     )}
-                                                    <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{rights.length} of {TOTAL_PERMISSIONS}</span>
+                                                    <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{rights.length} {t("common.of")} {TOTAL_PERMISSIONS}</span>
                                                 </span>
                                                 <span className="block text-xs text-muted-foreground">{template.description}</span>
                                             </span>
@@ -66,16 +68,16 @@ export function TenantGroupTemplateStart({ templates, onPick }: { templates: rea
 
                     {templates.length > 0 && (
                         <section className="space-y-2">
-                            <h3 className="text-xs font-medium text-muted-foreground">Copy a group for tenants</h3>
+                            <h3 className="text-xs font-medium text-muted-foreground">{t("platform.copyAGroupForTenants")}</h3>
                             <div className="space-y-1">
                                 {templates.map((template) => (
                                     <button key={template.id} type="button" onClick={() => onPick({ kind: "copy", template })} className={cn(CARD, "items-center border-transparent px-2 py-2")}>
                                         <GroupTile group={{ superAdmin: false }} />
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate text-sm font-medium">{template.name}</span>
-                                            <span className="block truncate text-xs text-muted-foreground">{groupLine({ permissions: template.permissions, superAdmin: false })} · {reachLabel(template)}</span>
+                                            <span className="block truncate text-xs text-muted-foreground">{groupLine({ permissions: template.permissions, superAdmin: false }, t)} · {reachLabel(template, t)}</span>
                                         </span>
-                                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{template.permissions.length} of {TOTAL_PERMISSIONS}</span>
+                                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{template.permissions.length} {t("common.of")} {TOTAL_PERMISSIONS}</span>
                                         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                     </button>
                                 ))}
@@ -86,9 +88,9 @@ export function TenantGroupTemplateStart({ templates, onPick }: { templates: rea
             </ScrollArea>
 
             <div className={cn(DIALOG_FOOTER, "flex items-center justify-between gap-3")}>
-                <span className="text-xs text-muted-foreground">Step 1 of 2</span>
+                <span className="text-xs text-muted-foreground">{t("common.step1Of2")}</span>
                 <DialogClose asChild>
-                    <Button variant="outline" size="sm">Cancel</Button>
+                    <Button variant="outline" size="sm">{t("common.cancel")}</Button>
                 </DialogClose>
             </div>
         </>

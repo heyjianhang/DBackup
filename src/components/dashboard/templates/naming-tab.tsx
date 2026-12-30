@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useCallback, useImperativeHandle, useMemo, useState } from "react";
 import { FileText, Trash } from "lucide-react";
 import { createNamingTemplate } from "@/app/actions/templates";
@@ -27,11 +29,11 @@ import { TEMPLATE_TABLE_IDS } from "./template-tables";
 import { useOpenFromLink } from "@/hooks/use-open-from-link";
 
 /** Why a template cannot be deleted yet, or null. The server refuses it the same way. */
-function namingBlocker(row: NamingRow): string | null {
-    if (row.isSystem) return "Built in";
-    if (row.isDefault) return "The default, make another one the default first";
+function namingBlocker(row: NamingRow, t = english): string | null {
+    if (row.isSystem) return t("common.builtIn");
+    if (row.isDefault) return t("templates.theDefaultMakeAnotherOneThe");
     const picked = row.uses.filter((use) => use.how === "picked").length;
-    return picked > 0 ? `${count(picked, "job")} still ${picked === 1 ? "uses" : "use"} it` : null;
+    return picked > 0 ? t("templates.stillIt", { count: count(picked, "job", undefined, t), inflection: picked === 1 ? "uses" : "use" }) : null;
 }
 
 const inUse = (row: NamingRow) => row.uses.length > 0;
@@ -41,6 +43,7 @@ const inUse = (row: NamingRow) => row.uses.length > 0;
  * pattern and the files of its jobs, and every dialog of a template. A phone gets cards.
  */
 export function NamingTab({ ref, model, isLoading, refresh, afterChange, cards, canManage, initialLayout }: TemplateTabProps) {
+    const t = useTranslations();
     const layout = useTableLayout(TEMPLATE_TABLE_IDS.naming, initialLayout);
     const [details, setDetails] = useState<{ id: string; open: boolean } | null>(null);
     const [form, setForm] = useState<{ open: boolean; template?: NamingRow }>({ open: false });
@@ -63,29 +66,29 @@ export function NamingTab({ ref, model, isLoading, refresh, afterChange, cards, 
 
     // A built-in template cannot be changed, only made the default and copied.
     const actionsOf = useCallback(
-        (row: NamingRow, inPanel = false) => templateActions(row, handlers, { isDefault: row.isDefault, editable: !row.isSystem, inPanel }),
-        [handlers]
+        (row: NamingRow, inPanel = false) => templateActions(row, handlers, { isDefault: row.isDefault, editable: !row.isSystem, inPanel }, t),
+        [handlers, t]
     );
     const open = useCallback((row: NamingRow) => setDetails({ id: row.id, open: true }), []);
     // A link like the search in the header opens one with `?open=`.
     useOpenFromLink(rows, open);
     const columns = useMemo(
-        () => namingColumns({ jobs, timezone, onOpen: open, renderActions: (row) => <BackupRowMenu name={row.name} groups={actionsOf(row)} /> }),
-        [jobs, timezone, open, actionsOf]
+        () => namingColumns({ jobs, timezone, onOpen: open, renderActions: (row) => <BackupRowMenu name={row.name} groups={actionsOf(row)} /> }, t),
+        [jobs, timezone, open, actionsOf, t]
     );
-    const filters = useMemo(() => namingFilters(rows ?? [], jobs), [rows, jobs]);
+    const filters = useMemo(() => namingFilters(rows ?? [], jobs, t), [rows, jobs, t]);
     const bulkActions = useMemo<BulkAction<NamingRow>[]>(() => canManage ? [{
         id: "delete",
-        labels: { verb: "delete", verbPast: "deleted", noun: "file name template" },
+        labels: { verb: "delete", verbPast: "deleted", noun: t("templates.fileNameTemplate") },
         icon: Trash,
         variant: "destructive",
         itemName: (row) => row.name,
         itemDetail: (row) => row.pattern,
         // Built-in and default templates, and the ones jobs picked, are listed apart and never sent.
-        ineligible: namingBlocker,
-        confirm: { title: (selected) => `Delete ${count(selected.length, "file name template")}?`, confirmLabel: "Delete" },
+        ineligible: (item) => namingBlocker(item, t),
+        confirm: { title: (selected) => t("common.deleteApiKeyConfirmDialogs", { name: count(selected.length, "file name template", undefined, t) }), confirmLabel: t("common.delete") },
         run: (selected) => unwrapBulkAction(bulkDeleteNamingTemplates(selected.map((row) => row.id))),
-    }] : [], [canManage]);
+    }] : [], [canManage, t]);
 
     const shown = details && rows ? rows.find((row) => row.id === details.id) ?? null : null;
     const done = (after: () => void) => () => {
@@ -103,9 +106,9 @@ export function NamingTab({ ref, model, isLoading, refresh, afterChange, cards, 
                 onRefresh={refresh}
                 columns={columns}
                 filters={filters}
-                searchPlaceholder="Search templates"
+                searchPlaceholder={t("templates.searchTemplates")}
                 inUse={inUse}
-                loadingLabel="Loading file name templates"
+                loadingLabel={t("templates.loadingFileNameTemplates")}
                 cards={cards}
                 selectable={canManage}
                 bulkActions={bulkActions}
@@ -116,7 +119,7 @@ export function NamingTab({ ref, model, isLoading, refresh, afterChange, cards, 
                     <TemplateCard
                         kind="naming"
                         name={row.name}
-                        sub={row.description || "File names"}
+                        sub={row.description || t("common.fileNames")}
                         badges={(row.isDefault || row.isSystem) && <>{row.isDefault && <DefaultBadge />}{row.isSystem && <BuiltInBadge />}</>}
                         what={<div className="space-y-2"><TokenPattern pattern={row.pattern} /><NextFile row={row} jobs={jobs} timezone={timezone} /></div>}
                         usage={<JobsStack jobs={jobsOf(row, jobs)} />}
@@ -160,9 +163,9 @@ export function NamingTab({ ref, model, isLoading, refresh, afterChange, cards, 
             {copying && (
                 <TemplateDuplicateDialog
                     from={copying.name}
-                    noun="template"
+                    noun={t("templates.templateNamingTab")}
                     existingNames={(rows ?? []).map((row) => row.name)}
-                    facts={[{ icon: FileText, text: `The copy names files ${copying.pattern}. No job uses it until one picks it.` }]}
+                    facts={[{ icon: FileText, text: t("templates.theCopyNamesFilesNoJob", { pattern: copying.pattern }) }]}
                     create={(name) => createNamingTemplate({ name, description: copying.description ?? undefined, pattern: copying.pattern })}
                     onClose={() => setCopying(null)}
                     onDone={done(() => setCopying(null))}

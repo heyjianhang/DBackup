@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ export function SnapshotSwitch({ enabled, onChange, adapterId, getConfig }: {
     adapterId: string;
     getConfig: () => { config: Record<string, unknown>; primaryCredentialId: string | null; sshCredentialId: string | null; configId?: string };
 }) {
+    const t = useTranslations();
     const id = useId();
     const [checking, setChecking] = useState(false);
     // Null until checked in this session. An already-enabled adapter was verified when it
@@ -43,7 +45,7 @@ export function SnapshotSwitch({ enabled, onChange, adapterId, getConfig }: {
             if (!data.supported) onChange(false);
         } catch (error: unknown) {
             setAvailable(false);
-            setMessage(error instanceof Error ? error.message : "The check could not be run.");
+            setMessage(error instanceof Error ? error.message : t("adapter.theCheckCouldNotBeRun"));
             onChange(false);
         } finally {
             setChecking(false);
@@ -56,11 +58,9 @@ export function SnapshotSwitch({ enabled, onChange, adapterId, getConfig }: {
         <div className="grid gap-3 rounded-lg border px-4 py-3">
             <div className="flex items-center gap-4">
                 <div className="grid min-w-0 flex-1 gap-0.5">
-                    <Label htmlFor={id}>Read from a shadow copy (VSS)</Label>
+                    <Label htmlFor={id}>{t("adapter.readFromAShadowCopyVSS")}</Label>
                     <p className="text-xs text-muted-foreground">
-                        Asks the file server for a point-in-time snapshot and backs that up instead of the live share, so open
-                        files can be read and the backup reflects a single moment. Needs Windows Server 2012 or newer with the
-                        File Server VSS Agent Service, or Samba 4.2+, and an account with backup privileges.
+                        {t("adapter.asksTheFileServerForA")}
                     </p>
                 </div>
                 <Switch id={id} checked={enabled} disabled={!canEnable} onCheckedChange={onChange} />
@@ -68,9 +68,9 @@ export function SnapshotSwitch({ enabled, onChange, adapterId, getConfig }: {
             <div className="flex flex-wrap items-center gap-3">
                 <Button type="button" variant="outline" size="sm" onClick={runCheck} disabled={checking}>
                     {checking && <Loader2 className="animate-spin" />}
-                    Check availability
+                    {t("adapter.checkAvailability")}
                 </Button>
-                {available === null && !enabled && <span className="text-xs text-muted-foreground">Run the check to turn this on.</span>}
+                {available === null && !enabled && <span className="text-xs text-muted-foreground">{t("adapter.runTheCheckToTurnThis")}</span>}
             </div>
             {message && <p className={cn("text-xs", available ? "text-muted-foreground" : "text-warning")}>{message}</p>}
         </div>

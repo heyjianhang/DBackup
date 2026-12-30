@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import Link from "next/link";
 import { CalendarClock, CircleAlert, FolderInput, Loader2, Pencil, Play, TriangleAlert } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -22,33 +24,33 @@ import { JobRunChart, typicalLength, useJobRuns } from "./job-run-chart";
 import { describeSchedule } from "./job-schedule";
 import { runHref } from "@/components/dashboard/history/run-links";
 
-const COMPRESSION: Record<string, string> = { NONE: "None", GZIP: "Gzip", BROTLI: "Brotli" };
+const localizedCompression = localized<Record<string, string>>((t) => ({ NONE: t("common.none"), GZIP: "Gzip", BROTLI: "Brotli" }));
 const DAY_MS = 24 * 60 * 60 * 1000;
 const typeName = (adapterId: string) => getAdapterDefinition(adapterId)?.name ?? adapterId;
 const soon = (date: string) => new Date(date).getTime() - Date.now() < DAY_MS;
 
-const HEALTH: Record<string, { label: string; dot: string; text: string }> = {
-    ONLINE: { label: "Online", dot: "bg-success", text: "text-muted-foreground" },
-    DEGRADED: { label: "Degraded", dot: "bg-warning", text: "text-warning" },
-    OFFLINE: { label: "Offline", dot: "bg-destructive", text: "text-destructive" },
+const localizedHealth = localized<Record<string, { label: string; dot: string; text: string }>>((t) => ({
+    ONLINE: { label: t("common.online"), dot: "bg-success", text: "text-muted-foreground" },
+    DEGRADED: { label: t("common.degraded"), dot: "bg-warning", text: "text-warning" },
+    OFFLINE: { label: t("common.offline"), dot: "bg-destructive", text: "text-destructive" },
     // An air-gapped destination that is not connected, which the run skips without a failure.
-    AWAY: { label: "Not connected", dot: "bg-muted-foreground/40", text: "text-muted-foreground" },
-};
+    AWAY: { label: t("common.notConnected"), dot: "bg-muted-foreground/40", text: "text-muted-foreground" },
+}));
 
 /** Who compresses: DBackup, PostgreSQL itself for a dump on its own, or nobody. */
-function compressionOf(job: JobListItem): string {
+function compressionOf(job: JobListItem, t = english): string {
     const byPostgres = job.source?.adapterId === "postgres" && job.sources.length === 0 && job.compression === "NONE" && job.pgCompression !== "NONE";
-    return byPostgres ? "By PostgreSQL" : COMPRESSION[job.compression] ?? job.compression;
+    return byPostgres ? t("jobs.byPostgreSQL") : localizedCompression(t)[job.compression] ?? job.compression;
 }
 
-function databasesOf(job: JobListItem): string {
+function databasesOf(job: JobListItem, t = english): string {
     try {
         const parsed: unknown = JSON.parse(job.databases);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed.join(", ");
     } catch {
         // An unreadable list backs up everything, like an empty one.
     }
-    return "All databases";
+    return t("jobs.allDb");
 }
 
 function Row({ icon, title, detail, aside }: { icon: React.ReactNode; title: string; detail: string; aside?: React.ReactNode }) {
@@ -66,6 +68,7 @@ function Row({ icon, title, detail, aside }: { icon: React.ReactNode; title: str
 
 /** Why the job needs a look, with the error of its last run. */
 function RunIssue({ job, canViewHistory }: { job: JobListItem; canViewHistory: boolean }) {
+    const t = useTranslations();
     const failed = job.overview.status === "Failed";
     const Icon = failed ? CircleAlert : TriangleAlert;
     const lastRun = job.overview.lastRun;
@@ -74,11 +77,11 @@ function RunIssue({ job, canViewHistory }: { job: JobListItem; canViewHistory: b
             <span className={cn("absolute inset-y-0 left-0 w-1", failed ? "bg-destructive" : "bg-warning")} aria-hidden="true" />
             <Icon className={cn("mt-0.5 size-4 shrink-0", failed ? "text-destructive" : "text-warning")} aria-hidden="true" />
             <div className="min-w-0 space-y-1 text-sm">
-                <p className="font-medium">{failed ? "The last run failed" : "The last run reached only some destinations"}</p>
+                <p className="font-medium">{failed ? t("jobs.theLastRunFailed") : t("jobs.theLastRunReachedOnlySome")}</p>
                 <p className="text-muted-foreground wrap-anywhere">{job.overview.error}</p>
                 {canViewHistory && lastRun && (
                     <Link href={runHref(lastRun.id, "jobs")} className="inline-block font-medium hover:underline hover:underline-offset-4">
-                        Open the run
+                        {t("common.openTheRun")}
                     </Link>
                 )}
             </div>
@@ -87,14 +90,15 @@ function RunIssue({ job, canViewHistory }: { job: JobListItem; canViewHistory: b
 }
 
 function LiveRunBox({ job, canViewHistory }: { job: JobListItem; canViewHistory: boolean }) {
+    const t = useTranslations();
     const live = job.overview.live!;
     return (
         <div className="rounded-lg border border-info/30 bg-info/5 p-3">
             <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="font-medium">{live.status === "Pending" ? "Waiting for its turn" : `Running · ${live.stage ? stageLabel(live.stage) : "Starting"}`}</span>
+                <span className="font-medium">{live.status === "Pending" ? t("jobs.waitingForItsTurn") : t("jobs.running", { detail: live.stage ? t.schema(stageLabel(live.stage)) : t("jobs.starting") })}</span>
                 {canViewHistory && (
                     <Link href={runHref(live.executionId, "jobs")} className="shrink-0 font-medium hover:underline hover:underline-offset-4">
-                        Open the run
+                        {t("common.openTheRun")}
                     </Link>
                 )}
             </div>
@@ -117,51 +121,52 @@ export interface JobDetailsProps {
 
 /** The details of one job, for the panel that a click on a job opens. */
 export function JobDetailsContent({ job, canViewHistory, onRun, starting = false, onEdit, menu }: JobDetailsProps) {
+    const t = useTranslations();
     const history = useJobRuns(job.id, job.overview.lastRun?.id);
-    const schedule = describeSchedule(job.schedulePreset?.schedule ?? job.schedule).text;
-    const source = sourceOf(job);
-    const style = getStatusStyle(job.overview.status);
+    const schedule = describeSchedule(job.schedulePreset?.schedule ?? job.schedule, t).text;
+    const source = sourceOf(job, t);
+    const style = getStatusStyle(job.overview.status, t);
     const typical = history ? typicalLength(history.runs) : null;
     const rate = history?.successRate;
     const share = rate ? successShare(rate) : null;
 
     const stats: DetailStat[] = [
         {
-            label: "Last run",
-            value: job.overview.status ? style.label : "Never ran",
+            label: t("common.lastRun"),
+            value: job.overview.status ? style.label : t("common.neverRan"),
             extra: job.overview.lastRun ? <RelativeTime date={job.overview.lastRun.startedAt} /> : undefined,
             className: job.overview.status ? style.text : "text-muted-foreground",
         },
         {
-            label: "Success, 30 days",
+            label: t("jobs.success30Days"),
             value: share !== null ? `${share.toLocaleString()}%` : "-",
-            extra: rate ? `${rate.succeeded} of ${rate.total} finished runs` : undefined,
+            extra: rate ? t("stats.finished", { ok: rate.succeeded, finished: rate.total }) : undefined,
         },
         {
-            label: "Next run",
+            label: t("job.next"),
             value: job.enabled && job.overview.nextRunAt ? <DateDisplay date={job.overview.nextRunAt} format={soon(job.overview.nextRunAt) ? "p" : "P"} /> : <NextRun job={job} />,
             extra: job.enabled && job.overview.nextRunAt ? <RelativeTime date={job.overview.nextRunAt} /> : undefined,
         },
         {
-            label: "Last backup",
+            label: t("common.lastBackup"),
             value: history?.lastSuccess?.size != null ? formatBytes(history.lastSuccess.size, 1) : "-",
             extra: history?.lastSuccess ? <RelativeTime date={history.lastSuccess.at} /> : undefined,
         },
     ];
 
     const facts: { label: string; value: React.ReactNode }[] = [
-        { label: "Encryption", value: job.encryptionProfile?.name ?? "Not encrypted" },
-        { label: "Compression", value: compressionOf(job) },
+        { label: t("backup.encrypt"), value: job.encryptionProfile?.name ?? t("common.notEncrypted") },
+        { label: t("backup.compress"), value: compressionOf(job, t) },
         {
-            label: "Notifies",
+            label: t("jobs.notifies"),
             value: job.notificationTemplates.length > 0
                 ? job.notificationTemplates.map((entry) => entry.template.name).join(", ")
                 : job.notifications.length > 0 ? job.notifications.map((channel) => channel.name).join(", ") : "Nobody",
         },
-        { label: "File names", value: job.namingTemplate?.name ?? "Default template" },
-        { label: "Integrity checks", value: job.skipVerification ? "Left out" : "Included" },
-        ...(job.sources.length > 0 ? [{ label: "Incremental", value: job.backupMode === "INCREMENTAL" ? `Full every ${job.fullEveryDays} days` : "Off" }] : []),
-        { label: "Added", value: <DateDisplay date={job.createdAt} format="P" /> },
+        { label: t("common.fileNames"), value: job.namingTemplate?.name ?? t("common.defaultTemplate") },
+        { label: t("common.integrityChecks"), value: job.skipVerification ? t("common.leftOut") : "Included" },
+        ...(job.sources.length > 0 ? [{ label: t("jobs.incremental"), value: job.backupMode === "INCREMENTAL" ? t("jobs.fullEveryDays", { fullEveryDays: job.fullEveryDays }) : "Off" }] : []),
+        { label: t("common.added"), value: <DateDisplay date={job.createdAt} format="P" /> },
     ];
 
     return (
@@ -174,7 +179,7 @@ export function JobDetailsContent({ job, canViewHistory, onRun, starting = false
                     <div className="min-w-0">
                         <SheetTitle className="truncate text-lg font-semibold">{job.name}</SheetTitle>
                         <SheetDescription className="truncate text-sm text-muted-foreground">
-                            {job.enabled ? schedule : `Paused · ${schedule}`} · {source.name} → {destinationsText(job)}
+                            {job.enabled ? schedule : t("jobs.pausedJobDetailsContent", { schedule })} · {source.name} → {destinationsText(job, t)}
                         </SheetDescription>
                     </div>
                 </div>
@@ -182,13 +187,13 @@ export function JobDetailsContent({ job, canViewHistory, onRun, starting = false
                     {onRun && (
                         <Button variant="outline" size="sm" onClick={onRun} disabled={starting}>
                             {starting ? <Loader2 className="animate-spin" /> : <Play />}
-                            Run now
+                            {t("job.trigger")}
                         </Button>
                     )}
                     {onEdit && (
                         <Button variant="outline" size="sm" onClick={onEdit}>
                             <Pencil />
-                            Edit
+                            {t("common.edit")}
                         </Button>
                     )}
                     {menu}
@@ -202,21 +207,21 @@ export function JobDetailsContent({ job, canViewHistory, onRun, starting = false
 
                     <DetailStats stats={stats} />
 
-                    <Section title={history ? `Last ${history.runs.length} runs` : "Last runs"} aside={typical !== null ? `about ${formatDuration(typical)} each` : undefined}>
+                    <Section title={history ? t("common.lastRuns", { count: history.runs.length }) : t("jobs.lastRuns")} aside={typical !== null ? t("jobs.aboutEach", { duration: formatDuration(typical) }) : undefined}>
                         {history === undefined ? <Skeleton className="h-24 w-full" /> : history === null ? (
-                            <p className="text-sm text-destructive">The runs could not be loaded.</p>
+                            <p className="text-sm text-destructive">{t("common.theRunsCouldNotBeLoaded")}</p>
                         ) : (
                             <JobRunChart runs={history.runs} />
                         )}
                     </Section>
 
-                    <Section title="Source">
+                    <Section title={t("job.source")}>
                         <ul className="divide-y rounded-lg border">
                             {job.source && (
                                 <Row
                                     icon={<AdapterIcon adapterId={job.source.adapterId} className="size-4" />}
                                     title={job.source.name}
-                                    detail={`${typeName(job.source.adapterId)} · ${databasesOf(job)}`}
+                                    detail={`${typeName(job.source.adapterId)} · ${databasesOf(job, t)}`}
                                 />
                             )}
                             {job.sources.map((folder) => (
@@ -230,16 +235,16 @@ export function JobDetailsContent({ job, canViewHistory, onRun, starting = false
                         </ul>
                     </Section>
 
-                    <Section title="Destinations" aside={job.destinations.length > 1 ? "in this order" : undefined}>
+                    <Section title={t("jobs.destinations")} aside={job.destinations.length > 1 ? t("jobs.inThisOrder") : undefined}>
                         <ul className="divide-y rounded-lg border">
                             {job.destinations.map((destination) => {
-                                const health = destination.config.lastStatus ? HEALTH[destination.config.lastStatus] : undefined;
+                                const health = destination.config.lastStatus ? localizedHealth(t)[destination.config.lastStatus] : undefined;
                                 return (
                                     <Row
                                         key={destination.configId}
                                         icon={<AdapterIcon adapterId={destination.config.adapterId} className="size-4" />}
                                         title={destination.config.name}
-                                        detail={`${typeName(destination.config.adapterId)} · Retention: ${retentionLabel(destination)}`}
+                                        detail={t("jobs.retention", { typeName: typeName(destination.config.adapterId), retentionLabel: retentionLabel(destination, t) })}
                                         aside={
                                             health && (
                                                 <span className={cn("flex shrink-0 items-center gap-1.5 text-xs", health.text)}>
@@ -254,7 +259,7 @@ export function JobDetailsContent({ job, canViewHistory, onRun, starting = false
                         </ul>
                     </Section>
 
-                    <Section title="Settings">
+                    <Section title={t("nav.settings")}>
                         <FactList facts={facts} />
                     </Section>
                 </div>

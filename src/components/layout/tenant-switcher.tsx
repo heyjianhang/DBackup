@@ -1,5 +1,6 @@
 "use client"
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -23,6 +24,7 @@ const log = logger.child({ component: "tenant-switcher" })
 
 /** The logo tile and the two lines, the same in the link and in the button of the menu. */
 function HeadFace({ lines, switching }: { lines: HeadLines; switching: boolean }) {
+    const t = useTranslations();
     return (
         <>
             {switching ? (
@@ -34,11 +36,11 @@ function HeadFace({ lines, switching }: { lines: HeadLines; switching: boolean }
                 <Avatar className="size-7.5 shrink-0 rounded-md">
                     <AvatarImage src={lines.logo} alt="" className="object-contain" />
                     <AvatarFallback className="rounded-md bg-transparent">
-                        <Image src="/logo.svg" alt="DBackup Logo" width={30} height={30} className="size-7.5" />
+                        <Image src="/logo.svg" alt={t("layout.dBackupLogo")} width={30} height={30} className="size-7.5" />
                     </AvatarFallback>
                 </Avatar>
             ) : (
-                <Image src="/logo.svg" alt="DBackup Logo" width={30} height={30} priority className="size-7.5 shrink-0" />
+                <Image src="/logo.svg" alt={t("layout.dBackupLogo")} width={30} height={30} priority className="size-7.5 shrink-0" />
             )}
             <span className="grid min-w-0 flex-1 text-left leading-tight">
                 <span className="truncate text-sm font-semibold text-sidebar-foreground">{lines.title}</span>
@@ -58,6 +60,7 @@ function HeadFace({ lines, switching }: { lines: HeadLines; switching: boolean }
  * words and leaves the list.
  */
 export function SidebarHead(input: HeadInput) {
+    const t = useTranslations();
     const { tenants, activeTenantId, allTenants, isPlatformAdmin } = input
     const seesTenants = input.canSeeTenants ?? isPlatformAdmin
     const router = useRouter()
@@ -68,7 +71,7 @@ export function SidebarHead(input: HeadInput) {
     const [creating, setCreating] = useState(false)
     const [summaries, setSummaries] = useState<Map<string, TenantSummary> | null>(null)
     const [loading, setLoading] = useState(false)
-    const lines = sidebarHead(input)
+    const lines = sidebarHead(input, t)
     // Every tab follows a switch made in another, see `TenantSync`.
     const sync = <TenantSync shown={allTenants ? ALL_TENANTS : activeTenantId ?? ""} />
 
@@ -111,15 +114,15 @@ export function SidebarHead(input: HeadInput) {
             // by the id of the answer where it names one, else the pick.
             const applied: { id?: string; name: string } = result.data
             const appliedId = applied.id ?? id
-            toast.success(appliedId === ALL_TENANTS ? "You see every tenant now" : `You work in ${applied.name} now`)
+            toast.success(appliedId === ALL_TENANTS ? t("layout.youSeeEveryTenantNow") : t("common.youWorkInNow", { tenantName: applied.name }))
             announceTenantSwitch(appliedId, applied.name)
             closeOnPhone()
-            const target = pageAfterSwitch(pathname, appliedId === ALL_TENANTS)
+            const target = pageAfterSwitch(pathname, appliedId === ALL_TENANTS, t)
             if (target) router.push(target)
             router.refresh()
         } catch (error: unknown) {
             log.warn("Switching the tenant failed", { tenantId: id }, wrapError(error))
-            toast.error("The tenant could not be opened.")
+            toast.error(t("common.theTenantCouldNotBeOpened"))
         } finally {
             setSwitching(false)
         }
@@ -149,7 +152,7 @@ export function SidebarHead(input: HeadInput) {
                         <SidebarMenuButton
                             size="lg"
                             tooltip={lines.title}
-                            aria-label={`${label}. ${canSwitch(tenants) ? "Switch the tenant" : "Tenants"}`}
+                            aria-label={`${label}. ${canSwitch(tenants) ? t("layout.switchTheTenant") : t("common.tenants")}`}
                             className="h-11 data-[state=open]:bg-sidebar-accent"
                             disabled={switching}
                         >

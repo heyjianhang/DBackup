@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable, type BulkAction, type DataTableFilterableColumn, type RowMenuBulk } from "@/components/ui/data-table";
@@ -55,6 +56,7 @@ export function TemplateTable<T extends { id: string }>({
     renderCard,
     renderRowMenu,
 }: TemplateTableProps<T>) {
+    const t = useTranslations();
     const [quick, setQuick] = useState<TemplateQuick>("all");
     const shown = useMemo(() => (rows ?? []).filter((row) => matchesQuick(row, quick, inUse)), [rows, quick, inUse]);
 
@@ -79,7 +81,7 @@ export function TemplateTable<T extends { id: string }>({
             searchKey="name"
             searchPlaceholder={searchPlaceholder}
             filterableColumns={filters}
-            toolbarExtra={<QuickFilter aria-label="Filter by use" value={quick} onChange={setQuick} options={quickOptions(rows, inUse)} />}
+            toolbarExtra={<QuickFilter aria-label={t("common.filterByUse")} value={quick} onChange={setQuick} options={quickOptions(rows, inUse, t)} />}
             onRefresh={onRefresh}
             isLoading={isLoading}
             enableRowSelection={selectable && !cards}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { ChevronDown, Import, TriangleAlert } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -13,12 +14,13 @@ import { count } from "./vault-format";
  * two lines like every banner about problems, the destinations sit behind Show details.
  */
 export function MissingKeyBanner({ model, onImport, className }: { model: VaultKeysModel; onImport?: () => void; className?: string }) {
+    const t = useTranslations();
     const [expanded, setExpanded] = useState(false);
     const detailsId = useId();
     const { missing } = model.stats;
     if (missing.count === 0) return null;
     const several = missing.destinations.length > 1;
-    const where = several ? count(missing.destinations.length, "destination") : missing.destinations[0].name;
+    const where = several ? count(missing.destinations.length, "destination", undefined, t) : missing.destinations[0].name;
 
     return (
         <div className={cn("relative overflow-hidden rounded-xl border border-warning/30 bg-warning/5 p-4 pl-5 shadow-sm md:pl-6", className)}>
@@ -30,10 +32,10 @@ export function MissingKeyBanner({ model, onImport, className }: { model: VaultK
                     </span>
                     <div className="min-w-0 flex-1 space-y-0.5">
                         <p className="font-semibold leading-snug">
-                            {count(missing.count, "backup")} at {where} {missing.count === 1 ? "names" : "name"} a key the Vault does not have
+                            {t("vault.missingBackupKey", { backups: count(missing.count, "backup", undefined, t), where, suffix: missing.count === 1 ? "s" : "" })}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                            They were made with a key that was deleted or lives in another install. Import that key from their recovery kit to open them again.
+                            {t("vault.theyWereMadeWithAKey")}
                         </p>
                     </div>
                 </div>
@@ -47,14 +49,14 @@ export function MissingKeyBanner({ model, onImport, className }: { model: VaultK
                             aria-expanded={expanded}
                             aria-controls={detailsId}
                         >
-                            {expanded ? "Hide details" : "Show details"}
+                            {expanded ? t("common.hideDetails") : t("common.showDetails")}
                             <ChevronDown className={cn("transition-transform", expanded && "rotate-180")} />
                         </Button>
                     )}
                     {onImport && (
                         <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={onImport}>
                             <Import />
-                            Import key
+                            {t("vault.importKey")}
                         </Button>
                     )}
                 </div>
@@ -66,7 +68,7 @@ export function MissingKeyBanner({ model, onImport, className }: { model: VaultK
                         <li key={destination.id} className="flex min-w-0 items-center gap-2 py-2 text-sm last:pb-0">
                             <AdapterIcon adapterId={destination.adapterId} className="size-4 shrink-0" />
                             <span className="min-w-0 flex-1 truncate">{destination.name}</span>
-                            <span className="shrink-0 text-muted-foreground tabular-nums">{count(destination.count, "backup")}</span>
+                            <span className="shrink-0 text-muted-foreground tabular-nums">{count(destination.count, "backup", undefined, t)}</span>
                         </li>
                     ))}
                 </ul>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowRight, Bell, ChevronRight, Loader2, TriangleAlert } from "lucide-react";
@@ -17,8 +18,21 @@ import type { BulkResult } from "@/lib/core/bulk";
 import { cn, formatBytes } from "@/lib/utils";
 import type { ExplorerDestination } from "@/services/storage/explorer-types";
 import {
-    ALERT_KEYS, ALERT_NAMES, afterOf, alertOf, changedDestinations, changesOf, differs, firesRightAway, nowText, startValue, summaryText, valueText,
-    type AlertChoice, type AlertKey, type AlertSettings,
+    localizedAlertNames,
+    ALERT_KEYS,
+    afterOf,
+    alertOf,
+    changedDestinations,
+    changesOf,
+    differs,
+    firesRightAway,
+    nowText,
+    startValue,
+    summaryText,
+    valueText,
+    type AlertChoice,
+    type AlertKey,
+    type AlertSettings,
 } from "./alerts-bulk-model";
 import { splitBytes, UNITS, type Unit } from "./destination-alerts";
 import { DestinationTile } from "./explorer-cells";
@@ -48,6 +62,7 @@ export function BulkAlertsDialog({ destinations, onClose, onDone }: BulkAlertsDi
 }
 
 function BulkAlertsForm({ destinations, onClose, onDone }: BulkAlertsDialogProps) {
+    const t = useTranslations();
     // The limit starts in whole units, so the number shown is the one saved.
     const [limitStart] = useState(() => splitBytes(startValue("storageLimit", destinations)));
     const [settings, setSettings] = useState<AlertSettings>(() => ({
@@ -67,7 +82,7 @@ function BulkAlertsForm({ destinations, onClose, onDone }: BulkAlertsDialogProps
         try {
             onDone(await unwrapBulkAction(updateStorageAlertsOfMany(changed.map((destination) => destination.id), changesOf(settings))));
         } catch (error: unknown) {
-            toast.error(error instanceof Error ? error.message : "The alerts could not be saved");
+            toast.error(error instanceof Error ? error.message : t("backups.theAlertsCouldNotBeSaved"));
         } finally {
             setSaving(false);
         }
@@ -76,8 +91,8 @@ function BulkAlertsForm({ destinations, onClose, onDone }: BulkAlertsDialogProps
     return (
         <>
             <DialogHead tone="edit" icon={Bell}>
-                <DialogTitle className="text-base">Alerts of {destinations.length} destinations</DialogTitle>
-                <DialogDescription className={dialogNoteClass("edit")}>A notification goes out when one fires</DialogDescription>
+                <DialogTitle className="text-base">{t("backups.destinationAlertsCount", { count: destinations.length })}</DialogTitle>
+                <DialogDescription className={dialogNoteClass("edit")}>{t("backups.aNotificationGoesOutWhenOne")}</DialogDescription>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                     {destinations.slice(0, SHOWN).map((destination) => (
                         <span key={destination.id} className="inline-flex h-6 items-center gap-1.5 rounded-md bg-muted px-2 text-xs font-medium whitespace-nowrap">
@@ -85,7 +100,7 @@ function BulkAlertsForm({ destinations, onClose, onDone }: BulkAlertsDialogProps
                             {destination.name}
                         </span>
                     ))}
-                    {destinations.length > SHOWN && <span className="inline-flex h-6 items-center px-1 text-xs text-muted-foreground">and {destinations.length - SHOWN} more</span>}
+                    {destinations.length > SHOWN && <span className="inline-flex h-6 items-center px-1 text-xs text-muted-foreground">{t("common.andDatabaseTimelineParts")} {destinations.length - SHOWN} {t("common.more")}</span>}
                 </div>
             </DialogHead>
 
@@ -109,13 +124,13 @@ function BulkAlertsForm({ destinations, onClose, onDone }: BulkAlertsDialogProps
             </ScrollArea>
 
             <div className={cn(DIALOG_FOOTER, "flex flex-wrap items-center gap-3")}>
-                <p className="min-w-0 flex-1 text-xs text-muted-foreground">{summaryText(destinations, settings)}</p>
+                <p className="min-w-0 flex-1 text-xs text-muted-foreground">{summaryText(destinations, settings, t)}</p>
                 <Button variant="outline" onClick={onClose} disabled={saving}>
-                    Cancel
+                    {t("common.cancel")}
                 </Button>
                 <Button onClick={() => void save()} disabled={saving || changed.length === 0}>
                     {saving && <Loader2 className="animate-spin" />}
-                    {changed.length === 1 ? "Save for 1" : `Save for ${changed.length}`}
+                    {changed.length === 1 ? t("backups.saveFor1") : t("backups.saveFor", { count: changed.length })}
                 </Button>
             </div>
         </>
@@ -134,22 +149,23 @@ interface AlertSectionProps {
 }
 
 function AlertSection({ alertKey: key, destinations, settings, limitUnit, onLimitUnit, onChange, open, onOpenChange }: AlertSectionProps) {
+    const t = useTranslations();
     const setting = settings[key];
-    const all = destinations.length === 2 ? "for both" : `for all ${destinations.length}`;
+    const all = destinations.length === 2 ? t("backups.forBoth") : t("backups.forAll", { count: destinations.length });
     const limit = key === "storageLimit";
 
     return (
-        <section aria-label={ALERT_NAMES[key]} className="py-4">
+        <section aria-label={localizedAlertNames(t)[key]} className="py-4">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">{ALERT_NAMES[key]}</p>
-                    <p className="text-xs text-muted-foreground">{nowText(key, destinations)}</p>
+                    <p className="text-sm font-semibold">{localizedAlertNames(t)[key]}</p>
+                    <p className="text-xs text-muted-foreground">{nowText(key, destinations, t)}</p>
                 </div>
                 <Tabs value={setting.choice} onValueChange={(choice) => onChange({ choice: choice as AlertChoice })} className="gap-0">
-                    <TabsList className="h-8" aria-label={`What happens to ${ALERT_NAMES[key]}`}>
-                        <TabsTrigger value="keep" className="px-2.5 text-xs">Keep as it is</TabsTrigger>
-                        <TabsTrigger value="on" className="px-2.5 text-xs">On</TabsTrigger>
-                        <TabsTrigger value="off" className="px-2.5 text-xs">Off</TabsTrigger>
+                    <TabsList className="h-8" aria-label={t("backups.whatHappensTo", { value: localizedAlertNames(t)[key] })}>
+                        <TabsTrigger value="keep" className="px-2.5 text-xs">{t("backups.keepAsItIs")}</TabsTrigger>
+                        <TabsTrigger value="on" className="px-2.5 text-xs">{t("common.onState")}</TabsTrigger>
+                        <TabsTrigger value="off" className="px-2.5 text-xs">{t("common.off")}</TabsTrigger>
                     </TabsList>
                 </Tabs>
             </div>
@@ -163,9 +179,9 @@ function AlertSection({ alertKey: key, destinations, settings, limitUnit, onLimi
                                 onValueChange={(value) => onChange({ value: value * UNITS[limitUnit] })}
                                 min={1}
                                 max={100_000}
-                                aria-label="Limit"
-                                decrementLabel="Less"
-                                incrementLabel="More"
+                                aria-label={t("backups.limit")}
+                                decrementLabel={t("common.less")}
+                                incrementLabel={t("common.morePasswordsPart")}
                             />
                             <Select
                                 value={limitUnit}
@@ -174,7 +190,7 @@ function AlertSection({ alertKey: key, destinations, settings, limitUnit, onLimi
                                     onChange({ value: Math.max(1, Math.round(setting.value / UNITS[limitUnit])) * UNITS[unit as Unit] });
                                 }}
                             >
-                                <SelectTrigger className="h-9 w-20" aria-label="Unit">
+                                <SelectTrigger className="h-9 w-20" aria-label={t("backups.unit")}>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -189,11 +205,11 @@ function AlertSection({ alertKey: key, destinations, settings, limitUnit, onLimi
                                 onValueChange={(value) => onChange({ value })}
                                 min={1}
                                 max={key === "usageSpike" ? 1000 : 8760}
-                                aria-label={key === "usageSpike" ? "Change in percent" : "Hours"}
-                                decrementLabel="Less"
-                                incrementLabel="More"
+                                aria-label={key === "usageSpike" ? t("backups.changeInPercent") : t("backups.hours")}
+                                decrementLabel={t("common.less")}
+                                incrementLabel={t("common.morePasswordsPart")}
                             />
-                            <span className="text-sm text-muted-foreground">{key === "usageSpike" ? "% between two measurements" : "hours"}</span>
+                            <span className="text-sm text-muted-foreground">{key === "usageSpike" ? t("backups.betweenTwoMeasurements") : t("common.hours")}</span>
                         </>
                     )}
                     <span className="text-xs text-muted-foreground">{all}</span>
@@ -207,7 +223,7 @@ function AlertSection({ alertKey: key, destinations, settings, limitUnit, onLimi
                 className="mt-3 inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-tone-ring/50"
             >
                 <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} aria-hidden="true" />
-                {setting.choice === "keep" ? "How each one has it now" : "What changes at each one"}
+                {setting.choice === "keep" ? t("backups.howEachOneHasItNow") : t("backups.whatChangesAtEachOne")}
             </button>
             {open && (
                 <ul className="mt-2 divide-y overflow-hidden rounded-lg border bg-page/40">
@@ -221,25 +237,25 @@ function AlertSection({ alertKey: key, destinations, settings, limitUnit, onLimi
                                     <DestinationTile destination={destination} size="sm" />
                                     <span className="truncate text-sm font-medium">{destination.name}</span>
                                 </span>
-                                {limit && <span className="w-32 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{formatBytes(destination.size)} stored</span>}
+                                {limit && <span className="w-32 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{formatBytes(destination.size)} {t("backups.stored")}</span>}
                                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                                     {setting.choice === "keep" ? (
-                                        <span className="text-muted-foreground">{valueText(key, before)}</span>
+                                        <span className="text-muted-foreground">{valueText(key, before, t)}</span>
                                     ) : differs(before, after) ? (
                                         <>
-                                            <span className="text-muted-foreground line-through">{valueText(key, before)}</span>
-                                            <ArrowRight className="size-3 text-muted-foreground" aria-label="then" />
-                                            <span className={cn("font-medium", fires ? "text-warning" : "text-tone")}>{valueText(key, after)}</span>
+                                            <span className="text-muted-foreground line-through">{valueText(key, before, t)}</span>
+                                            <ArrowRight className="size-3 text-muted-foreground" aria-label={t("backups.then")} />
+                                            <span className={cn("font-medium", fires ? "text-warning" : "text-tone")}>{valueText(key, after, t)}</span>
                                         </>
                                     ) : (
                                         <span className="text-muted-foreground">
-                                            {valueText(key, before)} <span className="text-muted-foreground/80">· stays</span>
+                                            {valueText(key, before, t)} <span className="text-muted-foreground/80">{t("backups.stays")}</span>
                                         </span>
                                     )}
                                     {fires && (
                                         <span className="inline-flex items-center gap-1 rounded-sm bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning">
                                             <TriangleAlert className="size-3" aria-hidden="true" />
-                                            fires right away
+                                            {t("backups.firesRightAway")}
                                         </span>
                                     )}
                                 </span>

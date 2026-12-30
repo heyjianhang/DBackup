@@ -3,6 +3,7 @@
  * entry in the sidebar asks for the tenant first, and an address of one opened in All tenants asks
  * the same on the page.
  */
+import { english, localized } from "@/i18n/translate";
 export interface OneTenantPage {
     path: string;
     /** The title of the pick, the name of the page. */
@@ -11,16 +12,17 @@ export interface OneTenantPage {
     description: string;
 }
 
-export const ONE_TENANT_PAGES: readonly OneTenantPage[] = [
-    { path: "/dashboard/setup", title: "Quick Setup", description: "It sets up the backups of one tenant, pick the one they belong to." },
-    { path: "/dashboard/vault", title: "Vault", description: "The keys and logins belong to one tenant, pick the one to open." },
-    { path: "/dashboard/templates", title: "Templates", description: "Every tenant has templates of its own, pick the one to open." },
-    { path: "/dashboard/users", title: "Users & Groups", description: "Members, groups, API keys and the audit log belong to one tenant, pick the one to open." },
-    { path: "/dashboard/settings", title: "Settings", description: "The name, the logo, the notifications and Recently deleted belong to one tenant, pick the one to open." },
-];
+export const localizedOneTenantPages = localized<readonly OneTenantPage[]>((t) => [
+    { path: "/dashboard/setup", title: t("nav.setup"), description: t("tenant.itSetsUpTheBackupsOf") },
+    { path: "/dashboard/vault", title: t("nav.vault"), description: t("tenant.theKeysAndLoginsBelongTo") },
+    { path: "/dashboard/templates", title: t("nav.templates"), description: t("tenant.everyTenantHasTemplatesOfIts") },
+    { path: "/dashboard/users", title: t("nav.users"), description: t("tenant.membersGroupsAPIKeysAndThe") },
+    { path: "/dashboard/settings", title: t("nav.settings"), description: t("tenant.theNameTheLogoTheNotifications") },
+]);
+export const ONE_TENANT_PAGES = localizedOneTenantPages(english);
 
 /** The page of one tenant at an address, its sub-pages included, null for any other. */
-export function oneTenantPage(href: string): OneTenantPage | null {
+export function oneTenantPage(href: string, t = english): OneTenantPage | null {
     const path = new URL(href, "http://dbackup.invalid").pathname;
-    return ONE_TENANT_PAGES.find((page) => path === page.path || path.startsWith(`${page.path}/`)) ?? null;
+    return localizedOneTenantPages(t).find((page) => path === page.path || path.startsWith(`${page.path}/`)) ?? null;
 }

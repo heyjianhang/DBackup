@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { CalendarDays, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ const OPTION = "rounded-md px-2.5 text-xs font-medium whitespace-nowrap outline-
  * offers today and earlier. The pills and the field take the tone of the task around them.
  */
 export function StartChoice({ label, day, onChange, isAllowed, earlierDisabled = false, compact = false, children }: StartChoiceProps) {
+    const t = useTranslations();
     const { formatDate, timezone } = useDateFormatter();
     const [earlier, setEarlier] = useState(day !== null);
     const [open, setOpen] = useState(false);
@@ -57,12 +59,12 @@ export function StartChoice({ label, day, onChange, isAllowed, earlierDisabled =
         <div className={cn(compact ? "flex flex-wrap items-center gap-2" : "space-y-2")}>
             {label && (compact ? <span id={labelId} className="text-xs text-muted-foreground">{label}</span> : <Label id={labelId}>{label}</Label>)}
             <div className="flex flex-wrap items-center gap-2">
-                <div role="radiogroup" aria-labelledby={label ? labelId : undefined} aria-label={label ? undefined : "Starts"} className="flex rounded-lg bg-muted p-0.5">
-                    {option(!fromDay, "Now", () => {
+                <div role="radiogroup" aria-labelledby={label ? labelId : undefined} aria-label={label ? undefined : t("explorer.starts")} className="flex rounded-lg bg-muted p-0.5">
+                    {option(!fromDay, t("common.nowAssignmentStart"), () => {
                         setEarlier(false);
                         onChange(null);
                     })}
-                    {option(fromDay, "From a day", () => {
+                    {option(fromDay, t("explorer.fromADay"), () => {
                         setEarlier(true);
                         setOpen(true);
                     }, earlierDisabled)}
@@ -75,11 +77,11 @@ export function StartChoice({ label, day, onChange, isAllowed, earlierDisabled =
                                 variant="outline"
                                 size="sm"
                                 className={cn("min-w-36 justify-between font-normal tabular-nums focus-visible:border-tone-ring focus-visible:ring-tone-ring/50", compact && "h-7")}
-                                aria-label="The day it starts"
+                                aria-label={t("explorer.theDayItStarts")}
                             >
                                 <span className="flex items-center gap-2">
                                     <CalendarDays className="text-muted-foreground" />
-                                    {day ? formatDate(dayStart(day, timezone), "P") : <span className="text-muted-foreground">Pick a day</span>}
+                                    {day ? formatDate(dayStart(day, timezone), "P") : <span className="text-muted-foreground">{t("explorer.pickADay")}</span>}
                                 </span>
                                 <ChevronDown className="opacity-50" />
                             </Button>

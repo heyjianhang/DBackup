@@ -4,6 +4,7 @@
  */
 
 /** How long a link works unless the admin picks another time. */
+import { english } from "@/i18n/translate";
 export const INVITE_DAYS = 7;
 export const INVITE_MIN_DAYS = 1;
 export const INVITE_MAX_DAYS = 30;
@@ -21,4 +22,4 @@ export function nextToExpire<T extends { expiresAt: string }>(invitations: reado
 }
 
 /** "1 open invitation", "3 open invitations". */
-export const openInvitationsLabel = (count: number) => `${count.toLocaleString()} open ${count === 1 ? "invitation" : "invitations"}`;
+export const openInvitationsLabel = (count: number, t = english) => t("users.open", { count: count.toLocaleString(), inflection: t.unit(count, "invitation", "invitations") });

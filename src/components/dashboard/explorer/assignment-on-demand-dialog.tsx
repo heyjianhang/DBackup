@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { Info, Loader2, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -37,8 +39,8 @@ interface OnDemandDialogProps {
 }
 
 /** "3 a day", "none" or "off here", what a stored number allows. */
-const words = (perDay: number | null, tenantName: string) =>
-    perDay === null ? `as ${tenantName}` : perDay === ON_DEMAND_OFF ? "off here" : `${perDay} a day`;
+const words = (perDay: number | null, tenantName: string, t = english) =>
+    perDay === null ? t("explorer.as", { tenantName }) : perDay === ON_DEMAND_OFF ? t("explorer.offHere") : t("common.aDay", { perDay });
 
 /**
  * Backups on demand of a database given to a tenant, or of every database a rule gives, in the
@@ -47,46 +49,47 @@ const words = (perDay: number | null, tenantName: string) =>
  * this server for that database alone, in this tenant's queue.
  */
 export function OnDemandDialog({ serverId, serverName, target, onClose, onSaved }: OnDemandDialogProps) {
+    const t = useTranslations();
     const [choice, setChoice] = useState<OnDemandSource>(onDemandSource(target.perDay));
     const [perDay, setPerDay] = useState(target.perDay !== null && target.perDay !== ON_DEMAND_OFF ? target.perDay : target.tenantPerDay ?? ON_DEMAND_DEFAULT);
     const [pending, setPending] = useState(false);
     const database = target.kind === "database";
-    const what = database ? target.name : `the databases of the rule ${target.pattern}`;
+    const what = database ? target.name : t("explorer.theDatabasesOfTheRule", { pattern: target.pattern });
     const value = choice === "tenant" ? null : choice === "off" ? ON_DEMAND_OFF : perDay;
     const changed = value !== target.perDay;
-    const tenantWords = target.tenantPerDay === null ? "none" : `${target.tenantPerDay} a day`;
+    const tenantWords = target.tenantPerDay === null ? "none" : t("common.aDay", { perDay: target.tenantPerDay });
 
     const options: ModeOption[] = [
         {
             value: "tenant",
-            title: `As ${target.tenantName}, ${tenantWords}`,
-            description: `Follows the number the platform sets for ${target.tenantName}, also when it changes.`,
+            title: t("explorer.asAssignmentOnDemandDialog", { tenantName: target.tenantName, tenantWords }),
+            description: t("explorer.followsTheNumberThePlatformSets", { tenantName: target.tenantName }),
         },
         {
             value: "own",
-            title: "A number of its own",
-            description: database ? `Only for ${target.name}, the other databases of ${target.tenantName} keep theirs.` : `For each database of the rule, the other databases of ${target.tenantName} keep theirs.`,
+            title: t("explorer.aNumberOfItsOwn"),
+            description: database ? t("explorer.onlyForTheOtherDatabasesOf", { name: target.name, tenantName: target.tenantName }) : t("explorer.forEachDatabaseOfTheRule", { tenantName: target.tenantName }),
             content: (
                 <span className="flex items-center gap-2 text-sm text-muted-foreground">
                     <NumberStepper
-                        aria-label="Backups a day"
+                        aria-label={t("common.backupsADay")}
                         value={perDay}
                         onValueChange={setPerDay}
                         min={ON_DEMAND_MIN}
                         max={ON_DEMAND_MAX}
-                        decrementLabel="Fewer a day"
-                        incrementLabel="More a day"
+                        decrementLabel={t("common.fewerADay")}
+                        incrementLabel={t("common.moreADay")}
                         disabled={pending}
                         className="w-28"
                     />
-                    a day, whatever {target.tenantName} has
+                    {t("explorer.aDayWhatever")} {target.tenantName} {t("explorer.hasAssignmentOnDemandDialog")}
                 </span>
             ),
         },
         {
             value: "off",
-            title: database ? `Off for ${target.name}` : "Off for the databases of the rule",
-            description: `${target.tenantName} cannot start a backup of ${database ? target.name : "them"}, whatever it may for its other databases.`,
+            title: database ? t("explorer.offFor", { name: target.name }) : t("explorer.offForTheDatabasesOfThe"),
+            description: t("explorer.cannotStartABackupOfWhatever", { tenantName: target.tenantName, detail: database ? target.name : "them" }),
         },
     ];
 
@@ -101,12 +104,12 @@ export function OnDemandDialog({ serverId, serverName, target, onClose, onSaved 
                 return;
             }
             toast.success(value === null
-                ? `${database ? target.name : "The rule"} follows ${target.tenantName} again`
-                : value === ON_DEMAND_OFF ? `Backups on demand are off for ${what}` : `${target.tenantName} may start ${value} ${value === 1 ? "backup" : "backups"} a day of ${what}`);
+                ? t("common.followsAgain", { detail: database ? target.name : t("explorer.theRule"), tenantName: target.tenantName })
+                : value === ON_DEMAND_OFF ? t("explorer.backupsOnDemandAreOffFor", { what }) : t("explorer.mayStartADayOf", { tenantName: target.tenantName, value, value3: t.unit(value, "backup", "backups"), what }));
             onSaved();
         } catch (error: unknown) {
             log.warn("Changing backups on demand failed", { serverId }, wrapError(error));
-            toast.error("Backups on demand could not be changed.");
+            toast.error(t("common.backupsOnDemandCouldNotBe"));
         } finally {
             setPending(false);
         }
@@ -116,19 +119,19 @@ export function OnDemandDialog({ serverId, serverName, target, onClose, onSaved 
         <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
             <DialogContent tone="edit" showCloseButton={false} className={cn(DIALOG_SURFACE, "sm:max-w-xl")}>
                 <DialogHead tone="edit" icon={Zap}>
-                    <DialogTitle className="text-base">Backups on demand</DialogTitle>
+                    <DialogTitle className="text-base">{t("common.backupsOnDemand")}</DialogTitle>
                     <DialogDescription className={dialogNoteClass("edit")}>
-                        {database ? target.name : <span className="font-mono">{target.pattern}</span>} · {target.tenantName} on {serverName}
+                        {database ? target.name : <span className="font-mono">{target.pattern}</span>} · {target.tenantName} {t("common.on")} {serverName}
                     </DialogDescription>
                 </DialogHead>
 
                 <div className="space-y-4 p-5">
-                    <ChoiceCards value={choice} onValueChange={(next) => setChoice(next as OnDemandSource)} options={options} className="sm:grid-cols-1" disabled={pending} aria-label="Backups on demand" />
+                    <ChoiceCards value={choice} onValueChange={(next) => setChoice(next as OnDemandSource)} options={options} className="sm:grid-cols-1" disabled={pending} aria-label={t("common.backupsOnDemand")} />
                     <p className="flex gap-2.5 rounded-lg border bg-muted/30 px-3 py-2.5 text-sm text-muted-foreground">
                         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                         <span>
-                            Each one runs the job of {serverName} for that database alone, in your queue and your History, and never while the job runs.
-                            {database ? "" : " The number counts for each database of the rule on its own."} A day ends at midnight in the time zone of the instance.
+                            {t("explorer.eachOneRunsTheJobOf")} {serverName} {t("explorer.forThatDatabaseAloneInYour")}
+                            {database ? "" : t("explorer.theNumberCountsForEachDatabase")} {t("explorer.aDayEndsAtMidnightIn")}
                         </span>
                     </p>
                 </div>
@@ -136,13 +139,13 @@ export function OnDemandDialog({ serverId, serverName, target, onClose, onSaved 
                 <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                     {changed && (
                         <span className="mr-auto min-w-0 truncate text-xs text-muted-foreground">
-                            Changed: from {words(target.perDay, target.tenantName)} to {words(value, target.tenantName)}
+                            {t("explorer.changedFrom")} {words(target.perDay, target.tenantName, t)} {t("common.toAssignmentOnDemandDialog")} {words(value, target.tenantName, t)}
                         </span>
                     )}
-                    <Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button>
+                    <Button variant="outline" onClick={onClose} disabled={pending}>{t("common.cancel")}</Button>
                     <Button onClick={() => void save()} disabled={!changed || pending}>
                         {pending ? <Loader2 className="animate-spin" /> : <Zap />}
-                        Save
+                        {t("common.save")}
                     </Button>
                 </div>
             </DialogContent>

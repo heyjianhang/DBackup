@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import Link from "next/link";
 import { ArrowRight, ChevronRight, Database } from "lucide-react";
 import { count } from "@/components/dashboard/storage/explorer/explorer-format";
@@ -26,19 +27,20 @@ interface ServerDatabasesProps {
  * page. A Redis or Valkey server lists its numbered databases with their keys instead.
  */
 export function ServerDatabases({ server, databases, jobsById, coverage }: ServerDatabasesProps) {
+    const t = useTranslations();
     const instance = databases.find((database) => database.kind === "instance") ?? null;
     const sorted = [...databases].sort((a, b) => (b.sizeInBytes ?? -1) - (a.sizeInBytes ?? -1) || a.name.localeCompare(b.name));
     const biggest = Math.max(0, ...databases.map((database) => database.sizeInBytes ?? 0));
     const covered = databases.filter((database) => database.jobIds.length > 0).length;
     const sub = instance
-        ? `${count(instance.logical.length + instance.emptyLogical, "database")}, ${instance.logical.length} with keys`
-        : `${count(databases.length, "database")}${coverage ? `, ${covered} in a job` : ""}, biggest first`;
+        ? t("explorer.withKeys", { count: count(instance.logical.length + instance.emptyLogical, "database", undefined, t), count2: instance.logical.length })
+        : t("explorer.biggestFirstServerDatabases", { count: count(databases.length, "database", undefined, t), detail: coverage ? t("explorer.inAJobServerDatabases", { covered }) : "" });
 
     return (
-        <section aria-label="Databases" className="min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm">
+        <section aria-label={t("common.databases")} className="min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm">
             <div className="flex items-start gap-3 px-5 pt-4 pb-3">
                 <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold">Databases</h3>
+                    <h3 className="font-semibold">{t("common.databases")}</h3>
                     <p className="truncate text-sm text-muted-foreground">{sub}</p>
                 </div>
                 {!instance && databases.length > 0 && (
@@ -47,7 +49,7 @@ export function ServerDatabases({ server, databases, jobsById, coverage }: Serve
                         className="inline-flex shrink-0 items-center gap-1.5 rounded-sm text-sm font-medium outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
                         <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                        All {databases.length.toLocaleString()} in Databases
+                        {t("history.all")} {databases.length.toLocaleString()} {t("explorer.inDatabases")}
                     </Link>
                 )}
             </div>
@@ -59,15 +61,15 @@ export function ServerDatabases({ server, databases, jobsById, coverage }: Serve
                             <Link href={databaseHref(instance, { table: entry.name })} className={ROW}>
                                 <Database className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                 <span className="min-w-0 flex-1 truncate text-sm font-medium">db{entry.name}</span>
-                                <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{compactCount(entry.keys)} keys</span>
+                                <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{compactCount(entry.keys)} {t("explorer.keys")}</span>
                                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                             </Link>
                         </li>
                     ))}
-                    {instance.emptyLogical > 0 && <li className="border-t px-5 py-2.5 text-sm text-muted-foreground">{count(instance.emptyLogical, "empty database")}</li>}
+                    {instance.emptyLogical > 0 && <li className="border-t px-5 py-2.5 text-sm text-muted-foreground">{count(instance.emptyLogical, "empty database", undefined, t)}</li>}
                 </ul>
             ) : databases.length === 0 ? (
-                <p className="border-t px-5 py-6 text-center text-sm text-muted-foreground">DBackup has not read any database of {server.name} yet.</p>
+                <p className="border-t px-5 py-6 text-center text-sm text-muted-foreground">{t("explorer.dBackupHasNotReadAnyDatabase")} {server.name} {t("explorer.yet")}</p>
             ) : (
                 <ul>
                     {sorted.slice(0, SHOWN).map((database) => {
@@ -79,7 +81,7 @@ export function ServerDatabases({ server, databases, jobsById, coverage }: Serve
                                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{database.name}</span>
                                     <span className="w-24 shrink-0">
                                         {database.sizeInBytes === null ? (
-                                            <span className="text-xs text-muted-foreground">no size</span>
+                                            <span className="text-xs text-muted-foreground">{t("explorer.noSize")}</span>
                                         ) : (
                                             <>
                                                 <span className="block text-xs tabular-nums">{formatBytes(database.sizeInBytes)}</span>
@@ -100,7 +102,7 @@ export function ServerDatabases({ server, databases, jobsById, coverage }: Serve
                         );
                     })}
                     {databases.length > SHOWN && (
-                        <li className="border-t px-5 py-2.5 text-sm text-muted-foreground">and {count(databases.length - SHOWN, "more database")}</li>
+                        <li className="border-t px-5 py-2.5 text-sm text-muted-foreground">{t("common.andDatabaseTimelineParts")} {count(databases.length - SHOWN, "more database", undefined, t)}</li>
                     )}
                 </ul>
             )}

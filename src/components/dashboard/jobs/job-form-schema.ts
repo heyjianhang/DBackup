@@ -1,3 +1,4 @@
+import { english, localized } from "@/i18n/translate";
 import { z } from "zod";
 import { DEFAULT_RETENTION_SENTINEL } from "@/components/templates/retention-policy-picker";
 import { isValidCron } from "@/lib/core/cron";
@@ -68,30 +69,30 @@ export function parsePgCompression(pgCompression: string | undefined): { algo: P
     return { algo, level: isNaN(level) ? (PG_LEVELS[algo]?.default ?? 6) : level };
 }
 
-const destinationSchema = z.object({
-    configId: z.string().min(1, "Pick a destination."),
+const localizedDestinationSchema = localized((t) => z.object({
+    configId: z.string().min(1, t("jobs.pickADestination")),
     // Legacy inline retention, sent back untouched. Destinations follow a retention policy now,
     // and a typed object here would only strip fields it does not know on every save.
     retention: z.record(z.string(), z.unknown()),
     retentionPolicyId: z.string().optional(),
-});
+}));
 
-const directorySourceSchema = z.object({
-    configId: z.string().min(1, "Pick a connection."),
-    path: z.string().min(1, "Enter a path or browse for one."),
+const localizedDirectorySourceSchema = localized((t) => z.object({
+    configId: z.string().min(1, t("jobs.pickAConnectionJobFormSchema")),
+    path: z.string().min(1, t("jobs.enterAPathOrBrowseFor")),
     excludePatterns: z.array(z.string()),
     excludePatternPresetIds: z.array(z.string()),
     stopContainers: z.boolean(),
-});
+}));
 
-export const jobSchema = z
+export const localizedJobSchema = localized((t) => z
     .object({
         // The same rule the job service checks, so the field says it before a save is refused.
-        name: z.string().trim().min(1, "Give the job a name.").refine((name) => !isUnsafeJobFolderName(name), JOB_FOLDER_NAME),
+        name: z.string().trim().min(1, t("jobs.giveTheJobAName")).refine((name) => !isUnsafeJobFolderName(name), JOB_FOLDER_NAME),
         enabled: z.boolean(),
         /** Own cron expression, or one that follows a schedule preset. */
         scheduleMode: z.enum(["own", "preset"]),
-        schedule: z.string().trim().min(1, "Pick when the job runs."),
+        schedule: z.string().trim().min(1, t("jobs.pickWhenTheJobRuns")),
         schedulePresetId: z.string().nullable(),
         /** A database, folders from storage connections, or both. */
         sourceMode: z.enum(["db", "dirs", "both"]),
@@ -99,8 +100,8 @@ export const jobSchema = z
         /** Every database of the server, also ones added later, or the picked ones. */
         databaseScope: z.enum(["all", "some"]),
         databases: z.array(z.string()),
-        directorySources: z.array(directorySourceSchema),
-        destinations: z.array(destinationSchema).min(1, "Add at least one destination."),
+        directorySources: z.array(localizedDirectorySourceSchema(t)),
+        destinations: z.array(localizedDestinationSchema(t)).min(1, t("jobs.addAtLeastOneDestination")),
         encryptionProfileId: z.string(),
         namingTemplateId: z.string().optional(),
         compression: z.enum(["NONE", "GZIP", "BROTLI"]),
@@ -111,42 +112,43 @@ export const jobSchema = z
         notificationTemplateIds: z.array(z.string()),
         skipVerification: z.boolean(),
         backupMode: z.enum(["FULL", "INCREMENTAL"]),
-        fullEveryDays: z.number({ message: "Enter a number of days." }),
+        fullEveryDays: z.number({ message: t("jobs.enterANumberOfDays") }),
         verifyByHash: z.boolean(),
     })
     .superRefine((values, ctx) => {
         if (values.scheduleMode === "preset" && !values.schedulePresetId) {
-            ctx.addIssue({ code: "custom", path: ["schedulePresetId"], message: "Pick the preset the job follows." });
+            ctx.addIssue({ code: "custom", path: ["schedulePresetId"], message: t("jobs.pickThePresetTheJobFollows") });
         }
         // A schedule the scheduler cannot read would never run. The picker says what is wrong.
         if (values.scheduleMode === "own" && values.schedule.trim() !== "" && !isValidCron(values.schedule)) {
-            ctx.addIssue({ code: "custom", path: ["schedule"], message: "The scheduler cannot read this schedule." });
+            ctx.addIssue({ code: "custom", path: ["schedule"], message: t("jobs.theSchedulerCannotReadThisSchedule") });
         }
         if (values.sourceMode !== "dirs" && !values.sourceId) {
-            ctx.addIssue({ code: "custom", path: ["sourceId"], message: "Pick the database to back up." });
+            ctx.addIssue({ code: "custom", path: ["sourceId"], message: t("jobs.pickTheDatabaseToBackUp") });
         }
         if (values.sourceMode !== "dirs" && values.databaseScope === "some" && values.databases.length === 0) {
-            ctx.addIssue({ code: "custom", path: ["databases"], message: "Pick at least one database, or back up all of them." });
+            ctx.addIssue({ code: "custom", path: ["databases"], message: t("common.pickAtLeastOneDatabaseOr") });
         }
         // Only an incremental job with folders builds chains. Anywhere else the setting is hidden
         // and unused, so a value from an older version cannot stop the save.
         const chained = values.sourceMode !== "db" && values.backupMode === "INCREMENTAL";
         if (chained && !(Number.isInteger(values.fullEveryDays) && values.fullEveryDays >= 1 && values.fullEveryDays <= 365)) {
-            ctx.addIssue({ code: "custom", path: ["fullEveryDays"], message: "Pick between 1 and 365 days." });
+            ctx.addIssue({ code: "custom", path: ["fullEveryDays"], message: t("jobs.pickBetween1And365Days") });
         }
         if (values.sourceMode !== "db" && values.directorySources.length === 0) {
-            ctx.addIssue({ code: "custom", path: ["directorySources"], message: "Add at least one folder." });
+            ctx.addIssue({ code: "custom", path: ["directorySources"], message: t("jobs.addAtLeastOneFolder") });
         }
         // The same folder of the same connection twice would only back it up twice.
         const seen = new Set<string>();
         values.directorySources.forEach((source, index) => {
             const key = `${source.configId}::${source.path}`;
             if (source.configId && source.path && seen.has(key)) {
-                ctx.addIssue({ code: "custom", path: ["directorySources", index, "path"], message: "This folder is in the list already." });
+                ctx.addIssue({ code: "custom", path: ["directorySources", index, "path"], message: t("jobs.thisFolderIsInTheList") });
             }
             seen.add(key);
         });
-    });
+    }));
+export const jobSchema = localizedJobSchema(english);
 
 export type JobFormValues = z.infer<typeof jobSchema>;
 export type DirectorySourceValue = JobFormValues["directorySources"][number];

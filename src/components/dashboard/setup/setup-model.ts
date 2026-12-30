@@ -1,3 +1,4 @@
+import { english, localized } from "@/i18n/translate";
 import { Bell, CalendarClock, Database, HardDrive, Lock, type LucideIcon } from "lucide-react";
 import { Cron } from "croner";
 import { getAdapterDefinition } from "@/lib/adapters/definitions";
@@ -51,22 +52,22 @@ export interface SetupStep {
     optional?: boolean;
 }
 
-const STEPS: SetupStep[] = [
-    { id: "database", title: "Database", question: "What do you want to back up?", note: "The server whose databases go into the backup", todo: "What to back up", icon: Database },
+const localizedSteps = localized<SetupStep[]>((t) => [
+    { id: "database", title: t("common.database"), question: t("setup.whatDoYouWantToBack"), note: t("setup.theServerWhoseDatabasesGoInto"), todo: t("setup.whatToBackUp"), icon: Database },
     {
-        id: "destination", title: "Destination", question: "Where should the backups go?", note: "A destination can hold the backups of many jobs", todo: "Where the backups go",
+        id: "destination", title: t("job.destination"), question: t("setup.whereShouldTheBackupsGo"), note: t("setup.aDestinationCanHoldTheBackups"), todo: t("setup.whereTheBackupsGo"),
         icon: HardDrive,
     },
     {
-        id: "encryption", title: "Encryption", question: "Should the backups be encrypted?", note: "With a key from the Vault, before they leave DBackup", todo: "Optional, a key from the Vault",
+        id: "encryption", title: t("backup.encrypt"), question: t("setup.shouldTheBackupsBeEncrypted"), note: t("setup.withAKeyFromTheVault"), todo: t("setup.optionalAKeyFromTheVault"),
         icon: Lock, optional: true,
     },
     {
-        id: "notification", title: "Notifications", question: "Who hears about a run?", note: "A channel DBackup reports the runs to", todo: "Optional, who hears about a run",
+        id: "notification", title: t("history.notify"), question: t("setup.whoHearsAboutARun"), note: t("setup.aChannelDBackupReportsTheRuns"), todo: t("setup.optionalWhoHearsAboutARun"),
         icon: Bell, optional: true,
     },
-    { id: "job", title: "Backup job", question: "When does it run, and what goes in?", note: "The job ties the parts above together", todo: "When it runs and what goes in", icon: CalendarClock },
-];
+    { id: "job", title: t("setup.backupJob"), question: t("setup.whenDoesItRunAndWhat"), note: t("setup.theJobTiesThePartsAbove"), todo: t("setup.whenItRunsAndWhatGoes"), icon: CalendarClock },
+]);
 
 interface StepRights {
     canCreateVault: boolean;
@@ -81,11 +82,11 @@ interface StepRights {
  * to create a key: the part then offers the keys of the Vault, which the job form offers to
  * whoever writes jobs as well.
  */
-export function setupSteps({ canCreateVault, canCreateNotification, encryptionRequired = false }: StepRights): SetupStep[] {
-    return STEPS.flatMap((step) => {
+export function setupSteps({ canCreateVault, canCreateNotification, encryptionRequired = false }: StepRights, t = english): SetupStep[] {
+    return localizedSteps(t).flatMap((step) => {
         if (step.id === "notification" && !canCreateNotification) return [];
         if (step.id !== "encryption") return [step];
-        if (encryptionRequired) return [{ ...step, optional: false, todo: "A key, the destination takes only encrypted backups" }];
+        if (encryptionRequired) return [{ ...step, optional: false, todo: t("setup.aKeyTheDestinationTakesOnly") }];
         return canCreateVault ? [step] : [];
     });
 }
@@ -126,16 +127,16 @@ export function nextRun(schedule: string, timezone: string, from?: Date): Date |
 }
 
 /** How often a job runs, in the words of the schedule cards, "every night". */
-export function scheduleName(schedule: string): string {
+export function scheduleName(schedule: string, t = english): string {
     switch (scheduleChoiceOf(schedule)) {
         case "hourly":
-            return "every hour";
+            return t("common.everyHourNotificationWords");
         case "nightly":
-            return "every night";
+            return t("setup.everyNightSetupModel");
         case "weekly":
-            return "every week";
+            return t("setup.everyWeekSetupModel");
         default:
-            return "custom schedule";
+            return t("setup.customSchedule");
     }
 }
 

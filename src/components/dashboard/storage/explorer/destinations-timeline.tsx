@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo } from "react";
 import { Layers, Scissors } from "lucide-react";
 import { signedBytes } from "@/components/dashboard/widgets/storage-history-data";
@@ -50,6 +51,7 @@ interface DestinationsTimelineProps {
  * destination shows its details below.
  */
 export function DestinationsTimeline({ destinations, runs, jobs, plan, picked, onPick }: DestinationsTimelineProps) {
+    const t = useTranslations();
     const format = useTimelineFormat();
     const { ref, cols } = useColumns();
     const today = format.dayOf(new Date().toISOString());
@@ -145,14 +147,14 @@ export function DestinationsTimeline({ destinations, runs, jobs, plan, picked, o
 
     const template = gridTemplate(cols);
     const sub = ahead
-        ? `The last ${cols - AHEAD} days and the next ${AHEAD}, what arrives and what the retention removes`
-        : `${format.short(days[0])} to ${last === today ? "today" : format.short(last)} · a destination shows its details below`;
+        ? t("backups.theLastDaysAndTheNext", { value: cols - AHEAD, AHEAD })
+        : t("backups.toADestinationShowsItsDetails", { value: format.short(days[0]), detail: last === today ? "today" : format.short(last) });
 
     return (
         <div ref={ref} className="min-w-0">
             <div className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
                 <div className="min-w-0">
-                    <p className="font-semibold">Timeline</p>
+                    <p className="font-semibold">{t("common.timeline")}</p>
                     <p className="truncate text-sm text-muted-foreground">{cols > 0 ? sub : " "}</p>
                 </div>
                 <TimelineNav days={days} today={today} last={last} ahead={ahead} ready={cols > 0} pickedDay={null} problems={problems} onToday={toToday} onBack={back} onForward={forward} onJump={center} />
@@ -161,11 +163,11 @@ export function DestinationsTimeline({ destinations, runs, jobs, plan, picked, o
             {cols === 0 ? (
                 <div className="px-5 pb-4"><Skeleton className="h-40 w-full" /></div>
             ) : rows.length === 0 ? (
-                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">No destinations with these filters.</p>
+                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">{t("backups.noDestinationsWithTheseFilters")}</p>
             ) : (
                 <div className="relative">
                     <TimelineBands days={days} today={today} pickedDay={null} template={template} />
-                    <TimelineAheadCaption days={days} today={today} template={template}>Next {AHEAD} days, what arrives and what the retention removes</TimelineAheadCaption>
+                    <TimelineAheadCaption days={days} today={today} template={template}>{t("backups.nextRetentionDays", { days: AHEAD })}</TimelineAheadCaption>
                     <TimelineAxis days={days} today={today} pickedDay={null} template={template} format={format} />
 
                     <div className="relative grid items-end border-b px-5 py-1.5" style={template}>
@@ -174,14 +176,14 @@ export function DestinationsTimeline({ destinations, runs, jobs, plan, picked, o
                                 <Layers className="size-4 text-muted-foreground" />
                             </span>
                             <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold">Every destination</p>
-                                <p className="truncate text-xs text-muted-foreground">Backups that arrived each day</p>
+                                <p className="truncate text-sm font-semibold">{t("backups.everyDestination")}</p>
+                                <p className="truncate text-xs text-muted-foreground">{t("backups.backupsThatArrivedEachDay")}</p>
                             </div>
                         </div>
                         {totals.map((total) => {
                             const height = total.count === 0 ? 0 : Math.max(4, Math.round((total.count / peak) * 26));
                             return (
-                                <div key={total.day} className="flex h-10 min-w-0 flex-col items-center justify-end gap-0.5" aria-label={`${count(total.count, "backup")}, ${format.date(total.day)}`}>
+                                <div key={total.day} className="flex h-10 min-w-0 flex-col items-center justify-end gap-0.5" aria-label={`${count(total.count, "backup", undefined, t)}, ${format.date(total.day)}`}>
                                     <span className={cn("text-[10px] tabular-nums", total.planned ? "text-muted-foreground/70" : "text-muted-foreground")}>{total.count || ""}</span>
                                     {height > 0 && (
                                         <span
@@ -216,7 +218,7 @@ export function DestinationsTimeline({ destinations, runs, jobs, plan, picked, o
                                     <span className="block truncate text-xs text-muted-foreground">
                                         {allTenants && nameOf(destination.tenantId) && `${nameOf(destination.tenantId)} · `}
                                         {formatBytes(destination.size)}
-                                        {destination.growth !== null && ` · ${signedBytes(destination.growth)} in 7 days`}
+                                        {destination.growth !== null && t("backups.in7DaysDestinationsTimeline", { signedBytes: signedBytes(destination.growth) })}
                                     </span>
                                 </span>
                             </button>
@@ -229,15 +231,15 @@ export function DestinationsTimeline({ destinations, runs, jobs, plan, picked, o
             )}
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t bg-page/60 px-5 py-2.5 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] bg-foreground/55" />Backups arrived</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] border-2 border-warning bg-warning/20" />A copy is missing</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] border-2 border-dashed border-destructive" />Does not answer today</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] bg-foreground/55" />{t("backups.backupsArrived")}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] border-2 border-warning bg-warning/20" />{t("backups.aCopyIsMissing")}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] border-2 border-dashed border-destructive" />{t("backups.doesNotAnswerToday")}</span>
                 {destinations.some((destination) => destination.airGapped) && (
-                    <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] border border-dashed border-muted-foreground/60" />Air-gapped, not connected</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] border border-dashed border-muted-foreground/60" />{t("common.airGappedNotConnected")}</span>
                 )}
-                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] border-[1.5px] border-dashed border-foreground/55" />Planned</span>
-                <span className="inline-flex items-center gap-1.5"><Scissors className="size-3.5" aria-hidden="true" />Retention removes backups</span>
-                <span className="ml-auto">A click on a destination shows its details</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3.5 rounded-[4px] border-[1.5px] border-dashed border-foreground/55" />{t("common.planned")}</span>
+                <span className="inline-flex items-center gap-1.5"><Scissors className="size-3.5" aria-hidden="true" />{t("backups.retentionRemovesBackups")}</span>
+                <span className="ml-auto">{t("backups.aClickOnADestinationShows")}</span>
             </div>
         </div>
     );

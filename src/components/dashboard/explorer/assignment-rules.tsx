@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import { ArrowRight, Asterisk, Database, History, MoreHorizontal, Plus, Trash2, Zap } from "lucide-react";
 import { TenantTileMark } from "@/components/tenant/tenant-pick";
@@ -30,6 +31,7 @@ interface AssignmentRulesProps {
 
 /** One rule: its pattern, the tenant it gives to, its priority and start, and what it gives now. */
 function RuleItem({ rule, gives, canAssign, onRemove, onOnDemand }: { rule: RuleRow; gives: string[]; canAssign: boolean; onRemove: () => void; onOnDemand: () => void }) {
+    const t = useTranslations();
     return (
         <li className="space-y-2 border-t px-5 py-3.5">
             <div className="flex min-w-0 items-center gap-2">
@@ -47,24 +49,24 @@ function RuleItem({ rule, gives, canAssign, onRemove, onOnDemand }: { rule: Rule
                         <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="ml-auto size-8 shrink-0 p-0">
                                 <MoreHorizontal />
-                                <span className="sr-only">Open menu for the rule {rule.pattern}</span>
+                                <span className="sr-only">{t("explorer.openMenuForTheRule")} {rule.pattern}</span>
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-52">
-                            <DropdownMenuItem tone="edit" onSelect={onOnDemand}><Zap /> Backups on demand</DropdownMenuItem>
-                            <DropdownMenuItem variant="destructive" tone="destructive" onSelect={onRemove}><Trash2 /> Remove rule</DropdownMenuItem>
+                            <DropdownMenuItem tone="edit" onSelect={onOnDemand}><Zap /> {t("common.backupsOnDemand")}</DropdownMenuItem>
+                            <DropdownMenuItem variant="destructive" tone="destructive" onSelect={onRemove}><Trash2 /> {t("explorer.removeRule")}</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}
             </div>
             <p className="text-xs text-muted-foreground tabular-nums">
-                Priority {rule.priority} · from <DateDisplay date={rule.validFrom} format="P" />
+                {t("explorer.priority")} {rule.priority} {t("explorer.from")} <DateDisplay date={rule.validFrom} format="P" />
             </p>
-            <OnDemandNote line={onDemandLine(rule.onDemandPerDay, rule.tenantOnDemand, rule.tenantName)} />
+            <OnDemandNote line={onDemandLine(rule.onDemandPerDay, rule.tenantOnDemand, rule.tenantName, t)} />
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="text-muted-foreground">Gives now</span>
+                <span className="text-muted-foreground">{t("explorer.givesNow")}</span>
                 {gives.length === 0 ? (
-                    <span className="text-muted-foreground">no database</span>
+                    <span className="text-muted-foreground">{t("explorer.noDatabase")}</span>
                 ) : (
                     gives.map((name) => (
                         <span key={name} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-medium">
@@ -84,6 +86,7 @@ function RuleItem({ rule, gives, canAssign, onRemove, onOnDemand }: { rule: Rule
  * what it would give. The foot counts the changes of this year and leads to who held what.
  */
 export function AssignmentRules({ serverId, serverName, data, canAssign, now, changes, onShowTimeline, onChanged }: AssignmentRulesProps) {
+    const t = useTranslations();
     const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState<RuleRow | null>(null);
     const [onDemand, setOnDemand] = useState<RuleRow | null>(null);
@@ -92,16 +95,16 @@ export function AssignmentRules({ serverId, serverName, data, canAssign, now, ch
     const rules = useMemo(() => activeRules(data.rules), [data.rules]);
 
     return (
-        <section aria-label="Rules" className="min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm">
+        <section aria-label={t("explorer.rules")} className="min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm">
             <div className="flex items-start gap-3 px-5 pt-4 pb-3">
                 <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold">Rules</h3>
-                    <p className="text-sm text-muted-foreground">Give every database whose name matches, also the ones the server gets later. The higher priority wins, a database given by name beats every rule.</p>
+                    <h3 className="font-semibold">{t("explorer.rules")}</h3>
+                    <p className="text-sm text-muted-foreground">{t("explorer.giveEveryDatabaseWhoseNameMatches")}</p>
                 </div>
                 {canAssign && data.customers.length > 0 && !adding && (
                     <Button tone="create" variant="outline" size="sm" onClick={() => setAdding(true)} className="shrink-0">
                         <Plus />
-                        New rule
+                        {t("explorer.newRule")}
                     </Button>
                 )}
             </div>
@@ -120,7 +123,7 @@ export function AssignmentRules({ serverId, serverName, data, canAssign, now, ch
                 </div>
             )}
             {rules.length === 0 ? (
-                <p className="border-t px-5 py-5 text-sm text-muted-foreground">No rule yet. A rule like shop_* gives every database whose name starts with shop_ to one tenant.</p>
+                <p className="border-t px-5 py-5 text-sm text-muted-foreground">{t("explorer.noRuleYetARuleLike")}</p>
             ) : (
                 <ul>
                     {rules.map((rule) => (
@@ -132,12 +135,12 @@ export function AssignmentRules({ serverId, serverName, data, canAssign, now, ch
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t bg-page/60 px-5 py-2.5 text-xs text-muted-foreground">
                 <History className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
-                    <span className="font-medium text-foreground">{countOf(changes.count, "change")} this year</span>
-                    {changes.last && <>, the last on <DateDisplay date={new Date(changes.last.at)} format="P" /> for {changes.last.name}</>}
+                    <span className="font-medium text-foreground">{countOf(changes.count, "change", undefined, t)} {t("explorer.thisYear")}</span>
+                    {changes.last && <>{t("explorer.theLastOn")} <DateDisplay date={new Date(changes.last.at)} format="P" /> {t("common.for")} {changes.last.name}</>}
                 </span>
                 <Button variant="ghost" size="sm" className="h-7 px-2" onClick={onShowTimeline}>
                     <ArrowRight />
-                    Who held what
+                    {t("explorer.whoHeldWhat")}
                 </Button>
             </div>
             {onDemand && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { CalendarClock, Loader2, MoreHorizontal, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,8 @@ interface JobRowActionsProps extends JobActionHandlers {
  * The menu renders `jobActions`, the same list the right click menu shows.
  */
 export function JobRowActions({ name, showRun = true, starting = false, ...handlers }: JobRowActionsProps) {
-    const groups = jobActions(handlers);
+    const t = useTranslations();
+    const groups = jobActions(handlers, t);
     return (
         <div className="flex items-center gap-0.5">
             {showRun && handlers.onRun && (
@@ -37,8 +39,8 @@ export function JobRowActions({ name, showRun = true, starting = false, ...handl
                     )}
                     disabled={handlers.busy}
                     onClick={handlers.onRun}
-                    aria-label={`Run ${name} now`}
-                    title="Run now"
+                    aria-label={t("common.runNow", { name })}
+                    title={t("job.trigger")}
                 >
                     {starting ? <Loader2 className="animate-spin" /> : <Play />}
                 </Button>
@@ -49,7 +51,7 @@ export function JobRowActions({ name, showRun = true, starting = false, ...handl
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="size-8 p-0">
                             <MoreHorizontal />
-                            <span className="sr-only">Open menu for {name}</span>
+                            <span className="sr-only">{t("common.openMenuFor")} {name}</span>
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-56">
@@ -84,7 +86,8 @@ interface JobContextMenuProps extends JobActionHandlers {
 
 /** What a right click on a job offers: its own actions, or the ones for the whole selection. */
 export function JobContextMenu({ job, bulk, ...handlers }: JobContextMenuProps) {
-    const groups = jobActions(handlers);
+    const t = useTranslations();
+    const groups = jobActions(handlers, t);
     if (bulk) return <SelectionMenu bulk={bulk} />;
     if (groups.length === 0) return null;
 
@@ -97,7 +100,7 @@ export function JobContextMenu({ job, bulk, ...handlers }: JobContextMenuProps) 
                     </span>
                 }
                 title={job.name}
-                note={describeSchedule(job.schedulePreset?.schedule ?? job.schedule).text}
+                note={describeSchedule(job.schedulePreset?.schedule ?? job.schedule, t).text}
             />
             {groups.map((group, index) => (
                 <React.Fragment key={group.label ?? "actions"}>

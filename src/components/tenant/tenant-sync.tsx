@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -94,6 +95,7 @@ export function announceTenantSwitch(tenantId: string, name: string) {
  * Mounted once, by the head of the sidebar.
  */
 export function TenantSync({ shown }: { shown: string }) {
+    const t = useTranslations();
     const router = useRouter();
     const pathname = usePathname();
     const tab = useRef<TabState>({ shown, since: 0, handled: 0 });
@@ -112,8 +114,8 @@ export function TenantSync({ shown }: { shown: string }) {
         const follow = (entry: TenantSwitch | null) => {
             if (!followsSwitch(entry, tab.current)) return;
             tab.current.handled = entry.at;
-            toast.info(entry.tenantId === ALL_TENANTS ? "You see every tenant now, opened in another tab" : `You work in ${entry.name} now, opened in another tab`);
-            const target = pageAfterSwitch(path.current, entry.tenantId === ALL_TENANTS);
+            toast.info(entry.tenantId === ALL_TENANTS ? t("tenant.youSeeEveryTenantNowOpened") : t("tenant.youWorkInNowOpenedIn", { name: entry.name }));
+            const target = pageAfterSwitch(path.current, entry.tenantId === ALL_TENANTS, t);
             if (target) router.push(target);
             router.refresh();
         };
@@ -127,7 +129,7 @@ export function TenantSync({ shown }: { shown: string }) {
             document.removeEventListener("visibilitychange", onShow);
             channel?.close();
         };
-    }, [router]);
+    }, [router, t]);
 
     return null;
 }

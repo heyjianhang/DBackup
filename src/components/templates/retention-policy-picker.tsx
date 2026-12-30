@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import { Timer } from "lucide-react";
 import type { RetentionPolicy } from "@prisma/client";
@@ -20,10 +22,10 @@ type ListedPolicy = RetentionPolicy & { _count?: { jobDestinations: number } };
 
 const byName = (a: RetentionPolicy, b: RetentionPolicy) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 
-function usage(policy: ListedPolicy): string {
+function usage(policy: ListedPolicy, t = english): string {
     const count = policy._count?.jobDestinations ?? 0;
-    if (count === 0) return "Not used yet";
-    return count === 1 ? "Used by 1 destination" : `Used by ${count} destinations`;
+    if (count === 0) return t("common.notUsedYet");
+    return count === 1 ? t("templates.usedBy1Destination") : t("templates.usedByDestinations", { count });
 }
 
 interface Props {
@@ -46,11 +48,13 @@ interface Props {
 export function RetentionPolicyPicker({
     value,
     onChange,
-    placeholder = "Pick a retention policy",
+    placeholder: placeholderProp,
     allowNone = false,
     allowDefault = false,
-    "aria-label": ariaLabel = "Retention policy",
+    "aria-label": ariaLabel,
 }: Props) {
+    const t = useTranslations();
+    const placeholder = placeholderProp ?? t("templates.pickARetentionPolicy");
     const [policies, setPolicies] = useState<ListedPolicy[]>([]);
     const [loading, setLoading] = useState(true);
     const [open, setOpen] = useState(false);
@@ -61,11 +65,11 @@ export function RetentionPolicyPicker({
         getRetentionPolicies()
             .then((res) => {
                 if (res.success && res.data) setPolicies(res.data);
-                else toast.error("Failed to load retention policies");
+                else toast.error(t("templates.failedToLoadRetentionPolicies"));
             })
-            .catch(() => toast.error("Failed to load retention policies"))
+            .catch(() => toast.error(t("templates.failedToLoadRetentionPolicies")))
             .finally(() => setLoading(false));
-    }, []);
+    }, [t]);
 
     const defaultPolicy = policies.find((policy) => policy.isDefault);
     const isDefault = value === DEFAULT_RETENTION_SENTINEL;
@@ -75,17 +79,17 @@ export function RetentionPolicyPicker({
         ...(allowDefault
             ? [{
                 id: DEFAULT_RETENTION_SENTINEL,
-                name: "Default policy",
-                meta: defaultPolicy ? `${defaultPolicy.name} · ${describeRetention(defaultPolicy.config)}` : "No default is set, keeps everything",
+                name: t("common.defaultPolicy"),
+                meta: defaultPolicy ? `${defaultPolicy.name} · ${describeRetention(defaultPolicy.config, t)}` : t("templates.noDefaultIsSetKeepsEverything"),
                 editable: false,
             }]
             : []),
-        ...(allowNone ? [{ id: NONE, name: "No policy", meta: "Keeps everything", editable: false }] : []),
+        ...(allowNone ? [{ id: NONE, name: t("templates.noPolicy"), meta: t("common.keepsEverything"), editable: false }] : []),
     ];
     const entries: PickEntry[] = policies.map((policy) => ({
         id: policy.id,
         name: policy.name,
-        meta: `${describeRetention(policy.config)} · ${usage(policy)}`,
+        meta: `${describeRetention(policy.config, t)} · ${usage(policy, t)}`,
         keywords: policy.description ? [policy.description] : undefined,
         // A policy that ships with DBackup stays as it is.
         editable: !policy.isSystem,
@@ -108,19 +112,19 @@ export function RetentionPolicyPicker({
         <>
             <Popover open={open} onOpenChange={setOpen} modal>
                 <PopoverTrigger asChild>
-                    <PickTrigger icon={Timer} loading={loading} disabled={loading} aria-expanded={open} aria-label={ariaLabel} className="w-full">
+                    <PickTrigger icon={Timer} loading={loading} disabled={loading} aria-expanded={open} aria-label={ariaLabel ?? t("job.retention")} className="w-full">
                         {loading ? (
-                            <span className="text-muted-foreground">Loading...</span>
+                            <span className="text-muted-foreground">{t("common.loading")}</span>
                         ) : isDefault ? (
                             // The field keeps its width, so the name stays whole and only the policy behind it is cut.
                             <span className="flex min-w-0 items-baseline gap-1.5">
-                                <span className="shrink-0">Default policy</span>
-                                <span className="min-w-0 truncate text-xs text-muted-foreground">{defaultPolicy ? defaultPolicy.name : "keeps all"}</span>
+                                <span className="shrink-0">{t("common.defaultPolicy")}</span>
+                                <span className="min-w-0 truncate text-xs text-muted-foreground">{defaultPolicy ? defaultPolicy.name : t("templates.keepsAll")}</span>
                             </span>
                         ) : selected ? (
                             <span className="truncate">{selected.name}</span>
                         ) : (
-                            <span className="truncate text-muted-foreground">{allowNone && !value ? "No policy, keeps all" : placeholder}</span>
+                            <span className="truncate text-muted-foreground">{allowNone && !value ? t("common.noPolicyKeepsAll") : placeholder}</span>
                         )}
                     </PickTrigger>
                 </PopoverTrigger>
@@ -128,17 +132,17 @@ export function RetentionPolicyPicker({
                 <PopoverContent tone="pick" align="end" className="w-(--radix-popover-trigger-width) min-w-80 overflow-hidden p-0">
                     <PickList
                         icon={Timer}
-                        title="Pick from Templates"
-                        note="Retention policies"
-                        groups={[{ entries: special }, { heading: special.length > 0 && entries.length > 0 ? "Policies" : undefined, entries }]}
+                        title={t("common.pickFromTemplates")}
+                        note={t("templates.retentionPoliciesTemplatesClient")}
+                        groups={[{ entries: special }, { heading: special.length > 0 && entries.length > 0 ? t("templates.policies") : undefined, entries }]}
                         value={isDefault ? DEFAULT_RETENTION_SENTINEL : allowNone && !value ? NONE : value}
-                        emptyText={policies.length === 0 && special.length === 0 ? "There is no retention policy yet." : "Nothing matches."}
+                        emptyText={policies.length === 0 && special.length === 0 ? t("templates.thereIsNoRetentionPolicyYet") : t("common.nothingMatches")}
                         onPick={(id) => {
                             onChange(id === NONE ? null : id);
                             setOpen(false);
                         }}
                         onEdit={canWrite ? (id) => openDialog(policies.find((policy) => policy.id === id)) : undefined}
-                        createLabel="New policy"
+                        createLabel={t("templates.newPolicy")}
                         onCreate={canWrite ? () => openDialog() : undefined}
                     />
                 </PopoverContent>

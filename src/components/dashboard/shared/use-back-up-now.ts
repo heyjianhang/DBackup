@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { backUpSharedDatabase, getSharedBackupRun } from "@/app/actions/tenant/shared-databases";
@@ -34,6 +35,7 @@ interface BackUpNowOptions {
  * the same way from the state the page loaded.
  */
 export function useBackUpNow({ databases, canBackUp, onChanged, openRun }: BackUpNowOptions) {
+    const t = useTranslations();
     const [starting, setStarting] = useState<string | null>(null);
     const [states, setStates] = useState<Record<string, SharedRunState>>({});
     const told = useRef(new Set<string>());
@@ -54,15 +56,15 @@ export function useBackUpNow({ databases, canBackUp, onChanged, openRun }: BackU
                 setStates((current) => ({ ...current, [run.requestId]: state }));
                 if (LIVE.has(state) || told.current.has(run.requestId)) continue;
                 told.current.add(run.requestId);
-                if (state === "done") toast.success(`The backup of ${run.databaseName} is done`, { description: "It shows in the Backups tab now." });
-                else if (state === "failed") toast.error(`The backup of ${run.databaseName} failed`, { description: `${run.providerName} sees why in its History.` });
-                else toast.warning(`The backup of ${run.databaseName} did not finish`, { description: "It was cancelled or is gone." });
+                if (state === "done") toast.success(t("shared.theBackupOfIsDone", { databaseName: run.databaseName }), { description: t("shared.itShowsInTheBackupsTab") });
+                else if (state === "failed") toast.error(t("shared.theBackupOfFailed", { databaseName: run.databaseName }), { description: t("shared.seesWhyInItsHistory", { providerName: run.providerName }) });
+                else toast.warning(t("shared.theBackupOfDidNotFinish", { databaseName: run.databaseName }), { description: t("shared.itWasCancelledOrIsGone") });
                 onChanged();
             } catch (error: unknown) {
                 log.warn("Reading the state of a shared backup failed", { requestId: run.requestId }, wrapError(error));
             }
         }
-    }, [runs, onChanged]);
+    }, [runs, onChanged, t]);
     useVisibleInterval(() => void poll(), POLL_MS, live);
 
     const backUp = useCallback(async (database: SharedDatabase) => {
@@ -75,18 +77,18 @@ export function useBackUpNow({ databases, canBackUp, onChanged, openRun }: BackU
                 return;
             }
             const executionId = result.data.executionId;
-            toast.success(`A backup of ${database.databaseName} starts`, {
-                description: `It runs on the server of ${database.providerName} and shows in the Backups tab once it is done.`,
-                ...(openRun ? { action: { label: "Open the run", onClick: () => openRun(executionId) } } : {}),
+            toast.success(t("shared.aBackupOfStarts", { databaseName: database.databaseName }), {
+                description: t("shared.itRunsOnTheServerOf", { providerName: database.providerName }),
+                ...(openRun ? { action: { label: t("common.openTheRun"), onClick: () => openRun(executionId) } } : {}),
             });
             onChanged();
         } catch (error: unknown) {
             log.warn("Starting a shared backup failed", { sourceId: database.sourceId }, wrapError(error));
-            toast.error("The backup could not be started.");
+            toast.error(t("shared.theBackupCouldNotBeStarted"));
         } finally {
             setStarting(null);
         }
-    }, [onChanged, openRun]);
+    }, [onChanged, openRun, t]);
 
     /** Whether Back up now shows for a database: the viewer may, and the provider allows it for a database that is theirs now. */
     const offered = useCallback((database: SharedDatabase) => canBackUp && !isFormer(database) && database.onDemand !== null, [canBackUp]);

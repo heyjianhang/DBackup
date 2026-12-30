@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { describeSchedule } from "@/components/dashboard/jobs/job-schedule";
 import { describeRetention } from "@/components/templates/retention-words";
 import { useTenantName, useTenantView } from "@/components/tenant/tenant-view";
@@ -10,14 +12,14 @@ import { count } from "./explorer-format";
 import { TimelineCellButton, TimelineSpanBar, type TimelineFormat } from "./timeline-cells";
 import { isPicked, type DayKey, type TimelinePick, type TimelineRow } from "./timeline-model";
 
-function metaOf(job: ExplorerJob, plan: JobPlan | undefined): string {
-    if (job.kind === "deleted") return `${count(job.runs, "backup")} kept`;
-    if (job.kind !== "job") return "Not from a job";
+function metaOf(job: ExplorerJob, plan: JobPlan | undefined, t = english): string {
+    if (job.kind === "deleted") return t("common.kept", { kept: count(job.runs, "backup", undefined, t) });
+    if (job.kind !== "job") return t("backups.notFromAJob");
     const parts = [
-        plan?.schedule ? (plan.enabled ? describeSchedule(plan.schedule).text : "Paused") : null,
-        plan?.retention ? describeRetention(plan.retention) : null,
+        plan?.schedule ? (plan.enabled ? describeSchedule(plan.schedule, t).text : t("run.paused")) : null,
+        plan?.retention ? describeRetention(plan.retention, t) : null,
     ].filter(Boolean);
-    return parts.length > 0 ? parts.join(" · ") : count(job.runs, "backup");
+    return parts.length > 0 ? parts.join(" · ") : count(job.runs, "backup", undefined, t);
 }
 
 interface TimelineJobRowProps {
@@ -37,6 +39,7 @@ interface TimelineJobRowProps {
 
 /** A job of the timeline: its name with what it plans and keeps, which lists its backups in view, and a cell per day. */
 export function TimelineJobRow({ row, range, template, destinations, format, at, pick, onToggle }: TimelineJobRowProps) {
+    const t = useTranslations();
     const { job, plan } = row;
     const lanePicked = isPicked(pick, job.key, range.from, range.to);
     // In All tenants two tenants may have a job of the same name, so the line under it names the tenant.
@@ -57,10 +60,10 @@ export function TimelineJobRow({ row, range, template, destinations, format, at,
                     <span className="flex min-w-0 items-center gap-2">
                         <span className={cn("truncate text-sm font-medium", job.kind === "deleted" && "text-muted-foreground")}>{job.name}</span>
                         {job.kind === "deleted" && (
-                            <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">Job deleted</span>
+                            <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{t("common.jobDeleted")}</span>
                         )}
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground">{tenant ? `${tenant} · ${metaOf(job, plan)}` : metaOf(job, plan)}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{tenant ? `${tenant} · ${metaOf(job, plan, t)}` : metaOf(job, plan, t)}</span>
                 </span>
             </button>
             {row.cells.map((cell, index) => {
@@ -80,7 +83,7 @@ export function TimelineJobRow({ row, range, template, destinations, format, at,
                 }
                 const span = row.spans.find((entry) => entry.start === index);
                 return span ? (
-                    <TimelineSpanBar key={`span-${index}`} span={span} job={job} retention={plan?.retention ? describeRetention(plan.retention) : null} />
+                    <TimelineSpanBar key={`span-${index}`} span={span} job={job} retention={plan?.retention ? describeRetention(plan.retention, t) : null} />
                 ) : null;
             })}
         </div>

@@ -1,7 +1,8 @@
+import { english, localized } from "@/i18n/translate";
 import { z } from "zod";
 import { NOTIFY_ON, SCHEDULES, nextRun, type SetupEntry } from "./setup-model";
 
-export const jobSchema = z
+export const localizedJobSchema = localized((t) => z
     .object({
         name: z.string().trim().min(1, "Give the job a name."),
         when: z.enum(["hourly", "nightly", "weekly", "custom"]),
@@ -13,12 +14,13 @@ export const jobSchema = z
     })
     .superRefine((values, ctx) => {
         if (values.when === "custom" && !nextRun(values.cron, "UTC")) {
-            ctx.addIssue({ code: "custom", path: ["cron"], message: "Enter a cron expression with five parts, like 0 3 * * *." });
+            ctx.addIssue({ code: "custom", path: ["cron"], message: t("setup.enterACronExpressionWithFive") });
         }
         if (values.scope === "some" && values.databases.length === 0) {
-            ctx.addIssue({ code: "custom", path: ["databases"], message: "Pick at least one database, or back up all of them." });
+            ctx.addIssue({ code: "custom", path: ["databases"], message: t("common.pickAtLeastOneDatabaseOr") });
         }
-    });
+    }));
+export const jobSchema = localizedJobSchema(english);
 
 export type JobValues = z.infer<typeof jobSchema>;
 
@@ -29,11 +31,11 @@ export interface JobDraft {
     source: SetupEntry | null;
 }
 
-const nameFor = (database: SetupEntry | null) => `${database?.name ?? "First"} backup`;
+const nameFor = (database: SetupEntry | null, t = english) => t("setup.backup", { value: database?.name ?? t("setup.first") });
 
-export function jobDefaults(database: SetupEntry | null, draft: JobDraft | null): JobValues {
+export function jobDefaults(database: SetupEntry | null, draft: JobDraft | null, t = english): JobValues {
     const fresh: JobValues = {
-        name: nameFor(database),
+        name: nameFor(database, t),
         when: "nightly",
         cron: SCHEDULES.nightly,
         scope: "all",
@@ -44,6 +46,6 @@ export function jobDefaults(database: SetupEntry | null, draft: JobDraft | null)
     if (!draft) return fresh;
     if (draft.source?.id === database?.id) return draft.values;
     // Another database: a name nobody changed follows it, and the databases picked on the old one go.
-    const renamed = draft.values.name !== nameFor(draft.source);
+    const renamed = draft.values.name !== nameFor(draft.source, t);
     return { ...draft.values, name: renamed ? draft.values.name : fresh.name, scope: "all", databases: [] };
 }

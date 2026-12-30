@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ interface BackupRowMenuProps {
 
 /** Everything a backup can do, behind the button at the end of its row or in its details. */
 export function BackupRowMenu({ name, groups, variant = "ghost", align = "end", foot }: BackupRowMenuProps) {
+    const t = useTranslations();
     if (groups.length === 0) return null;
     return (
         // Not modal, so a dialog opened from an item gets focus and pointer events back cleanly.
@@ -48,7 +50,7 @@ export function BackupRowMenu({ name, groups, variant = "ghost", align = "end", 
             <DropdownMenuTrigger asChild>
                 <Button variant={variant} className="size-8 p-0">
                     <MoreHorizontal />
-                    <span className="sr-only">Open menu for {name}</span>
+                    <span className="sr-only">{t("common.openMenuFor")} {name}</span>
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align={align} className={widthOf(groups, foot)}>

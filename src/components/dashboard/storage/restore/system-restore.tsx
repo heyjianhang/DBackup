@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -14,15 +16,15 @@ import { RestoreBar } from "./restore-frame";
 import { Notice, Section } from "./restore-parts";
 import { runHref } from "@/components/dashboard/history/run-links";
 
-const PARTS: { key: keyof RestoreOptions; title: string; description: string }[] = [
-    { key: "settings", title: "System settings", description: "Time zone, system tasks, notifications and the rest of Settings" },
-    { key: "adapters", title: "Connections", description: "Databases, destinations, directory sources and notification channels" },
-    { key: "jobs", title: "Jobs and schedules", description: "Every job with its destinations and notifications" },
-    { key: "users", title: "Users and groups", description: "Users, groups and API keys" },
-    { key: "sso", title: "SSO providers", description: "The OpenID Connect logins" },
-    { key: "profiles", title: "Vault profiles", description: "Encryption keys and saved logins" },
-    { key: "statistics", title: "Statistics and history", description: "Past runs and the storage history" },
-];
+const localizedParts = localized<{ key: keyof RestoreOptions; title: string; description: string }[]>((t) => [
+    { key: "settings", title: t("restore.systemSettings"), description: t("restore.timeZoneSystemTasksNotificationsAnd") },
+    { key: "adapters", title: t("nav.connections"), description: t("restore.databasesDestinationsDirectorySourcesAndNotification") },
+    { key: "jobs", title: t("restore.jobsAndSchedules"), description: t("restore.everyJobWithItsDestinationsAnd") },
+    { key: "users", title: t("restore.usersAndGroups"), description: t("restore.usersGroupsAndAPIKeys") },
+    { key: "sso", title: t("restore.sSOProviders"), description: t("restore.theOpenIDConnectLogins") },
+    { key: "profiles", title: t("restore.vaultProfiles"), description: t("common.encryptionKeysAndSavedLogins") },
+    { key: "statistics", title: t("restore.statisticsAndHistory"), description: t("restore.pastRunsAndTheStorageHistory") },
+]);
 
 interface SystemRestoreProps {
     file: FileInfo;
@@ -37,26 +39,27 @@ interface SystemRestoreProps {
  * replaces what is set up here, so it asks with a red confirmation first.
  */
 export function SystemRestore({ file, destinationId, canRestore, onCancel }: SystemRestoreProps) {
+    const t = useTranslations();
     const router = useRouter();
     const { autoRedirectOnJobStart } = useUserPreferences();
     const [options, setOptions] = useState<RestoreOptions>({ settings: true, adapters: true, jobs: true, users: true, sso: true, profiles: true, statistics: false });
     const [confirming, setConfirming] = useState(false);
     const [restoring, setRestoring] = useState(false);
-    const picked = PARTS.filter((part) => options[part.key]);
+    const picked = localizedParts(t).filter((part) => options[part.key]);
 
     const start = async () => {
         setRestoring(true);
         try {
             const res = await restoreFromStorageAction(destinationId, file.path, undefined, options);
             if (res.success && res.executionId) {
-                toast.success("The configuration is restored in the background");
+                toast.success(t("restore.theConfigurationIsRestoredInThe"));
                 router.push(autoRedirectOnJobStart ? runHref(res.executionId, "backups") : `/dashboard/backups?at=${encodeURIComponent(destinationId)}`);
                 return;
             }
-            toast.error(res.error || "The restore could not start");
+            toast.error(res.error || t("restore.theRestoreCouldNotStart"));
             setConfirming(false);
         } catch {
-            toast.error("The restore could not start");
+            toast.error(t("restore.theRestoreCouldNotStart"));
             setConfirming(false);
         } finally {
             setRestoring(false);
@@ -65,35 +68,35 @@ export function SystemRestore({ file, destinationId, canRestore, onCancel }: Sys
 
     return (
         <div className="space-y-4 md:space-y-6">
-            <Notice tone="destructive" title="This replaces the configuration of this DBackup">
-                What you pick below is overwritten with the one in the backup, and what was set up here since is gone. It cannot be undone.
+            <Notice tone="destructive" title={t("restore.thisReplacesTheConfigurationOfThis")}>
+                {t("restore.whatYouPickBelowIsOverwritten")}
             </Notice>
-            <Section title="What comes back" note="The parts of the configuration in this backup">
+            <Section title={t("restore.whatComesBack")} note={t("restore.thePartsOfTheConfigurationIn")}>
                 <SwitchList>
-                    {PARTS.map((part) => (
+                    {localizedParts(t).map((part) => (
                         <SwitchRow key={part.key} title={part.title} description={part.description} checked={!!options[part.key]} onCheckedChange={(checked) => setOptions((current) => ({ ...current, [part.key]: checked }))} />
                     ))}
                 </SwitchList>
             </Section>
             <RestoreBar
-                title={`Restores ${picked.length} of ${PARTS.length} parts of the configuration`}
+                title={t("restore.restoresOfPartsOfTheConfiguration", { count: picked.length, count2: localizedParts(t).length })}
                 detail={picked.length > 0 ? picked.map((part) => part.title).join(", ") : ""}
-                blocker={!canRestore ? "Only a platform admin restores the configuration" : picked.length === 0 ? "Pick a part of the configuration to restore" : null}
+                blocker={!canRestore ? t("restore.onlyAPlatformAdminRestoresThe") : picked.length === 0 ? t("restore.pickAPartOfTheConfiguration") : null}
                 onCancel={onCancel}
-                action={{ label: "Restore the configuration", onClick: () => setConfirming(true), pending: restoring, tone: "destructive" }}
+                action={{ label: t("restore.restoreTheConfiguration"), onClick: () => setConfirming(true), pending: restoring, tone: "destructive" }}
             />
             <ConfirmDialog
                 open={confirming}
                 onOpenChange={setConfirming}
-                title="Restore the configuration of DBackup?"
-                note="Cannot be undone"
+                title={t("restore.restoreTheConfigurationOfDBackup")}
+                note={t("restore.undo")}
                 destructive
                 icon={Settings}
-                confirmLabel="Restore the configuration"
+                confirmLabel={t("restore.restoreTheConfiguration")}
                 isPending={restoring}
                 onConfirm={() => void start()}
             >
-                <DialogItemList items={picked.map((part) => ({ name: part.title, detail: "replaced", detailTone: "warning" as const, icon: Settings }))} />
+                <DialogItemList items={picked.map((part) => ({ name: part.title, detail: t("restore.replaced"), detailTone: "warning" as const, icon: Settings }))} />
             </ConfirmDialog>
         </div>
     );

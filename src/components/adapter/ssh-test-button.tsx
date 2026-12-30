@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { toast } from "sonner";
@@ -15,6 +16,7 @@ type SshTestState = "idle" | "running" | "passed" | "failed";
  * values it was run with. A failure also goes to a toast, where its message has room.
  */
 export function SshTestButton({ adapterId, sshCredentialId, configId }: { adapterId: string; sshCredentialId: string | null; configId?: string }) {
+    const t = useTranslations();
     const { getValues, watch } = useFormContext();
     // The profile a result was reached with. A different one is a different login, so the
     // result no longer holds once the profile changes.
@@ -41,11 +43,11 @@ export function SshTestButton({ adapterId, sshCredentialId, configId }: { adapte
                 setState("passed");
             } else {
                 setState("failed");
-                toast.error(result.message || "SSH connection failed");
+                toast.error(result.message || t("adapter.sSHConnectionFailed"));
             }
         } catch {
             setState("failed");
-            toast.error("Failed to test the SSH connection");
+            toast.error(t("adapter.failedToTestTheSSHConnection"));
         }
     };
 
@@ -54,18 +56,18 @@ export function SshTestButton({ adapterId, sshCredentialId, configId }: { adapte
             {state === "passed" && (
                 <span className="flex items-center gap-1.5 text-xs font-medium text-success">
                     <CircleCheck className="size-3.5" aria-hidden="true" />
-                    Login works
+                    {t("adapter.loginWorks")}
                 </span>
             )}
             {state === "failed" && (
                 <span className="flex items-center gap-1.5 text-xs font-medium text-warning">
                     <TriangleAlert className="size-3.5" aria-hidden="true" />
-                    Failed
+                    {t("run.failed")}
                 </span>
             )}
             <Button type="button" variant="outline" size="sm" onClick={run} disabled={state === "running"}>
                 {state === "running" ? <Loader2 className="animate-spin" /> : <Zap />}
-                Test SSH
+                {t("adapter.testSSH")}
             </Button>
         </div>
     );

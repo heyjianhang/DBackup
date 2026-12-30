@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect } from "react";
 import Link from "next/link";
 import { RotateCw, TriangleAlert } from "lucide-react";
@@ -15,6 +16,7 @@ const log = logger.child({ component: "app-error" });
  * dashboard itself, on a page of its own.
  */
 export default function AppError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+    const t = useTranslations();
     useEffect(() => {
         log.error("A page failed", { digest: error.digest }, wrapError(error));
     }, [error]);
@@ -23,22 +25,22 @@ export default function AppError({ error, retry }: { error: Error & { digest?: s
         <PageProblemScreen>
             <PageProblem
                 icon={TriangleAlert}
-                title="Something went wrong"
+                title={t("common.somethingWentWrongError")}
                 className="w-full max-w-lg"
-                detail={error.digest ? `Error ID ${error.digest}` : undefined}
+                detail={error.digest ? t("common.errorID", { digest: error.digest }) : undefined}
                 actions={
                     <>
                         <Button onClick={() => retry()}>
                             <RotateCw />
-                            Try again
+                            {t("common.tryAgain")}
                         </Button>
                         <Button variant="outline" asChild>
-                            <Link href="/dashboard">Go to the overview</Link>
+                            <Link href="/dashboard">{t("common.goToTheOverview")}</Link>
                         </Button>
                     </>
                 }
             >
-                Try again. If it keeps failing, the log of DBackup names the cause under the error ID below.
+                {t("common.tryAgainIfItKeepsFailing")}
             </PageProblem>
         </PageProblemScreen>
     );

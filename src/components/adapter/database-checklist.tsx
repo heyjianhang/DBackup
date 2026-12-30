@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useId, useState } from "react";
 import { ArrowUpDown, Info, RotateCw, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,12 +34,13 @@ export function DatabaseChecklist(props: DatabaseChecklistProps) {
 }
 
 function Facts({ stats, loading }: { stats: DatabaseStats | undefined; loading: boolean }) {
+    const t = useTranslations();
     if (!stats) return loading ? <Skeleton className="h-3 w-12 shrink-0" /> : null;
     return (
         <span className="flex shrink-0 items-center gap-3 text-xs tabular-nums">
             {stats.tableCount !== undefined && (
                 <span className="hidden text-muted-foreground/80 sm:inline">
-                    {stats.tableCount} {stats.tableCount === 1 ? "table" : "tables"}
+                    {stats.tableCount} {t.unit(stats.tableCount, "table", "tables")}
                 </span>
             )}
             {stats.sizeInBytes !== undefined && <span className="w-16 text-right text-muted-foreground">{formatBytes(stats.sizeInBytes, 1)}</span>}
@@ -47,8 +49,9 @@ function Facts({ stats, loading }: { stats: DatabaseStats | undefined; loading: 
 }
 
 function LoadingList() {
+    const t = useTranslations();
     return (
-        <div className="overflow-hidden rounded-lg border" aria-busy="true" aria-label="Loading the databases">
+        <div className="overflow-hidden rounded-lg border" aria-busy="true" aria-label={t("common.loadingTheDatabases")}>
             <div className="flex items-center gap-2 border-b p-2">
                 <Skeleton className="mx-1 size-4" />
                 <Skeleton className="h-8 flex-1" />
@@ -67,6 +70,7 @@ function LoadingList() {
 }
 
 function Checklist({ sourceId, value, onChange, onUseAll }: DatabaseChecklistProps) {
+    const t = useTranslations();
     const id = useId();
     const { listing, stats, statsLoading, reload } = useDatabaseListing(sourceId);
     const [term, setTerm] = useState("");
@@ -80,7 +84,7 @@ function Checklist({ sourceId, value, onChange, onUseAll }: DatabaseChecklistPro
                 <p className="min-w-0 text-sm text-muted-foreground">{listing.message}</p>
                 <Button type="button" variant="outline" size="sm" onClick={reload}>
                     <RotateCw />
-                    Try again
+                    {t("common.tryAgain")}
                 </Button>
             </div>
         );
@@ -88,7 +92,7 @@ function Checklist({ sourceId, value, onChange, onUseAll }: DatabaseChecklistPro
 
     const { names } = listing;
     if (names.length === 0 && value.length === 0) {
-        return <p className="rounded-lg border px-3 py-2.5 text-sm text-muted-foreground">DBackup sees no databases on this server.</p>;
+        return <p className="rounded-lg border px-3 py-2.5 text-sm text-muted-foreground">{t("adapter.dBackupSeesNoDatabasesOnThis")}</p>;
     }
 
     const picked = new Set(value);
@@ -122,7 +126,7 @@ function Checklist({ sourceId, value, onChange, onUseAll }: DatabaseChecklistPro
                     checked={head}
                     onCheckedChange={() => setShown(head !== true)}
                     disabled={visible.length === 0}
-                    aria-label={query ? "Pick the shown databases" : "Pick every database"}
+                    aria-label={query ? t("adapter.pickTheShownDatabases") : t("adapter.pickEveryDatabase")}
                     className="mx-1"
                 />
                 <div className="relative min-w-0 flex-1">
@@ -132,8 +136,8 @@ function Checklist({ sourceId, value, onChange, onUseAll }: DatabaseChecklistPro
                         onChange={(event) => setTerm(event.target.value)}
                         // The list sits inside the job form, where Enter would save the whole job.
                         onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
-                        placeholder={`Search ${all.length} databases`}
-                        aria-label="Search databases"
+                        placeholder={t("adapter.searchDatabases", { count: all.length })}
+                        aria-label={t("common.searchDatabases")}
                         autoComplete="off"
                         spellCheck={false}
                         className="h-8 pr-8 pl-8"
@@ -142,7 +146,7 @@ function Checklist({ sourceId, value, onChange, onUseAll }: DatabaseChecklistPro
                         <button
                             type="button"
                             onClick={() => setTerm("")}
-                            aria-label="Clear the search"
+                            aria-label={t("common.clearTheSearch")}
                             className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                         >
                             <X className="size-3.5" />
@@ -156,13 +160,13 @@ function Checklist({ sourceId, value, onChange, onUseAll }: DatabaseChecklistPro
                         size="sm"
                         className="h-8 gap-1.5 px-2.5 text-xs"
                         onClick={() => setSort(sort === "name" ? "size" : "name")}
-                        aria-label={sort === "name" ? "Sorted by name, sort by size" : "Sorted by size, sort by name"}
+                        aria-label={sort === "name" ? t("adapter.sortedByNameSortBySize") : t("adapter.sortedBySizeSortByName")}
                     >
                         <ArrowUpDown className="size-3.5" />
-                        {sort === "name" ? "Name" : "Size"}
+                        {sort === "name" ? t("common.name") : t("history.size")}
                     </Button>
                 )}
-                <RefreshButton variant="outline" onRefresh={reload} label="Load the databases again" icon={RotateCw} iconClassName="size-3.5" className="size-8" />
+                <RefreshButton variant="outline" onRefresh={reload} label={t("adapter.loadTheDatabasesAgain")} icon={RotateCw} iconClassName="size-3.5" className="size-8" />
             </div>
 
             <ScrollArea className="*:data-[slot=scroll-area-viewport]:max-h-52 [&>[data-slot=scroll-area-viewport]>div]:block!">
@@ -183,7 +187,7 @@ function Checklist({ sourceId, value, onChange, onUseAll }: DatabaseChecklistPro
                                         <Highlight text={name} term={query} />
                                     </span>
                                     {missing.includes(name) ? (
-                                        <span className="shrink-0 text-xs text-warning">Not on the server</span>
+                                        <span className="shrink-0 text-xs text-warning">{t("adapter.notOnTheServer")}</span>
                                     ) : (
                                         <Facts stats={stats?.get(name)} loading={statsLoading} />
                                     )}
@@ -191,7 +195,7 @@ function Checklist({ sourceId, value, onChange, onUseAll }: DatabaseChecklistPro
                             </li>
                         );
                     })}
-                    {visible.length === 0 && <li className="px-2 py-3 text-center text-sm text-muted-foreground">No database matches.</li>}
+                    {visible.length === 0 && <li className="px-2 py-3 text-center text-sm text-muted-foreground">{t("common.noDatabaseMatches")}</li>}
                 </ul>
             </ScrollArea>
 
@@ -199,7 +203,7 @@ function Checklist({ sourceId, value, onChange, onUseAll }: DatabaseChecklistPro
                 <p className="flex items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
                     <Info className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>
-                        Every database is picked. <span className="font-medium text-foreground">All databases</span> takes the ones added later too.
+                        {t("adapter.everyDatabaseIsPicked")} <span className="font-medium text-foreground">{t("jobs.allDb")}</span> {t("adapter.takesTheOnesAddedLaterToo")}
                     </span>
                 </p>
             )}
@@ -207,33 +211,33 @@ function Checklist({ sourceId, value, onChange, onUseAll }: DatabaseChecklistPro
                 <span className="min-w-0 flex-1 tabular-nums">
                     {query ? (
                         <>
-                            {visible.length} shown · {value.length} picked
-                            {hiddenPicked > 0 && <span className="text-foreground">, {hiddenPicked} of them hidden by the search</span>}
+                            {t("adapter.visiblePicked", { shown: visible.length, picked: value.length })}
+                            {hiddenPicked > 0 && <span className="text-foreground">, {hiddenPicked} {t("adapter.ofThemHiddenByTheSearch")}</span>}
                         </>
                     ) : (
                         <>
                             <span className="font-medium text-foreground">
-                                {value.length} of {all.length} picked
+                                {t("common.selectionCount", { selected: value.length, total: all.length })}
                             </span>
-                            {hasSizes && ` · ${total(value)} of ${total(names)}`}
+                            {hasSizes && t("common.ofDatabaseChecklist", { total: total(value), total2: total(names) })}
                         </>
                     )}
-                    {missing.length > 0 && <span className="text-warning"> · {missing.length} no longer on the server</span>}
+                    {missing.length > 0 && <span className="text-warning"> · {missing.length} {t("common.noLongerOnTheServer")}</span>}
                 </span>
                 {query && visiblePicked < visible.length && (
                     <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setShown(true)}>
-                        Pick the {visible.length} shown
+                        {t("adapter.pickVisible", { shown: visible.length })}
                     </Button>
                 )}
                 {!query && everyPicked && onUseAll && (
                     <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={onUseAll}>
-                        Use All databases
+                        {t("adapter.useAllDatabases")}
                     </Button>
                 )}
                 {!query && value.length > 0 && (
                     <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => onChange([])}>
                         <X className="size-3.5" />
-                        Clear
+                        {t("common.clear")}
                     </Button>
                 )}
             </div>

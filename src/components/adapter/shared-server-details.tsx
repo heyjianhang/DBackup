@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import Link from "next/link";
 import { Archive, Building2, Database, Info, ListFilter, RotateCcw } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -46,14 +48,14 @@ function Note({ icon: Icon, children }: { icon: typeof Info; children: React.Rea
 }
 
 /** "acme_shop, then acme_crm": which database became the tenant's first. */
-function sinceOrder(databases: readonly ProvidedDatabase[]): string {
+function sinceOrder(databases: readonly ProvidedDatabase[], t = english): string {
     const sorted = [...databases].sort((a, b) => a.database.since.localeCompare(b.database.since)).map(({ database }) => database.databaseName);
     if (sorted.length <= 1) return sorted[0] ?? "";
-    return sorted.length === 2 ? `${sorted[0]}, then ${sorted[1]}` : `${sorted[0]} first`;
+    return sorted.length === 2 ? t("adapter.then", { value: sorted[0], value2: sorted[1] }) : t("adapter.first", { value: sorted[0] });
 }
 
 /** The six numbers on top: since when, how it is backed up, its backups, Back up now, the newest dumps and the rest of the server. */
-function factsOf(terms: SharedServerTerms): DetailStat[] {
+function factsOf(terms: SharedServerTerms, t = english): DetailStat[] {
     const { databases, providerName } = terms;
     const since = databases.map(({ database }) => database.since).sort()[0];
     const allowing = databases.filter(({ database }) => database.onDemand);
@@ -64,22 +66,23 @@ function factsOf(terms: SharedServerTerms): DetailStat[] {
     const verified = newest.filter((backup) => backup.verification?.passed).length;
     const failed = newest.filter((backup) => backup.verification?.passed === false).length;
     const checks = failed > 0
-        ? `${failed} failed ${failed === 1 ? "its" : "their"} check`
-        : verified === newest.length ? (newest.length === 2 ? "both verified" : newest.length === 1 ? "verified" : "all verified") : `${verified} of ${newest.length} verified`;
+        ? t("adapter.failedCheck", { failed, inflection: failed === 1 ? "its" : "their" })
+        : verified === newest.length ? (newest.length === 2 ? t("adapter.bothVerified") : newest.length === 1 ? "verified" : t("adapter.allVerified")) : t("adapter.ofVerified", { verified, count: newest.length });
     return [
-        { label: "Yours since", value: since ? <DateDisplay date={since} format="PP" /> : "-", extra: sinceOrder(databases) },
-        { label: "Backed up", value: terms.schedule ? describeSchedule(terms.schedule).text : "No schedule", extra: `by ${providerName}` },
-        { label: "Backups", value: terms.backups.toLocaleString(), extra: terms.lastBackup ? <>newest <RelativeTime date={terms.lastBackup.at} /></> : "none yet" },
+        { label: t("common.yoursSince"), value: since ? <DateDisplay date={since} format="PP" /> : "-", extra: sinceOrder(databases, t) },
+        { label: t("common.backedUp"), value: terms.schedule ? describeSchedule(terms.schedule, t).text : t("adapter.noSchedule"), extra: t("common.by", { providerName }) },
+        { label: t("nav.backups"), value: terms.backups.toLocaleString(), extra: terms.lastBackup ? <>{t("adapter.newest")} <RelativeTime date={terms.lastBackup.at} /></> : t("common.noneYetConnectionStrip") },
         allowing.length > 0
-            ? { label: "Back up now", value: `${left} of ${perDay}`, extra: allowing.length === 1 ? `${allowing[0].database.databaseName}, left today` : `left today, ${allowing.length} databases` }
-            : { label: "Back up now", value: "Off", extra: `${providerName} allows none` },
-        { label: "Newest dumps", value: sized.length > 0 ? formatBytes(sized.reduce((sum, backup) => sum + backup.dump!.stored, 0), 1) : "-", extra: newest.length > 0 ? checks : undefined },
-        { label: "Other databases", value: "Hidden", extra: "they belong to others" },
+            ? { label: t("common.backUpNow"), value: t("common.ofSharedServerActions", { backups: left, namesFor: perDay }), extra: allowing.length === 1 ? t("adapter.leftToday", { value: allowing[0].database.databaseName }) : t("adapter.leftTodayDatabases", { count: allowing.length }) }
+            : { label: t("common.backUpNow"), value: "Off", extra: t("adapter.allowsNone", { providerName }) },
+        { label: t("adapter.newestDumps"), value: sized.length > 0 ? formatBytes(sized.reduce((sum, backup) => sum + backup.dump!.stored, 0), 1) : "-", extra: newest.length > 0 ? checks : undefined },
+        { label: t("adapter.otherDatabases"), value: "Hidden", extra: t("adapter.theyBelongToOthers") },
     ];
 }
 
 /** Restore a database: the newest backup of the one picked, straight away when the tenant has one there. */
 function RestoreButton({ terms, onRestore, when }: { terms: SharedServerTerms; onRestore: (entry: ProvidedDatabase) => void; when: (iso: string) => string }) {
+    const t = useTranslations();
     const restorable = terms.databases.filter((entry) => entry.newest);
     if (restorable.length === 0) return null;
     const button = (label: string, onClick?: () => void) => (
@@ -88,12 +91,12 @@ function RestoreButton({ terms, onRestore, when }: { terms: SharedServerTerms; o
             {label}
         </Button>
     );
-    if (restorable.length === 1) return button("Restore the newest", () => onRestore(restorable[0]));
+    if (restorable.length === 1) return button(t("adapter.restoreTheNewest"), () => onRestore(restorable[0]));
     return (
         <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>{button("Restore a database")}</DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild>{button(t("adapter.restoreADatabase"))}</DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-64">
-                <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Its newest backup goes back into it</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{t("adapter.itsNewestBackupGoesBackInto")}</DropdownMenuLabel>
                 <DropdownEntries groups={[{
                     entries: restorable.map((entry) => ({
                         id: entry.database.databaseName,
@@ -115,6 +118,7 @@ function RestoreButton({ terms, onRestore, when }: { terms: SharedServerTerms; o
  * settings and its other databases stay with the provider, so there is no edit and no test.
  */
 export function SharedServerDetails({ variant, config, terms, access, starting, onBackUp, handlers }: SharedServerDetailsProps) {
+    const t = useTranslations();
     const inSheet = variant === "sheet";
     const Title = inSheet ? SheetTitle : "h2";
     const Description = inSheet ? SheetDescription : "p";
@@ -133,7 +137,7 @@ export function SharedServerDetails({ variant, config, terms, access, starting, 
                         <Title className="truncate text-lg font-semibold">{terms.serverName}</Title>
                         <Description className="truncate text-sm text-muted-foreground">
                             {kindNames.get(config.adapterId) ?? config.adapterId}
-                            {version && ` ${version}`} · provided by {provider} · address hidden
+                            {version && ` ${version}`} {t("common.providedBySharedServerDetails")} {provider} {t("adapter.addressHiddenSharedServerDetails")}
                         </Description>
                     </div>
                 </div>
@@ -141,11 +145,11 @@ export function SharedServerDetails({ variant, config, terms, access, starting, 
                     <TenantNameChip name={provider} />
                     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Building2 className="size-3.5" aria-hidden="true" />
-                        {provider} runs it
+                        {provider} {t("adapter.runsItSharedDatabaseStatus")}
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-xs font-medium">
                         <Database className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                        {databasesYours(terms.databases.length)}
+                        {databasesYours(terms.databases.length, t)}
                     </span>
                 </div>
                 {(access.canViewBackups || access.canRestore) && (
@@ -154,7 +158,7 @@ export function SharedServerDetails({ variant, config, terms, access, starting, 
                             <Button asChild variant="outline" size="sm">
                                 <Link href={sharedServerBackupsHref(terms)}>
                                     <Archive />
-                                    Show its backups
+                                    {t("adapter.showItsBackups")}
                                 </Link>
                             </Button>
                         )}
@@ -167,21 +171,21 @@ export function SharedServerDetails({ variant, config, terms, access, starting, 
                 <div className="space-y-6 p-5">
                     {terms.rules.map((rule) => (
                         <Note key={rule.pattern} icon={ListFilter}>
-                            {provider} gives you every database named {rule.pattern} on this server, a new one too.{" "}
-                            {rule.perDay ? `Each allows ${rule.perDay} ${rule.perDay === 1 ? "backup" : "backups"} a day.` : "Back up now is off for them."}
+                            {provider} {t("adapter.givesYouEveryDatabaseNamed")} {rule.pattern} {t("adapter.onThisServerANewOne")}{" "}
+                            {rule.perDay ? t("adapter.eachAllowsADay", { perDay: rule.perDay, value: t.unit(rule.perDay, "backup", "backups") }) : t("adapter.backUpNowIsOffFor")}
                         </Note>
                     ))}
 
-                    <DetailStats stats={factsOf(terms)} />
+                    <DetailStats stats={factsOf(terms, t)} />
 
-                    <Section title="Your databases on it" aside="each with its own backups">
+                    <Section title={t("adapter.yourDatabasesOnIt")} aside={t("adapter.eachWithItsOwnBackups")}>
                         <SharedServerDatabases terms={terms} access={access} starting={starting} onBackUp={onBackUp} handlers={handlers} />
                     </Section>
 
                     <Note icon={Info}>
                         {onDemand
-                            ? `Back up now runs the job of ${provider} for that one database, into an archive of its own. It shows in the Backups tab a minute later, started by you.`
-                            : `Your backups of these databases are the ones made while they are yours. ${provider} decides how long they are kept.`}
+                            ? t("adapter.backUpNowRunsTheJob", { provider })
+                            : t("adapter.yourBackupsOfTheseDatabasesAre", { provider })}
                     </Note>
                 </div>
             </ScrollArea>

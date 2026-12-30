@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Archive, ChevronRight, CircleAlert, Lock, LockOpen, Repeat, TriangleAlert, type LucideIcon } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { stageLabel } from "@/lib/core/logs";
@@ -43,7 +44,8 @@ const Arrow = () => <ChevronRight className="size-3.5 shrink-0 text-muted-foregr
 
 /** The way of a backup: where it comes from, what happens on the way and where it goes. */
 function Flow({ job }: { job: JobListItem }) {
-    const source = sourceOf(job);
+    const t = useTranslations();
+    const source = sourceOf(job, t);
     const firstFolder = job.sources[0];
     const sourceDetail = job.source ? typeName(job.source.adapterId) : firstFolder ? firstFolder.path : "";
     const compression = COMPRESSION[job.compression];
@@ -55,9 +57,9 @@ function Flow({ job }: { job: JobListItem }) {
             <Node icon={<SourceIcon adapterId={source.adapterId} className="size-4" />} name={`${source.name}${source.more > 0 ? ` +${source.more}` : ""}`} detail={sourceDetail} />
             <Arrow />
             <div className="flex flex-col items-start gap-1">
-                <Chip icon={job.encryptionProfile ? Lock : LockOpen}>{job.encryptionProfile?.name ?? "Not encrypted"}</Chip>
+                <Chip icon={job.encryptionProfile ? Lock : LockOpen}>{job.encryptionProfile?.name ?? t("common.notEncrypted")}</Chip>
                 {compression && <Chip icon={Archive}>{compression}</Chip>}
-                {job.backupMode === "INCREMENTAL" && <Chip icon={Repeat}>Incremental</Chip>}
+                {job.backupMode === "INCREMENTAL" && <Chip icon={Repeat}>{t("jobs.incremental")}</Chip>}
             </div>
             <Arrow />
             <div className="grid min-w-0 gap-1.5">
@@ -69,8 +71,8 @@ function Flow({ job }: { job: JobListItem }) {
                         detail={typeName(destination.config.adapterId)}
                     />
                 ))}
-                {more > 0 && <span className="pl-10 text-xs text-muted-foreground">+{more} more</span>}
-                {shown.length === 0 && <span className="text-sm text-muted-foreground">No destination</span>}
+                {more > 0 && <span className="pl-10 text-xs text-muted-foreground">+{more} {t("common.more")}</span>}
+                {shown.length === 0 && <span className="text-sm text-muted-foreground">{t("jobs.noDestination")}</span>}
             </div>
         </div>
     );
@@ -78,12 +80,13 @@ function Flow({ job }: { job: JobListItem }) {
 
 /** A run going on right now, or what went wrong in the last one. */
 function Notice({ job }: { job: JobListItem }) {
+    const t = useTranslations();
     const { live, error, status } = job.overview;
     if (live) {
         return (
             <div>
                 <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
-                    <span>{live.status === "Pending" ? "Waiting for its turn" : live.stage ? stageLabel(live.stage) : "Starting"}</span>
+                    <span>{live.status === "Pending" ? t("jobs.waitingForItsTurn") : live.stage ? t.schema(stageLabel(live.stage)) : t("jobs.starting")}</span>
                     {live.progress !== null && <span>{live.progress}%</span>}
                 </div>
                 <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
@@ -123,6 +126,7 @@ interface JobCardProps {
  * destinations, then how the last runs went and when the next one starts.
  */
 export function JobCard({ job, onOpen, actions, tenantName = null }: JobCardProps) {
+    const t = useTranslations();
     return (
         <div
             onClick={(event) => isPlainClick(event) && onOpen(job)}
@@ -143,7 +147,7 @@ export function JobCard({ job, onOpen, actions, tenantName = null }: JobCardProp
                     <ScheduleText job={job} className="block" />
                     <TenantLine name={tenantName} className="mt-0.5" />
                 </div>
-                <ExecutionStatusBadge status={job.enabled || job.overview.live ? job.overview.status : null} label={!job.enabled && !job.overview.live ? "Paused" : job.overview.status ? undefined : "Never ran"} />
+                <ExecutionStatusBadge status={job.enabled || job.overview.live ? job.overview.status : null} label={!job.enabled && !job.overview.live ? t("run.paused") : job.overview.status ? undefined : t("common.neverRan")} />
             </div>
 
             <Flow job={job} />
@@ -154,7 +158,7 @@ export function JobCard({ job, onOpen, actions, tenantName = null }: JobCardProp
                 {/* The error already has its own line above, so the footer keeps to when it ran. */}
                 <div className="min-w-0 flex-1">{!job.overview.error && !job.overview.live && <RunLine job={job} />}</div>
                 <span className="shrink-0 text-xs tabular-nums">
-                    {job.enabled && <span className="text-muted-foreground">Next </span>}
+                    {job.enabled && <span className="text-muted-foreground">{t("common.next")} </span>}
                     <NextRun job={job} />
                 </span>
                 <div className="-mr-2 shrink-0">{actions}</div>

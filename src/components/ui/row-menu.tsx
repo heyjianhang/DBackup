@@ -1,11 +1,12 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { Check, X } from "lucide-react";
 import { ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { capitalize } from "@/components/ui/data-table-bulk-dialogs";
 import type { BulkAction, RowMenuBulk } from "@/components/ui/data-table";
-import { countNoun } from "@/lib/core/bulk";
+import { bulkCount } from "./bulk-messages";
 
 /**
  * The head of a row menu. It stays neutral, since the menu has no task of its own: each entry
@@ -27,13 +28,14 @@ export function RowMenuHead({ tile, title, note }: { tile: React.ReactNode; titl
 
 /** The right click menu for a selection of several rows, with the bulk actions of the table. */
 export function SelectionMenu<TData>({ bulk }: { bulk: RowMenuBulk<TData> }) {
+    const t = useTranslations();
     const labels = bulk.actions[0]?.labels;
     const settings = bulk.actions.filter((action) => action.placement === "menu");
     const rest = bulk.actions.filter((action) => action.placement !== "menu");
 
     const entry = (action: BulkAction<TData>) => {
         const Icon = action.icon;
-        const label = action.label?.(bulk.selected) ?? `${capitalize(action.labels.verb)} ${countNoun(bulk.selected.length, action.labels)}`;
+        const label = action.label?.(bulk.selected) ?? `${capitalize(t.schema(action.labels.verb))} ${bulkCount(bulk.selected.length, action.labels, t)}`;
         return (
             <ContextMenuItem
                 key={action.id}
@@ -62,8 +64,8 @@ export function SelectionMenu<TData>({ bulk }: { bulk: RowMenuBulk<TData> }) {
                         <Check className="size-4" />
                     </span>
                 }
-                title={labels ? `${countNoun(bulk.selected.length, labels)} selected` : `${bulk.selected.length} selected`}
-                note="Every action runs on all of them"
+                title={labels ? t("common.selectedRowMenu", { countNoun: bulkCount(bulk.selected.length, labels, t) }) : t("common.selectedRowMenu", { countNoun: bulk.selected.length })}
+                note={t("common.everyActionRunsOnAllOf")}
             />
             {sections.map((section, index) => (
                 <React.Fragment key={section.label ?? `group-${index}`}>
@@ -73,7 +75,7 @@ export function SelectionMenu<TData>({ bulk }: { bulk: RowMenuBulk<TData> }) {
             ))}
             {sections.length > 0 && <ContextMenuSeparator />}
             <ContextMenuItem onSelect={bulk.clearSelection}>
-                <X /> Clear selection
+                <X /> {t("common.clearSelection")}
             </ContextMenuItem>
             {rest.map(entry)}
         </ContextMenuContent>

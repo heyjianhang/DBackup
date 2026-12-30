@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { ArrowRight } from "lucide-react";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
 import type { ChangeRow } from "@/lib/core/audit-changes";
@@ -8,12 +10,13 @@ import type { AuditLine } from "@/services/audit/audit-types";
 import { EntryIcon, Sentence } from "./audit-cells";
 
 /** How a person signed in, as the end of "Signed in with ...". */
-export const METHOD_WORDS: Record<string, string> = {
-    password: "a password",
-    passkey: "a passkey",
-    "two-factor": "a password and a second factor",
-    sso: "single sign-on",
-};
+export const localizedMethodWords = localized<Record<string, string>>((t) => ({
+    password: t("audit.aPassword"),
+    passkey: t("audit.aPasskey"),
+    "two-factor": t("audit.aPasswordAndASecondFactor"),
+    sso: t("audit.singleSignOn"),
+}));
+export const METHOD_WORDS = localizedMethodWords(english);
 
 function Level({ children }: { children: React.ReactNode }) {
     return <span className="inline-flex h-6 items-center rounded-md border px-2 text-xs font-medium whitespace-nowrap">{children}</span>;
@@ -47,6 +50,7 @@ function Chip({ sign, children }: { sign: "+" | "-"; children: React.ReactNode }
 
 /** What changed, a row per field or area: the value before, an arrow, the value after, and the permissions it added or removed. */
 export function ChangeRows({ rows }: { rows: ChangeRow[] }) {
+    const t = useTranslations();
     return (
         <div className="divide-y border-y">
             {rows.map((row, index) => (
@@ -54,12 +58,12 @@ export function ChangeRows({ rows }: { rows: ChangeRow[] }) {
                     <span className="text-sm text-muted-foreground">{row.label}</span>
                     <div className="min-w-0 space-y-2">
                         {row.secret ? (
-                            <span className="text-sm text-muted-foreground">Changed, a secret keeps no values in the log</span>
+                            <span className="text-sm text-muted-foreground">{t("audit.changedASecretKeepsNoValues")}</span>
                         ) : (row.from !== null || row.to !== null) && (
                             <div className="flex flex-wrap items-center gap-2">
-                                {row.level ? <Level>{row.from ?? "None"}</Level> : <Value before>{row.from ?? "none"}</Value>}
+                                {row.level ? <Level>{row.from ?? t("common.none")}</Level> : <Value before>{row.from ?? "none"}</Value>}
                                 <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                                {row.level ? <Level>{row.to ?? "None"}</Level> : <Value>{row.to ?? "none"}</Value>}
+                                {row.level ? <Level>{row.to ?? t("common.none")}</Level> : <Value>{row.to ?? "none"}</Value>}
                             </div>
                         )}
                         {((row.added?.length ?? 0) > 0 || (row.removed?.length ?? 0) > 0) && (

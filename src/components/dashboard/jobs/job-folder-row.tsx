@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { ChevronDown, Filter, FolderOpen, HardDrive, Trash2 } from "lucide-react";
@@ -27,6 +28,7 @@ interface FolderRowProps {
 
 /** One folder of a storage connection, with what it leaves out. */
 export function FolderRow({ index, options, onRemove, onSync }: FolderRowProps) {
+    const t = useTranslations();
     const form = useFormContext<JobFormValues>();
     const [open, setOpen] = useState(false);
     const [browsing, setBrowsing] = useState(false);
@@ -56,7 +58,7 @@ export function FolderRow({ index, options, onRemove, onSync }: FolderRowProps) 
                     render={({ field }) => (
                         <FormItem className="w-full min-w-0 sm:w-52 sm:shrink-0">
                             <FormControl>
-                                <ConnectionPicker kind="directory" options={options} value={field.value} onChange={field.onChange} placeholder="Pick a connection" aria-label="Connection" />
+                                <ConnectionPicker kind="directory" options={options} value={field.value} onChange={field.onChange} placeholder={t("jobs.pickAConnection")} aria-label={t("common.connection")} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -68,7 +70,7 @@ export function FolderRow({ index, options, onRemove, onSync }: FolderRowProps) 
                     render={({ field }) => (
                         <FormItem className="min-w-0 flex-1">
                             <FormControl>
-                                <Input placeholder={flat ? `${noun}-name` : "/path/to/folder"} aria-label="Path" autoComplete="off" spellCheck={false} {...field} />
+                                <Input placeholder={flat ? `${noun}-name` : "/path/to/folder"} aria-label={t("common.path")} autoComplete="off" spellCheck={false} {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -80,17 +82,17 @@ export function FolderRow({ index, options, onRemove, onSync }: FolderRowProps) 
                     className="size-9 shrink-0 p-0"
                     disabled={!connection?.supportsBrowse}
                     onClick={() => setBrowsing(true)}
-                    aria-label={flat ? `Pick ${noun}s` : "Browse folders"}
-                    title={connection?.supportsBrowse ? undefined : "Pick a connection that can be browsed first"}
+                    aria-label={flat ? t("jobs.pickS", { noun }) : t("common.browseFolders")}
+                    title={connection?.supportsBrowse ? undefined : t("jobs.pickAConnectionThatCanBe")}
                 >
                     {flat ? <HardDrive /> : <FolderOpen />}
                 </Button>
-                <Button type="button" variant="ghost" className="h-9 shrink-0 gap-1 px-2" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="What it leaves out">
+                <Button type="button" variant="ghost" className="h-9 shrink-0 gap-1 px-2" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t("jobs.whatItLeavesOut")}>
                     <Filter />
                     {excludes > 0 && <span className="text-xs tabular-nums">{excludes}</span>}
                     <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
                 </Button>
-                <Button type="button" variant="ghost" className="size-9 shrink-0 p-0 text-muted-foreground hover:text-destructive" onClick={onRemove} aria-label="Remove folder">
+                <Button type="button" variant="ghost" className="size-9 shrink-0 p-0 text-muted-foreground hover:text-destructive" onClick={onRemove} aria-label={t("jobs.removeFolder")}>
                     <Trash2 />
                 </Button>
             </div>
@@ -104,10 +106,9 @@ export function FolderRow({ index, options, onRemove, onSync }: FolderRowProps) 
                             render={({ field }) => (
                                 <FormItem className="flex items-start gap-4 rounded-md border bg-background p-3">
                                     <div className="grid min-w-0 flex-1 gap-0.5">
-                                        <FormLabel>Stop containers while reading</FormLabel>
+                                        <FormLabel>{t("jobs.stopContainersWhileReading")}</FormLabel>
                                         <p className="text-xs text-muted-foreground">
-                                            The containers using this volume stop while it is read, then start again. Without it, a volume read
-                                            while it is written is only as consistent as after a power cut.
+                                            {t("jobs.theContainersUsingThisVolumeStop")}
                                         </p>
                                     </div>
                                     <FormControl>
@@ -117,7 +118,7 @@ export function FolderRow({ index, options, onRemove, onSync }: FolderRowProps) 
                             )}
                         />
                     )}
-                    <p className="text-xs font-medium text-muted-foreground">Leaves out</p>
+                    <p className="text-xs font-medium text-muted-foreground">{t("jobs.leavesOut")}</p>
                     {presetIds.map((presetId, position) => (
                         <div key={presetId} className="flex items-center gap-2">
                             <div className="min-w-0 flex-1">
@@ -127,22 +128,22 @@ export function FolderRow({ index, options, onRemove, onSync }: FolderRowProps) 
                                     usedIds={presetIds.filter((_, at) => at !== position)}
                                 />
                             </div>
-                            <Button type="button" variant="ghost" className="size-8 shrink-0 p-0 text-muted-foreground hover:text-destructive" onClick={() => setPresets(presetIds.filter((_, at) => at !== position))} aria-label="Remove preset">
+                            <Button type="button" variant="ghost" className="size-8 shrink-0 p-0 text-muted-foreground hover:text-destructive" onClick={() => setPresets(presetIds.filter((_, at) => at !== position))} aria-label={t("jobs.removePreset")}>
                                 <Trash2 />
                             </Button>
                         </div>
                     ))}
-                    <ExcludePatternPresetPicker value={null} onChange={(id) => id && !presetIds.includes(id) && setPresets([...presetIds, id])} placeholder="Add an exclude preset" usedIds={presetIds} />
+                    <ExcludePatternPresetPicker value={null} onChange={(id) => id && !presetIds.includes(id) && setPresets([...presetIds, id])} placeholder={t("jobs.addAnExcludePreset")} usedIds={presetIds} />
                     <Textarea
                         rows={3}
-                        aria-label="Exclude patterns"
+                        aria-label={t("common.excludePatterns")}
                         placeholder={"*.tmp\nnode_modules/**\n.cache/**"}
                         value={patterns.join("\n")}
                         onChange={(event) =>
                             form.setValue(`directorySources.${index}.excludePatterns`, event.target.value.split("\n").map((line) => line.trim()).filter(Boolean), { shouldDirty: true })
                         }
                     />
-                    <p className="text-xs text-muted-foreground">One pattern per line. Files and folders that match one are skipped.</p>
+                    <p className="text-xs text-muted-foreground">{t("jobs.onePatternPerLineFilesAnd")}</p>
                 </div>
             )}
 

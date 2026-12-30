@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Pencil } from "lucide-react";
 import { DetailStats, FactList, Section } from "@/components/adapter/connection-details-sections";
 import { describeSchedule } from "@/components/dashboard/jobs/job-schedule";
@@ -35,9 +36,10 @@ export function ScheduleDetails({ open, row, onClose, ...rest }: ScheduleDetails
 }
 
 function Content({ row, jobs, timezone, onEdit, groups }: Omit<ScheduleDetailsProps, "open" | "row" | "onClose"> & { row: ScheduleRow }) {
+    const t = useTranslations();
     const followers = followersOf(row, jobs);
     const next = nextRunTimes(row.schedule, timezone, 5);
-    const words = describeSchedule(row.schedule).text;
+    const words = describeSchedule(row.schedule, t).text;
 
     return (
         <>
@@ -50,7 +52,7 @@ function Content({ row, jobs, timezone, onEdit, groups }: Omit<ScheduleDetailsPr
                     onEdit && (
                         <Button variant="outline" size="sm" onClick={() => onEdit(row)}>
                             <Pencil />
-                            Edit
+                            {t("common.edit")}
                         </Button>
                     )
                 }
@@ -58,15 +60,15 @@ function Content({ row, jobs, timezone, onEdit, groups }: Omit<ScheduleDetailsPr
             <TemplateSheetBody>
                 <DetailStats
                     stats={[
-                        { label: "Runs", value: words, extra: `in ${timezone}` },
-                        { label: "Next run", value: next[0] ? <RelativeTime date={next[0]} /> : "Never", extra: next[0] ? <DateDisplay date={next[0]} format="Pp" /> : "the schedule has no run" },
-                        { label: "Jobs", value: followers.length.toLocaleString(), extra: followers.length > 1 ? "start together" : followers.length === 1 ? "follows it" : "none follows it" },
+                        { label: t("history.runs"), value: words, extra: t("common.inServerPageHead", { count: timezone }) },
+                        { label: t("job.next"), value: next[0] ? <RelativeTime date={next[0]} /> : "Never", extra: next[0] ? <DateDisplay date={next[0]} format="Pp" /> : t("templates.theScheduleHasNoRun") },
+                        { label: t("nav.jobs"), value: followers.length.toLocaleString(), extra: followers.length > 1 ? t("templates.startTogether") : followers.length === 1 ? t("templates.followsIt") : t("templates.noneFollowsIt") },
                     ]}
                 />
 
-                <Section title="Next runs" aside={`in ${timezone}`}>
+                <Section title={t("templates.nextRuns")} aside={t("common.inServerPageHead", { count: timezone })}>
                     {next.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">This schedule never starts a run.</p>
+                        <p className="text-sm text-muted-foreground">{t("templates.thisScheduleNeverStartsARun")}</p>
                     ) : (
                         <ul className="divide-y rounded-lg border">
                             {next.map((at) => (
@@ -79,9 +81,9 @@ function Content({ row, jobs, timezone, onEdit, groups }: Omit<ScheduleDetailsPr
                     )}
                 </Section>
 
-                <Section title={followers.length > 0 ? `Used by ${count(followers.length, "job")}` : "Used by"} aside={followers.length > 0 ? "a change moves all of them" : undefined}>
+                <Section title={followers.length > 0 ? t("common.usedBy", { value: count(followers.length, "job", undefined, t) }) : t("common.usedByConnectionColumns")} aside={followers.length > 0 ? t("templates.aChangeMovesAllOfThem") : undefined}>
                     {followers.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">No job follows it yet.</p>
+                        <p className="text-sm text-muted-foreground">{t("templates.noJobFollowsItYet")}</p>
                     ) : (
                         <UseList
                             entries={followers.map((job) => ({
@@ -89,18 +91,18 @@ function Content({ row, jobs, timezone, onEdit, groups }: Omit<ScheduleDetailsPr
                                 href: jobHref(job.id),
                                 tile: <JobRowTile job={job} />,
                                 name: job.name,
-                                detail: job.enabled ? "Follows the preset" : "Paused, follows the preset once it runs again",
+                                detail: job.enabled ? t("templates.followsThePreset") : t("templates.pausedFollowsThePresetOnceIt"),
                             }))}
                         />
                     )}
                 </Section>
 
-                <Section title="Details">
+                <Section title={t("common.details")}>
                     <FactList
                         facts={[
                             { label: "Cron", value: <span className="font-mono text-xs">{row.schedule}</span> },
-                            { label: "Changed", value: <DateDisplay date={row.updatedAt} format="P" /> },
-                            { label: "Created", value: <DateDisplay date={row.createdAt} format="P" /> },
+                            { label: t("common.changedGroupColumns"), value: <DateDisplay date={row.updatedAt} format="P" /> },
+                            { label: t("common.createdExcludeColumns"), value: <DateDisplay date={row.createdAt} format="P" /> },
                         ]}
                     />
                 </Section>

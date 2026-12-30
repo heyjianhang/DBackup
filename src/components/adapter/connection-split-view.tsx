@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useRef } from "react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -12,7 +14,7 @@ import { resolveSelection, splitGroups } from "./connection-split";
 import { databasesYours } from "./connection-shared-cells";
 
 const DOTS = { ONLINE: "bg-success", DEGRADED: "bg-warning", OFFLINE: "bg-destructive", AWAY: "bg-muted-foreground/40", PENDING: "bg-muted-foreground/40" };
-const LABELS = { ONLINE: "Online", DEGRADED: "Degraded", OFFLINE: "Offline", AWAY: "Air-gapped, not connected", PENDING: "Not checked" };
+const localizedLabels = localized((t) => ({ ONLINE: t("common.online"), DEGRADED: t("common.degraded"), OFFLINE: t("common.offline"), AWAY: t("common.airGappedNotConnected"), PENDING: t("restore.unknown") }));
 
 interface ConnectionSplitViewProps {
     /** The connections after search and filters, in table order. */
@@ -28,13 +30,13 @@ interface ConnectionSplitViewProps {
     tenantName?: (tenantId: string | undefined) => string | null;
 }
 
-function subline(config: AdapterConfig, tenant: string | null): string {
+function subline(config: AdapterConfig, tenant: string | null, t = english): string {
     // A server of another tenant has no address here, it names its provider and the databases of this tenant.
-    if (config.sharedServer) return `from ${config.sharedServer.providerName} · ${databasesYours(config.sharedServer.databases.length)}`;
+    if (config.sharedServer) return t("adapter.from", { providerName: config.sharedServer.providerName, databasesYours: databasesYours(config.sharedServer.databases.length, t) });
     const address = connectionAddress(config.adapterId, config.config) ?? "";
     const used = config.overview?.usedBy;
     const unused = used !== undefined && used.jobs + used.templates === 0;
-    return [tenant, unused ? "Not used" : null, address].filter(Boolean).join(" · ");
+    return [tenant, unused ? t("adapter.notUsed") : null, address].filter(Boolean).join(" · ");
 }
 
 /**
@@ -42,8 +44,9 @@ function subline(config: AdapterConfig, tenant: string | null): string {
  * list, so going over every connection needs no clicks.
  */
 export function ConnectionSplitView({ configs, withHealth, selectedId, onSelect, renderPanel, renderMenu, tenantName }: ConnectionSplitViewProps) {
+    const t = useTranslations();
     const buttons = useRef(new Map<string, HTMLButtonElement>());
-    const groups = splitGroups(configs, withHealth);
+    const groups = splitGroups(configs, withHealth, t);
     const selected = resolveSelection(groups, selectedId);
     const ordered = groups.flatMap((group) => group.items);
 
@@ -64,7 +67,7 @@ export function ConnectionSplitView({ configs, withHealth, selectedId, onSelect,
                     would stop the names and addresses from being cut off. Block keeps it at the list's width. */}
                 <ScrollArea className="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]>div]:block!">
                     {ordered.length === 0 ? (
-                        <p className="p-6 text-center text-sm text-muted-foreground">No results.</p>
+                        <p className="p-6 text-center text-sm text-muted-foreground">{t("common.noResults")}</p>
                     ) : (
                         <div className="space-y-2 p-2">
                             {groups.map((group) => (
@@ -99,11 +102,11 @@ export function ConnectionSplitView({ configs, withHealth, selectedId, onSelect,
                                                         </span>
                                                         <span className="min-w-0 flex-1">
                                                             <span className="block truncate text-sm font-medium">{config.name}</span>
-                                                            <span className="block truncate text-xs text-muted-foreground">{subline(config, tenantName?.(config.tenantId) ?? null)}</span>
+                                                            <span className="block truncate text-xs text-muted-foreground">{subline(config, tenantName?.(config.tenantId) ?? null, t)}</span>
                                                         </span>
                                                         {withHealth && !config.sharedServer && (
                                                             <span className={cn("size-2 shrink-0 rounded-full", DOTS[health])}>
-                                                                <span className="sr-only">{LABELS[health]}</span>
+                                                                <span className="sr-only">{localizedLabels(t)[health]}</span>
                                                             </span>
                                                         )}
                                                 </button>
@@ -134,7 +137,7 @@ export function ConnectionSplitView({ configs, withHealth, selectedId, onSelect,
                 {selected ? (
                     renderPanel(selected)
                 ) : (
-                    <p className="m-auto p-6 text-sm text-muted-foreground">Nothing to show for this filter.</p>
+                    <p className="m-auto p-6 text-sm text-muted-foreground">{t("adapter.nothingToShowForThisFilter")}</p>
                 )}
             </div>
         </div>

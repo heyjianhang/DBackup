@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { starterLabel } from "./starter-label";
 import Link from "next/link";
 import { Archive, ArrowDown, ArrowUpRight, CalendarClock, CircleCheck, CircleX, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -46,6 +48,7 @@ function actionHref(action: RunProblemAction, run: RunDetail): string | null {
 
 /** One thing to look at: what happened in plain words, the raw message, where, how often, and what to do. */
 export function ProblemCard({ problem, run, access, onShow }: { problem: RunProblem; run: RunDetail; access: RunAccess; onShow: () => void }) {
+    const t = useTranslations();
     const error = problem.tone === "error";
     const actions = problem.actions.filter((action) => (action.kind === "job" ? access.canOpenJobs : access.canOpenConnections));
     const many = (problem.kinds?.length ?? 0) > 1;
@@ -66,7 +69,7 @@ export function ProblemCard({ problem, run, access, onShow }: { problem: RunProb
                     ) : (
                         <p><Mono tone={problem.tone}>{problem.raw}</Mono></p>
                     )}
-                    {problem.tries.length > 1 && <p className="text-xs text-muted-foreground">Tried {problem.tries.length} times, the tries are folded into this one</p>}
+                    {problem.tries.length > 1 && <p className="text-xs text-muted-foreground">{t("history.tried")} {problem.tries.length} {t("history.timesTheTriesAreFoldedInto")}</p>}
                     {problem.help && !many && <p className="text-sm">{problem.help}</p>}
                     <div className="flex flex-wrap gap-2 pt-0.5">
                         {actions.map((action) => {
@@ -77,7 +80,7 @@ export function ProblemCard({ problem, run, access, onShow }: { problem: RunProb
                                 </Button>
                             );
                         })}
-                        <Button variant="ghost" size="sm" onClick={onShow}><ArrowDown />Show in log</Button>
+                        <Button variant="ghost" size="sm" onClick={onShow}><ArrowDown />{t("history.showInLog")}</Button>
                     </div>
                 </div>
             </div>
@@ -96,6 +99,7 @@ interface RunRailProps {
 
 /** Beside the log: while a run is live how long it still takes and how fast it uploads, after it what to look at. */
 export function RunRail({ run, now, speed, access, onShowProblem, className }: RunRailProps) {
+    const t = useTranslations();
     const live = run.status === "Running" || run.status === "Pending";
     const uploading = run.uploads.find((upload) => upload.state === "uploading");
     const rate = bytesPerSecond(speed);
@@ -104,23 +108,23 @@ export function RunRail({ run, now, speed, access, onShowProblem, className }: R
     return (
         <div className={cn("flex min-w-0 flex-col gap-4", className)}>
             {live && (
-                <RailCard title="Live" aside={<LivePill />}>
+                <RailCard title={t("history.live")} aside={<LivePill />}>
                     <LiveSummary run={run} now={now} />
                 </RailCard>
             )}
             {live && uploading && (
-                <RailCard title="Upload speed" aside={uploading.name}>
+                <RailCard title={t("history.uploadSpeed")} aside={uploading.name}>
                     <SpeedChart speed={speed} />
-                    <p className="mt-2 text-xs text-muted-foreground tabular-nums">{rate ? `now ${formatBytes(rate)}/s` : "measuring"}</p>
+                    <p className="mt-2 text-xs text-muted-foreground tabular-nums">{rate ? t("history.nowS", { size: formatBytes(rate) }) : t("history.measuring")}</p>
                 </RailCard>
             )}
             {live && run.queue.length > 0 && (
-                <RailCard title="Waits for this run">
+                <RailCard title={t("history.waitsForThisRun")}>
                     <ul className="space-y-2">
                         {run.queue.map((entry) => (
                             <li key={entry.id} className="text-sm">
                                 <p className="truncate font-medium">{entry.name}</p>
-                                <p className="truncate text-xs text-muted-foreground">started by {entry.starter.label}, it starts when a slot is free</p>
+                                <p className="truncate text-xs text-muted-foreground">{t("history.startedBy")} {starterLabel(entry.starter.key, entry.starter.label, t)}{t("history.itStartsWhenASlotIsRunRail")}</p>
                             </li>
                         ))}
                     </ul>
@@ -129,48 +133,48 @@ export function RunRail({ run, now, speed, access, onShowProblem, className }: R
             {!live && (run.problems.length > 0 ? (
                 <div className="space-y-3">
                     <div className="flex items-baseline px-0.5">
-                        <h3 className="text-sm font-semibold">To look at</h3>
+                        <h3 className="text-sm font-semibold">{t("history.toLookAt")}</h3>
                         <span className="ml-auto text-xs text-muted-foreground">
-                            {[errors > 0 && `${errors} ${errors === 1 ? "error" : "errors"}`, warnings > 0 && `${warnings} ${warnings === 1 ? "warning" : "warnings"}`].filter(Boolean).join(", ")}
+                            {[errors > 0 && `${errors} ${t.unit(errors, "error", "errors")}`, warnings > 0 && `${warnings} ${t.unit(warnings, "warning", "warnings")}`].filter(Boolean).join(", ")}
                         </span>
                     </div>
                     {run.problems.map((problem) => <ProblemCard key={problem.id} problem={problem} run={run} access={access} onShow={() => onShowProblem(problem)} />)}
                 </div>
             ) : (
-                <RailCard title="To look at">
+                <RailCard title={t("history.toLookAt")}>
                     <p className="flex items-center gap-2 text-sm">
                         <CircleCheck className="size-4 text-success" aria-hidden="true" />
-                        {run.status === "Cancelled" ? "It was cancelled, nothing went wrong before." : "Nothing, every step went through."}
+                        {run.status === "Cancelled" ? t("history.itWasCancelledNothingWentWrong") : t("history.nothingEveryStepWentThrough")}
                     </p>
                 </RailCard>
             ))}
             {run.checks?.backup && (
-                <RailCard title="The backup">
+                <RailCard title={t("common.theBackup")}>
                     <div className="flex items-center gap-3">
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted"><Archive className="size-4 text-muted-foreground" aria-hidden="true" /></span>
                         <div className="min-w-0 text-sm">
                             <p className="truncate font-medium">{run.checks.backup.name}</p>
                             <p className="truncate text-xs text-muted-foreground">
-                                {[run.checks.backup.file, run.checks.backup.size !== null ? formatBytes(run.checks.backup.size) : null, `${run.checks.total} ${run.checks.total === 1 ? "copy" : "copies"}`].filter(Boolean).join(" · ")}
+                                {[run.checks.backup.file, run.checks.backup.size !== null ? formatBytes(run.checks.backup.size) : null, `${run.checks.total} ${t.unit(run.checks.total, "copy", "copies")}`].filter(Boolean).join(" · ")}
                             </p>
                         </div>
                     </div>
                     {access.canOpenBackups && (
-                        <Button variant="outline" size="sm" className="mt-3" asChild><Link href="/dashboard/backups"><ArrowUpRight />Open backups</Link></Button>
+                        <Button variant="outline" size="sm" className="mt-3" asChild><Link href="/dashboard/backups"><ArrowUpRight />{t("history.backups")}</Link></Button>
                     )}
                 </RailCard>
             )}
             {(run.job || run.checks) && run.recent.length > 1 && (
-                <RailCard title={`${run.job?.name ?? run.name}, the last ${Math.min(run.recent.length, 10)} runs`}>
+                <RailCard title={t("history.theLastRuns", { value: run.job?.name ?? run.name, count: Math.min(run.recent.length, 10) })}>
                     <RecentBars runs={run.recent} current={run.id} />
                     <p className="mt-2 text-xs text-muted-foreground">
-                        {run.usualMs !== null ? `usual ${formatDuration(run.usualMs)}` : "no successful run to compare with"}
-                        {run.recent.slice(0, 10).some((entry) => entry.status === "Failed") && `, ${run.recent.slice(0, 10).filter((entry) => entry.status === "Failed").length} failed`}
+                        {run.usualMs !== null ? t("history.usual", { duration: formatDuration(run.usualMs) }) : t("history.noSuccessfulRunToCompareWith")}
+                        {run.recent.slice(0, 10).some((entry) => entry.status === "Failed") && t("history.failed", { count: run.recent.slice(0, 10).filter((entry) => entry.status === "Failed").length })}
                     </p>
                 </RailCard>
             )}
             {!run.job && !run.checks && run.type !== "Backup" && (
-                <RailCard title="What it was">
+                <RailCard title={t("history.whatItWas")}>
                     <div className="flex items-center gap-3">
                         <RunTile row={run} />
                         {/* The name of an archive is one long word, which breaks rather than runs out of the card. */}

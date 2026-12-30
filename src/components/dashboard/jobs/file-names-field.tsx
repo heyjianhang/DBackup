@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useDeferredValue, useMemo } from "react";
 import { useFormContext } from "react-hook-form";
 import { Info, TriangleAlert } from "lucide-react";
@@ -15,12 +17,12 @@ import type { JobFormValues } from "./job-form-schema";
 import { useSchedulerTimezone } from "./use-scheduler-timezone";
 
 /** "Wed 25 Sep at 03:00 and 15:00", or both days when the runs fall on two. */
-function whenOf(clash: NameClash, timezone: string): string {
+function whenOf(clash: NameClash, timezone: string, t = english): string {
     const day = (date: Date) => formatInTimeZone(date, timezone, "EEE d MMM");
     const time = (date: Date) => formatInTimeZone(date, timezone, "HH:mm");
     return day(clash.first) === day(clash.second)
-        ? `${day(clash.first)} at ${time(clash.first)} and ${time(clash.second)}`
-        : `${day(clash.first)} at ${time(clash.first)} and ${day(clash.second)} at ${time(clash.second)}`;
+        ? t("jobs.atAnd", { day: day(clash.first), time: time(clash.first), time3: time(clash.second) })
+        : t("jobs.atAndAt", { day: day(clash.first), time: time(clash.first), day3: day(clash.second), time4: time(clash.second) });
 }
 
 /**
@@ -29,6 +31,7 @@ function whenOf(clash: NameClash, timezone: string): string {
  * every destination. An incremental job is safe, the position in its chain is part of every name.
  */
 export function FileNamesField() {
+    const t = useTranslations();
     const form = useFormContext<JobFormValues>();
     const { templates, loading, saved } = useNamingTemplates();
     const timezone = useSchedulerTimezone();
@@ -70,7 +73,7 @@ export function FileNamesField() {
             name="namingTemplateId"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel>File names</FormLabel>
+                    <FormLabel>{t("common.fileNames")}</FormLabel>
                     <FormControl>
                         <NamingTemplatePicker
                             templates={templates}
@@ -82,7 +85,7 @@ export function FileNamesField() {
                     </FormControl>
                     {example && (
                         <p className="min-w-0 truncate text-xs text-muted-foreground">
-                            <span className="font-mono text-foreground">{example}</span> · {chained ? "the first backup of a chain" : "a backup of this job"}
+                            <span className="font-mono text-foreground">{example}</span> · {chained ? t("jobs.theFirstBackupOfAChain") : t("jobs.aBackupOfThisJob")}
                         </p>
                     )}
                     <FormMessage />
@@ -91,8 +94,7 @@ export function FileNamesField() {
                         <div role="status" className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
                             <TriangleAlert className="size-4 shrink-0 text-warning" aria-hidden="true" />
                             <span className="min-w-0 flex-1">
-                                {enabled ? "The runs" : "Once the job runs on its schedule again, the runs"} on {whenOf(clash, timezone)} get the same file name. The later
-                                backup replaces the earlier one at every destination, so the job keeps fewer backups than it makes.
+                                {enabled ? t("jobs.theRuns") : t("jobs.onceTheJobRunsOnIts")} {t("common.on")} {whenOf(clash, timezone, t)} {t("jobs.getTheSameFileNameThe")}
                             </span>
                             {safer && (
                                 <Button
@@ -102,7 +104,7 @@ export function FileNamesField() {
                                     className="h-7 border-warning/50 bg-card text-xs hover:bg-warning/15 dark:border-warning/50 dark:bg-card dark:hover:bg-warning/20"
                                     onClick={() => field.onChange(safer.isDefault ? undefined : safer.id)}
                                 >
-                                    Use {safer.name}
+                                    {t("common.use")} {safer.name}
                                 </Button>
                             )}
                         </div>
@@ -110,7 +112,7 @@ export function FileNamesField() {
                     {!clash && !chained && !loading && !hasTimeOfDay(pattern) && (
                         <p className="flex gap-2 text-xs text-muted-foreground">
                             <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                            The name has no time of day, so a second run on the same day, like one started by hand, replaces the first backup.
+                            {t("jobs.theNameHasNoTimeOf")}
                         </p>
                     )}
                 </FormItem>

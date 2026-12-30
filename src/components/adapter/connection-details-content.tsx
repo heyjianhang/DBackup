@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2, Pencil, SearchCode, Zap } from "lucide-react";
@@ -25,12 +27,13 @@ import { useMayReachServer } from "./host-local-access";
 const log = logger.child({ component: "connection-details" });
 
 const STATUS_CLASS = { ONLINE: "text-success", DEGRADED: "text-warning", OFFLINE: "text-destructive", AWAY: "text-muted-foreground", PENDING: "text-muted-foreground" };
-const STATUS_LABEL = { ONLINE: "Online", DEGRADED: "Degraded", OFFLINE: "Offline", AWAY: "Not connected", PENDING: "Not checked" };
+const localizedStatusLabel = localized((t) => ({ ONLINE: t("common.online"), DEGRADED: t("common.degraded"), OFFLINE: t("common.offline"), AWAY: t("common.notConnected"), PENDING: t("restore.unknown") }));
 
 type DetailsResult = { id: string; data: ConnectionDetails } | { id: string; error: string };
 
 /** Loads the details of one connection whenever the id changes. */
 function useConnectionDetails(configId: string) {
+    const t = useTranslations();
     const [result, setResult] = useState<DetailsResult | null>(null);
 
     useEffect(() => {
@@ -39,17 +42,17 @@ function useConnectionDetails(configId: string) {
             .then((res) => res.json())
             .then((json) => {
                 if (ignore) return;
-                setResult(json.success ? { id: configId, data: json.data } : { id: configId, error: json.error || "Failed to load details" });
+                setResult(json.success ? { id: configId, data: json.data } : { id: configId, error: json.error || t("adapter.failedToLoadDetails") });
             })
             .catch((error: unknown) => {
                 if (ignore) return;
                 log.error("Loading connection details failed", { configId }, error instanceof Error ? error : undefined);
-                setResult({ id: configId, error: "Failed to load details" });
+                setResult({ id: configId, error: t("adapter.failedToLoadDetails") });
             });
         return () => {
             ignore = true;
         };
-    }, [configId]);
+    }, [configId, t]);
 
     // A result for another connection counts as loading, so switching needs no reset.
     const current = result?.id === configId ? result : null;
@@ -59,7 +62,7 @@ function useConnectionDetails(configId: string) {
     };
 }
 
-async function testConnection(config: AdapterConfig) {
+async function testConnection(config: AdapterConfig, t = english) {
     try {
         const res = await fetch("/api/adapters/test-connection", {
             method: "POST",
@@ -76,11 +79,11 @@ async function testConnection(config: AdapterConfig) {
             }),
         });
         const outcome = await res.json();
-        if (outcome.success) toast.success(outcome.message || "The connection works.");
-        else toast.error(outcome.message || "The connection failed.");
+        if (outcome.success) toast.success(outcome.message || t("adapter.theConnectionWorks"));
+        else toast.error(outcome.message || t("adapter.theConnectionFailed"));
     } catch (error) {
         log.error("Testing a connection failed", { configId: config.id }, error instanceof Error ? error : undefined);
-        toast.error("The connection test could not run.");
+        toast.error(t("adapter.theConnectionTestCouldNotRun"));
     }
 }
 
@@ -105,6 +108,7 @@ interface ContentProps extends ConnectionDetailsProps {
 
 /** Everything about one connection: what is wrong, how its checks went, what uses it, and how it is set up. */
 export function ConnectionDetailsContent({ variant, config, kind, canTest, canViewHistory, exploreHref, onEdit, menu, onChanged }: ContentProps) {
+    const t = useTranslations();
     const { details, loadError } = useConnectionDetails(config.id);
     const [testing, setTesting] = useState(false);
     // A connection that reaches the server DBackup runs on is tested by a platform admin alone.
@@ -124,31 +128,31 @@ export function ConnectionDetailsContent({ variant, config, kind, canTest, canVi
 
     const stats: DetailStat[] = notification
         ? [
-              { label: "Used by", value: overview?.usedBy.jobs ?? "-", extra: "jobs" },
-              { label: "Templates", value: overview?.usedBy.templates ?? "-", extra: "send through it" },
-              { label: "Last sent", value: overview?.lastSent ? <RelativeTime date={overview.lastSent.at} /> : "Never", extra: overview?.lastSent?.status },
+              { label: t("common.usedByConnectionColumns"), value: overview?.usedBy.jobs ?? "-", extra: t("common.jobs") },
+              { label: t("nav.templates"), value: overview?.usedBy.templates ?? "-", extra: t("adapter.sendThroughIt") },
+              { label: t("adapter.lastSent"), value: overview?.lastSent ? <RelativeTime date={overview.lastSent.at} /> : t("common.never"), extra: overview?.lastSent?.status },
           ]
         : [
-              { label: "Status", value: STATUS_LABEL[health], extra: statusDetail(config, health), className: STATUS_CLASS[health] },
-              { label: "Health, 24h", value: overview?.checksPassed != null ? `${overview.checksPassed}%` : "-", extra: "of checks passed" },
-              { label: "Used by", value: overview?.usedBy.jobs ?? "-", extra: overview?.usedBy.jobs === 1 ? "job" : "jobs" },
-              { label: "Last backup", value: overview?.lastBackup ? <RelativeTime date={overview.lastBackup.at} /> : "Never", extra: overview?.lastBackup?.status },
+              { label: t("history.status"), value: localizedStatusLabel(t)[health], extra: statusDetail(config, health, t), className: STATUS_CLASS[health] },
+              { label: t("adapter.health24h"), value: overview?.checksPassed != null ? `${overview.checksPassed}%` : "-", extra: t("adapter.ofChecksPassed") },
+              { label: t("common.usedByConnectionColumns"), value: overview?.usedBy.jobs ?? "-", extra: t.unit(overview?.usedBy.jobs ?? 0, "job", "jobs") },
+              { label: t("common.lastBackup"), value: overview?.lastBackup ? <RelativeTime date={overview.lastBackup.at} /> : t("common.never"), extra: overview?.lastBackup?.status },
           ];
 
     const previous = details?.versions.find((entry) => entry.previous);
     const facts: { label: string; value: React.ReactNode }[] = [
         ...connectionFacts(config.config),
-        ...(overview?.credentialName ? [{ label: "Credential", value: overview.credentialName }] : []),
-        ...(version ? [{ label: "Version", value: version }] : []),
-        ...(previous ? [{ label: "Previous version", value: <>{previous.previous}, until <DateDisplay date={previous.at} format="P" /></> }] : []),
-        ...(overview?.retentionName ? [{ label: "Default retention", value: overview.retentionName }] : []),
-        ...(overview?.stored ? [{ label: "Stored", value: `${formatBytes(overview.stored.size, 1)}, ${overview.stored.count.toLocaleString()} backups` }] : []),
-        { label: "Added", value: <DateDisplay date={config.createdAt} format="P" /> },
+        ...(overview?.credentialName ? [{ label: t("adapter.credential"), value: overview.credentialName }] : []),
+        ...(version ? [{ label: t("common.version"), value: version }] : []),
+        ...(previous ? [{ label: t("adapter.previousVersion"), value: <>{previous.previous}{t("common.until")} <DateDisplay date={previous.at} format="P" /></> }] : []),
+        ...(overview?.retentionName ? [{ label: t("adapter.defaultRetention"), value: overview.retentionName }] : []),
+        ...(overview?.stored ? [{ label: t("common.stored"), value: t("adapter.backups", { size: formatBytes(overview.stored.size, 1), count: overview.stored.count.toLocaleString() }) }] : []),
+        { label: t("common.added"), value: <DateDisplay date={config.createdAt} format="P" /> },
     ];
 
     const runTest = async () => {
         setTesting(true);
-        await testConnection(config);
+        await testConnection(config, t);
         setTesting(false);
     };
 
@@ -165,7 +169,7 @@ export function ConnectionDetailsContent({ variant, config, kind, canTest, canVi
                             {kindNames.get(config.adapterId) ?? config.adapterId}
                             {version && ` ${version}`}
                             {address && ` · ${address}`}
-                            {provided && ` · provided by ${provided.providerName}`}
+                            {provided && t("common.providedBy", { providerName: provided.providerName })}
                         </Description>
                     </div>
                 </div>
@@ -173,21 +177,21 @@ export function ConnectionDetailsContent({ variant, config, kind, canTest, canVi
                     {mayTest && (
                         <Button variant="outline" size="sm" onClick={runTest} disabled={testing}>
                             {testing ? <Loader2 className="animate-spin" /> : <Zap />}
-                            Test connection
+                            {t("adapter.testConnection")}
                         </Button>
                     )}
                     {exploreHref && (
                         <Button asChild variant="outline" size="sm">
                             <Link href={exploreHref}>
                                 <SearchCode />
-                                Explore
+                                {t("adapter.explore")}
                             </Link>
                         </Button>
                     )}
                     {onEdit && (
                         <Button variant="outline" size="sm" onClick={onEdit}>
                             <Pencil />
-                            Edit
+                            {t("common.edit")}
                         </Button>
                     )}
                     {menu}
@@ -205,14 +209,14 @@ export function ConnectionDetailsContent({ variant, config, kind, canTest, canVi
 
                     {!notification && !provided && overview && (
                         <Section
-                            title="Health, last 24 hours"
-                            aside={details?.averageLatencyMs != null ? `avg ${details.averageLatencyMs} ms` : undefined}
+                            title={t("adapter.healthLast24Hours")}
+                            aside={details?.averageLatencyMs != null ? t("adapter.avgMs", { averageLatencyMs: details.averageLatencyMs }) : undefined}
                         >
                             <HealthTimeline buckets={overview.health} />
                         </Section>
                     )}
 
-                    <Section title="Used by">
+                    <Section title={t("common.usedByConnectionColumns")}>
                         {loadError ? (
                             <p className="text-sm text-destructive">{loadError}</p>
                         ) : (
@@ -223,7 +227,7 @@ export function ConnectionDetailsContent({ variant, config, kind, canTest, canVi
                     {provided ? (
                         <ProvidedSection config={config} kind={kind} onChanged={onChanged} />
                     ) : (
-                        <Section title="Settings">
+                        <Section title={t("nav.settings")}>
                             <FactList facts={facts} />
                         </Section>
                     )}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import {
     Activity, CircleCheck, Container, Database, FileDown, FileText, Folder, Gauge, List, Loader2, MessageSquare, Pencil,
@@ -52,14 +54,14 @@ const SECTION_ICONS: Record<SectionId, LucideIcon> = {
  * What the connection is called in the title and on the Create button, by type and role. The
  * title says it like the New button of its list, New destination or New channel.
  */
-function wording(adapter: AdapterDefinition, role: StorageRole): { noun: string; short: string } {
+function wording(adapter: AdapterDefinition, role: StorageRole, t = english): { noun: string; short: string } {
     if (adapter.type === "storage") {
         return role === STORAGE_ROLES.SOURCE
-            ? { noun: "directory source", short: "source" }
-            : { noun: "destination", short: "destination" };
+            ? { noun: t("common.directorySource"), short: t("common.sourceNoun") }
+            : { noun: t("common.destination"), short: t("common.destination") };
     }
-    if (adapter.type === "notification") return { noun: "channel", short: "channel" };
-    return { noun: "database", short: "database" };
+    if (adapter.type === "notification") return { noun: t("setup.lowerChannel"), short: t("setup.lowerChannel") };
+    return { noun: t("common.databaseConnectionNoun"), short: t("common.databaseConnectionNoun") };
 }
 
 function SectionHeading({ section, action }: { section: SectionLayout; action: React.ReactNode }) {
@@ -79,8 +81,9 @@ function SectionHeading({ section, action }: { section: SectionLayout; action: R
  * tested by sending a real message, so its result says that instead of connected.
  */
 function TestResult({ state, messaging }: { state: ConnectionTestState; messaging: boolean }) {
+    const t = useTranslations();
     if (state.status === "passed") {
-        const text = messaging ? "Test message sent" : state.version ? `Connected · ${state.version}` : "Connected";
+        const text = messaging ? t("adapter.testMessageSent") : state.version ? t("adapter.connected", { version: state.version }) : t("adapter.connectedConnectionForm");
         return (
             <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-success">
                 <CircleCheck className="size-3.5 shrink-0" aria-hidden="true" />
@@ -92,7 +95,7 @@ function TestResult({ state, messaging }: { state: ConnectionTestState; messagin
         return (
             <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-warning">
                 <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate" title={state.message}>{messaging ? "Sending failed" : "Connection failed"}</span>
+                <span className="truncate" title={state.message}>{messaging ? t("adapter.sendingFailed") : t("adapter.connectionFailed")}</span>
             </span>
         );
     }
@@ -130,6 +133,7 @@ export function ConnectionForm({
     step,
     onSaved,
 }: ConnectionFormProps) {
+    const t = useTranslations();
     const connection = useConnectionForm({ adapter, initialData, defaultRole, lockRole, onSaved });
     const { form, sectionProps } = connection;
     const config = form.watch("config") ?? {};
@@ -137,11 +141,11 @@ export function ConnectionForm({
     const { errors, isSubmitting } = form.formState;
     const isStorage = adapter.type === "storage";
     const isNotification = adapter.type === "notification";
-    const { noun, short } = wording(adapter, connection.storageRole);
+    const { noun, short } = wording(adapter, connection.storageRole, t);
 
     const layout = isStorage
-        ? storageLayout(adapter, config, connection.storageRole)
-        : isNotification ? notificationLayout(adapter) : databaseLayout(adapter, config);
+        ? storageLayout(adapter, config, connection.storageRole, t)
+        : isNotification ? notificationLayout(adapter, t) : databaseLayout(adapter, config, t);
     const single = layout.length === 1;
     const sections: NavSection[] = layout.map((section) => ({ ...section, icon: SECTION_ICONS[section.id] }));
     const [picked, setPicked] = useState<SectionId>("connection");
@@ -170,7 +174,7 @@ export function ConnectionForm({
         : null;
     const blockedReason = !lockedReason && !mayReachServer ? formHostLocalReason(adapter.id, config, initialData?.secretStatus) : null;
     const hostLocalNote = lockedReason
-        ? `Only a platform admin changes this connection, so it opens read-only. ${lockedReason}`
+        ? t("adapter.onlyAPlatformAdminChangesThis", { lockedReason })
         : blockedReason;
 
     const busy = isSubmitting || connection.saving;
@@ -179,8 +183,8 @@ export function ConnectionForm({
     const tone: Tone = initialData ? "edit" : "create";
     const Section = isStorage ? StorageSection : isNotification ? NotificationSection : DatabaseSection;
     const SectionAction = isStorage ? StorageSectionAction : isNotification ? NotificationSectionAction : DatabaseSectionAction;
-    const title = initialData ? `Edit ${noun}` : `New ${noun}`;
-    const note = initialData ? `${initialData.name} · ${adapter.name}` : step ? `${adapter.name} · ${step}` : adapter.name;
+    const title = initialData ? t("common.editConnectionForm", { noun }) : t("common.new", { value: noun });
+    const note = initialData ? `${initialData.name} · ${t.schema(adapter.name)}` : step ? `${t.schema(adapter.name)} · ${step}` : t.schema(adapter.name);
 
     return (
         <>
@@ -190,7 +194,7 @@ export function ConnectionForm({
                         <DialogHead
                             tone={tone}
                             icon={initialData ? Pencil : Plus}
-                            action={onBack && <DialogBackButton onClick={onBack}>Change type</DialogBackButton>}
+                            action={onBack && <DialogBackButton onClick={onBack}>{t("common.changeType")}</DialogBackButton>}
                         >
                             <DialogTitle className="text-base">{title}</DialogTitle>
                             <DialogDescription className={cn(dialogNoteClass(tone), "truncate")}>{note}</DialogDescription>
@@ -248,18 +252,18 @@ export function ConnectionForm({
                                 <Button type="button" variant="outline" onClick={connection.runTest} disabled={connection.test.status === "running" || busy || !!blockedReason}>
                                     {connection.test.status === "running" ? <Loader2 className="animate-spin" /> : isNotification ? <Send /> : <Zap />}
                                     {/* A channel is tested by sending it a real message, so the button says so. */}
-                                    {isNotification ? "Send test" : "Test connection"}
+                                    {isNotification ? t("adapter.sendTest") : t("adapter.testConnection")}
                                 </Button>
                                 <TestResult state={connection.test} messaging={isNotification} />
                             </div>
                             <div className="ml-auto flex shrink-0 items-center gap-2">
                                 <DialogClose asChild>
-                                    <Button type="button" variant={lockedReason ? "outline" : "ghost"}>{lockedReason ? "Close" : "Cancel"}</Button>
+                                    <Button type="button" variant={lockedReason ? "outline" : "ghost"}>{lockedReason ? t("common.close") : t("common.cancel")}</Button>
                                 </DialogClose>
                                 {!lockedReason && (
                                     <Button type="submit" disabled={busy || !!blockedReason}>
                                         {busy && <Loader2 className="animate-spin" />}
-                                        {initialData ? "Save changes" : `Create ${short}`}
+                                        {initialData ? t("jobs.save") : t("common.create", { noun: short })}
                                     </Button>
                                 )}
                             </div>
@@ -272,10 +276,10 @@ export function ConnectionForm({
                 open={connection.failure !== null}
                 onOpenChange={(open) => !open && connection.dismissFailure()}
                 tone="warning"
-                title="Save without a working connection?"
-                note="The connection test failed"
-                description="DBackup could not reach the database with these settings. It can save them anyway, and the connection shows as offline until it is fixed."
-                confirmLabel="Save anyway"
+                title={t("adapter.saveWithoutAWorkingConnection")}
+                note={t("adapter.theConnectionTestFailed")}
+                description={t("adapter.dBackupCouldNotReachTheDatabase")}
+                confirmLabel={t("adapter.saveAnyway")}
                 isPending={connection.saving}
                 onConfirm={connection.saveAnyway}
             >

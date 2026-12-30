@@ -1,32 +1,35 @@
 "use client";
 
+import { permissionLine } from "@/i18n/access";
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useState } from "react";
 import { User, Users } from "lucide-react";
 import type { Button } from "@/components/ui/button";
 import { PickList, PickTrigger, type PickEntry } from "@/components/ui/pick-list";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useViewerPermissions } from "@/components/permissions/permissions-context";
-import { accessLine, summarizeAccess } from "@/lib/auth/access-summary";
+import { summarizeAccess } from "@/lib/auth/access-summary";
 import type { UsersGroup } from "@/services/user/users-types";
 import { groupBeyond } from "./user-access";
 import { NO_GROUP } from "./user-columns";
 
-const NONE: PickEntry = {
+const localizedNone = localized<PickEntry>((t) => ({
     id: NO_GROUP,
-    name: "No group",
-    meta: "Signs in, but sees and does nothing until someone picks a group",
+    name: t("common.noGroup"),
+    meta: t("users.signsInButSeesAndDoes"),
     glyph: User,
-};
+}));
 
-function entryOf(group: Pick<UsersGroup, "id" | "name" | "permissions" | "superAdmin">): PickEntry {
-    const access = accessLine(summarizeAccess(group.permissions, group.superAdmin));
+function entryOf(group: Pick<UsersGroup, "id" | "name" | "permissions" | "superAdmin">, t = english): PickEntry {
+    const access = permissionLine(summarizeAccess(group.permissions, group.superAdmin), t);
     return { id: group.id, name: group.name, meta: access, keywords: [access] };
 }
 
 /** Why some groups are not in the list, for the foot of it. */
-export function leftOutNote(names: string[]): string | null {
+export function leftOutNote(names: string[], t = english): string | null {
     if (names.length === 0) return null;
-    return names.length === 1 ? `${names[0]} may do more than you may, so it is not listed` : `${names.length} groups may do more than you may, so they are not listed`;
+    return names.length === 1 ? t("users.mayDoMoreThanYouMay", { value: names[0] }) : t("common.groupsMayDoMoreThanYou", { leftOut: names.length });
 }
 
 interface GroupPickerProps extends Omit<React.ComponentProps<typeof Button>, "value" | "onChange"> {
@@ -48,12 +51,13 @@ interface GroupPickerProps extends Omit<React.ComponentProps<typeof Button>, "va
  * however many groups there are. The props of a form field land on the button, so its label names it.
  */
 export function GroupPicker({ groups, viewerPlatformAdmin, value, onChange, allowNone = true, ...props }: GroupPickerProps) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     const permissions = useViewerPermissions();
     const viewer = { platformAdmin: viewerPlatformAdmin, permissions };
-    const current = value === NO_GROUP && allowNone ? NONE : groups.map(entryOf).find((entry) => entry.id === value);
+    const current = value === NO_GROUP && allowNone ? localizedNone(t) : groups.map((group) => entryOf(group, t)).find((entry) => entry.id === value);
     const pickable = groups.filter((group) => !groupBeyond(group, viewer));
-    const note = leftOutNote(groups.filter((group) => groupBeyond(group, viewer)).map((group) => group.name));
+    const note = leftOutNote(groups.filter((group) => groupBeyond(group, viewer)).map((group) => group.name), t);
 
     return (
         <div className="flex min-w-0 gap-2">
@@ -67,7 +71,7 @@ export function GroupPicker({ groups, viewerPlatformAdmin, value, onChange, allo
                                 <span className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:inline">{current.meta}</span>
                             </>
                         ) : (
-                            <span className="truncate text-muted-foreground">Pick a group</span>
+                            <span className="truncate text-muted-foreground">{t("common.pickAGroup")}</span>
                         )}
                     </PickTrigger>
                 </PopoverTrigger>
@@ -75,11 +79,11 @@ export function GroupPicker({ groups, viewerPlatformAdmin, value, onChange, allo
                 <PopoverContent tone="pick" align="start" className="w-(--radix-popover-trigger-width) min-w-80 overflow-hidden bg-raised p-0">
                     <PickList
                         icon={Users}
-                        title="Pick a group"
-                        note="What its members may do"
-                        groups={[...(allowNone ? [{ entries: [NONE] }] : []), { heading: allowNone ? "Groups" : undefined, entries: pickable.map(entryOf) }]}
+                        title={t("common.pickAGroup")}
+                        note={t("users.whatItsMembersMayDo")}
+                        groups={[...(allowNone ? [{ entries: [localizedNone(t)] }] : []), { heading: allowNone ? t("common.groups") : undefined, entries: pickable.map((group) => entryOf(group, t)) }]}
                         value={value}
-                        emptyText={pickable.length === 0 && !allowNone ? "Every group may do more than you may." : "Nothing matches."}
+                        emptyText={pickable.length === 0 && !allowNone ? t("users.everyGroupMayDoMoreThan") : t("common.nothingMatches")}
                         aside={note ? <p className="text-xs text-muted-foreground">{note}</p> : undefined}
                         onPick={(id) => {
                             onChange(id);

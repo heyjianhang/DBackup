@@ -1,12 +1,14 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { BulkConfirmDialog } from "@/components/ui/bulk-confirm-dialog";
 import { BulkResultDialog } from "@/components/ui/bulk-result-dialog";
 import type { DialogListItem } from "@/components/ui/confirm-dialog";
 import type { BulkAction } from "@/components/ui/data-table-types";
 import { PermanentNotice, PermanentTick, TrashNote, daysText, permanentTitle } from "@/components/ui/delete-mode";
-import { countNoun, describeBulkFailures, type BulkResult } from "@/lib/core/bulk";
+import type { BulkResult } from "@/lib/core/bulk";
+import { bulkCount, bulkFailures } from "./bulk-messages";
 
 /** A selection split by one action: the rows it touches, and the rows it leaves out with the reason. */
 export interface BulkPartition<TData> {
@@ -39,6 +41,7 @@ interface BulkConfirmationProps<TData> {
  * deletes them at once in red.
  */
 export function BulkConfirmation<TData>({ action, partition, nameOf, isPending, permanently, onPermanentlyChange, onCancel, onConfirm }: BulkConfirmationProps<TData>) {
+    const t = useTranslations();
     const { labels, confirm, trash } = action;
     const rows = partition.eligible;
     const many = rows.length !== 1;
@@ -53,8 +56,8 @@ export function BulkConfirmation<TData>({ action, partition, nameOf, isPending, 
         <BulkConfirmDialog
             open
             onOpenChange={(open) => !open && onCancel()}
-            title={trash && permanently ? permanentTitle(title) : title}
-            note={intoTrash ? `Recently deleted keeps ${many ? "them" : "it"} for ${daysText(trash.days)}` : undefined}
+            title={trash && permanently ? permanentTitle(title, t) : title}
+            note={intoTrash ? t("common.recentlyDeletedKeepsFor", { inflection: many ? "them" : "it", daysText: daysText(trash.days, t) }) : undefined}
             tone={intoTrash ? "warning" : undefined}
             description={confirm!.description?.(rows)}
             icon={action.icon}
@@ -64,9 +67,9 @@ export function BulkConfirmation<TData>({ action, partition, nameOf, isPending, 
             skipped={partition.skipped.map(
                 ({ row, name, reason }): DialogListItem => ({ name, detail: reason, detailTone: "warning", icon: action.itemIcon?.(row) })
             )}
-            itemsLabel={`Will be ${labels.verbPast}`}
-            skippedLabel={`Will not be ${labels.verbPast}`}
-            confirmLabel={`${confirm!.confirmLabel ?? capitalize(labels.verb)} ${countNoun(rows.length, labels)}${trash && permanently ? " permanently" : ""}`}
+            itemsLabel={t("common.willBe", { verbPast: t.schema(labels.verbPast) })}
+            skippedLabel={t("common.willNotBe", { verbPast: t.schema(labels.verbPast) })}
+            confirmLabel={`${confirm!.confirmLabel ?? capitalize(t.schema(labels.verb))} ${bulkCount(rows.length, labels, t)}${trash && permanently ? t("common.permanently") : ""}`}
             destructive={action.variant === "destructive" && !intoTrash}
             isPending={isPending}
             onConfirm={onConfirm}
@@ -79,7 +82,7 @@ export function BulkConfirmation<TData>({ action, partition, nameOf, isPending, 
             ) : (
                 <>
                     {tick}
-                    <PermanentNotice>{many ? "They are gone at once. DBackup keeps no copy of them anywhere." : "It is gone at once. DBackup keeps no copy of it anywhere."}</PermanentNotice>
+                    <PermanentNotice>{many ? t("common.theyAreGoneAtOnceDBackup") : t("common.itIsGoneAtOnceDBackup")}</PermanentNotice>
                 </>
             ))}
         </BulkConfirmDialog>
@@ -95,6 +98,7 @@ interface BulkFailuresProps<TData> {
 
 /** The rows a bulk action could not process, each with its reason. */
 export function BulkFailures<TData>({ outcome, getRowId, onClose }: BulkFailuresProps<TData>) {
+    const t = useTranslations();
     const { action, result, rows } = outcome;
     const byId = new Map(getRowId ? rows.map((row, index) => [getRowId(row, index), row]) : []);
     const failures = result.failed.map((failure): DialogListItem => {
@@ -110,7 +114,7 @@ export function BulkFailures<TData>({ outcome, getRowId, onClose }: BulkFailures
         <BulkResultDialog
             open
             onOpenChange={(open) => !open && onClose()}
-            {...describeBulkFailures(result, action.labels)}
+            {...bulkFailures(result, action.labels, t)}
             failures={failures}
         />
     );

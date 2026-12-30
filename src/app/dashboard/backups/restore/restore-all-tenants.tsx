@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Building2, HardDrive } from "lucide-react";
@@ -23,6 +24,7 @@ import type { ExplorerIndex } from "@/services/storage/explorer-types";
  * tenant of the destination only answers for an address without one, like an older bookmark.
  */
 export function RestoreAllTenants() {
+    const t = useTranslations();
     const router = useRouter();
     const searchParams = useSearchParams();
     const file = useMemo(() => decodeUrlPayload<FileInfo>(searchParams.get("file")), [searchParams]);
@@ -39,8 +41,8 @@ export function RestoreAllTenants() {
 
     if (!file || !destinationId) {
         return (
-            <RestorePlaceholder icon={HardDrive} title="No backup is picked" action={{ label: "Back to Backups", onClick: () => router.push("/dashboard/backups") }}>
-                Open a backup on the Backups page and pick Restore.
+            <RestorePlaceholder icon={HardDrive} title={t("restore.noBackupIsPicked")} action={{ label: t("restore.backToBackups"), onClick: () => router.push("/dashboard/backups") }}>
+                {t("restore.openABackupOnTheBackups")}
             </RestorePlaceholder>
         );
     }
@@ -51,19 +53,19 @@ export function RestoreAllTenants() {
             <RestoreHead
                 file={file}
                 destinationId={destinationId}
-                scopeLabel={!wantsDatabases ? "Files only" : !wantsFiles ? "Databases only" : null}
+                scopeLabel={!wantsDatabases ? t("restore.filesOnly") : !wantsFiles ? t("restore.databasesOnly") : null}
                 mode={mode}
                 onBack={back}
                 destination={destination}
             />
-            <RestorePlaceholder icon={Building2} title="A restore runs in the tenant of its backup">
+            <RestorePlaceholder icon={Building2} title={t("restore.aRestoreRunsInTheTenant")}>
                 {index.loading
-                    ? "Looking up the tenant of the backup."
+                    ? t("restore.lookingUpTheTenantOfThe")
                     : tenantName
-                        ? `Open it in ${tenantName} to pick what comes back and where it goes.`
+                        ? t("restore.openItInToPickWhat", { tenantName })
                         : index.error
-                            ? "The tenant of the backup could not be looked up. Open the backup from the Backups page."
-                            : "Its destination is gone, so no tenant holds this backup anymore."}
+                            ? t("restore.theTenantOfTheBackupCould")
+                            : t("restore.itsDestinationIsGoneSoNo")}
             </RestorePlaceholder>
         </div>
     );

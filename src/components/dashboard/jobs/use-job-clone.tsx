@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useState } from "react";
 import { CirclePause, ListChecks } from "lucide-react";
 import { toast } from "sonner";
@@ -13,14 +14,15 @@ import { namesLike } from "./use-job-list";
  * they are read from the server first.
  */
 export function useJobClone(shownNames: string[], onCloned: () => void) {
+    const t = useTranslations();
     const [target, setTarget] = useState<{ id: string; name: string; names: string[] } | null>(null);
     const [cloningId, setCloningId] = useState<string | null>(null);
 
     const start = useCallback((job: JobListItem) => {
-        namesLike(job.name)
+        namesLike(job.name, t)
             .catch(() => shownNames)
             .then((names) => setTarget({ id: job.id, name: job.name, names }));
-    }, [shownNames]);
+    }, [shownNames, t]);
 
     const clone = async (id: string, name: string) => {
         setCloningId(id);
@@ -32,13 +34,13 @@ export function useJobClone(shownNames: string[], onCloned: () => void) {
             });
             const data = await res.json().catch(() => null);
             if (res.ok) {
-                toast.success("Job cloned");
+                toast.success(t("jobs.jobCloned"));
                 onCloned();
             } else {
-                toast.error(data?.error || "The job could not be cloned.");
+                toast.error(data?.error || t("jobs.theJobCouldNotBeCloned"));
             }
         } catch {
-            toast.error("The job could not be cloned.");
+            toast.error(t("jobs.theJobCouldNotBeCloned"));
         } finally {
             setCloningId(null);
             setTarget(null);
@@ -47,15 +49,15 @@ export function useJobClone(shownNames: string[], onCloned: () => void) {
 
     const dialog = target && (
         <CloneDialog
-            title="Clone job"
+            title={t("jobs.cloneJob")}
             from={target.name}
-            noun="job"
+            noun={t("jobs.lowerJob")}
             existingNames={target.names}
             facts={[
-                { icon: ListChecks, text: `The copy has every setting of ${target.name}, the retention policy of each destination included.` },
-                { icon: CirclePause, text: "It starts paused and only runs once you turn it on." },
+                { icon: ListChecks, text: t("jobs.theCopyHasEverySettingOf", { name: target.name }) },
+                { icon: CirclePause, text: t("jobs.itStartsPausedAndOnlyRuns") },
             ]}
-            confirmLabel="Clone job"
+            confirmLabel={t("jobs.cloneJob")}
             isLoading={cloningId !== null}
             onConfirm={(name) => clone(target.id, name)}
             onClose={() => setTarget(null)}

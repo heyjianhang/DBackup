@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { Crown, Fingerprint, KeyRound, Shield, ShieldCheck, ShieldOff } from "lucide-react";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
 import { getOidcProviderIcon } from "@/components/oidc/provider-icon";
@@ -30,18 +32,20 @@ export function UserAvatar({ user, size = "md" }: { user: Pick<UserRow, "name" |
 
 /** A small mark after the name of the viewer's own row. */
 export function YouTag() {
-    return <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">You</span>;
+    const t = useTranslations();
+    return <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{t("common.you")}</span>;
 }
 
 /** A small mark after the name of a platform admin, who manages the whole instance and its sign-in. */
 export function PlatformAdminTag() {
+    const t = useTranslations();
     return (
         <span
             className="inline-flex shrink-0 items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-muted-foreground"
-            title="Manages the whole instance, its sign-in providers and its settings"
+            title={t("users.managesTheWholeInstanceItsSign")}
         >
             <Crown className="size-3" aria-hidden="true" />
-            Platform admin
+            {t("common.platformAdmin")}
         </span>
     );
 }
@@ -75,6 +79,7 @@ export function UserCell({ user, compact, onOpen }: { user: UserRow; compact: bo
  * that runs the platform needs no group, so it gets a quiet "Platform only" instead.
  */
 export function GroupTag({ group, platform = false, className }: { group: UserGroupRef | null; platform?: boolean; className?: string }) {
+    const t = useTranslations();
     if (!group && platform) return <PlatformOnlyTag className={className} />;
     return (
         <span
@@ -83,9 +88,9 @@ export function GroupTag({ group, platform = false, className }: { group: UserGr
                 !group && "border-dashed border-warning/60 text-warning",
                 className
             )}
-            title={group ? group.name : "Signs in, but sees and does nothing until someone picks a group"}
+            title={group ? group.name : t("users.signsInButSeesAndDoes")}
         >
-            {group ? group.name : "No group"}
+            {group ? group.name : t("common.noGroup")}
         </span>
     );
 }
@@ -96,15 +101,16 @@ export function methodIcon(method: SignInMethod) {
     return getOidcProviderIcon(method.adapterId);
 }
 
-export function methodName(method: SignInMethod): string {
-    if (method.kind === "password") return "Password";
-    if (method.kind === "passkey") return method.count === 1 ? "Passkey" : `${method.count} passkeys`;
+export function methodName(method: SignInMethod, t = english): string {
+    if (method.kind === "password") return t("common.password");
+    if (method.kind === "passkey") return method.count === 1 ? t("users.passkey") : t("users.passkeys", { count: method.count });
     return method.name;
 }
 
 /** A tile per way to sign in, then their names. */
 export function MethodsCell({ methods, className }: { methods: SignInMethod[]; className?: string }) {
-    if (methods.length === 0) return <span className="text-sm text-muted-foreground">No way to sign in</span>;
+    const t = useTranslations();
+    if (methods.length === 0) return <span className="text-sm text-muted-foreground">{t("common.noWayToSignIn")}</span>;
     return (
         <span className={cn("flex min-w-0 items-center gap-2", className)}>
             <span className="flex shrink-0 gap-1" aria-hidden="true">
@@ -117,26 +123,27 @@ export function MethodsCell({ methods, className }: { methods: SignInMethod[]; c
                     );
                 })}
             </span>
-            <span className="min-w-0 truncate text-sm text-muted-foreground">{methods.map(methodName).join(", ")}</span>
+            <span className="min-w-0 truncate text-sm text-muted-foreground">{methods.map((item) => methodName(item, t)).join(", ")}</span>
         </span>
     );
 }
 
-const SECOND_FACTOR: Record<SecondFactor, { label: string; title: string }> = {
-    passkey: { label: "Passkey", title: "A passkey after the password" },
-    app: { label: "App", title: "A code from an authenticator app after the password" },
-    sso: { label: "Via SSO", title: "Signs in only through SSO, where the provider decides" },
-    none: { label: "Off", title: "The password alone signs in" },
-    "no-password": { label: "No password", title: "Signs in without a password" },
-};
+const localizedSecondFactor = localized<Record<SecondFactor, { label: string; title: string }>>((t) => ({
+    passkey: { label: t("users.passkey"), title: t("users.aPasskeyAfterThePassword") },
+    app: { label: t("users.app"), title: t("users.aCodeFromAnAuthenticatorApp") },
+    sso: { label: t("users.viaSSO"), title: t("users.signsInOnlyThroughSSOWhere") },
+    none: { label: t("common.off"), title: t("users.thePasswordAloneSignsIn") },
+    "no-password": { label: t("users.noPassword"), title: t("users.signsInWithoutAPassword") },
+}));
 
 /** Green for a second factor DBackup asks for, gray for the rest. */
 export function SecondFactorCell({ value }: { value: SecondFactor }) {
+    const t = useTranslations();
     const Icon = value === "passkey" || value === "app" ? ShieldCheck : value === "none" ? ShieldOff : Shield;
     return (
-        <span className={cn("flex items-center gap-1.5 text-sm whitespace-nowrap", value === "passkey" || value === "app" ? "text-foreground" : "text-muted-foreground")} title={SECOND_FACTOR[value].title}>
+        <span className={cn("flex items-center gap-1.5 text-sm whitespace-nowrap", value === "passkey" || value === "app" ? "text-foreground" : "text-muted-foreground")} title={localizedSecondFactor(t)[value].title}>
             <Icon className={cn("size-3.5 shrink-0", (value === "passkey" || value === "app") && "text-success")} aria-hidden="true" />
-            {SECOND_FACTOR[value].label}
+            {localizedSecondFactor(t)[value].label}
         </span>
     );
 }
@@ -149,12 +156,13 @@ export function whereFrom(signIn: UserRow["lastSignIn"]): string | null {
 
 /** When the user last signed in and with what, or when they were made if they never did. */
 export function LastSignInCell({ user }: { user: UserRow }) {
+    const t = useTranslations();
     if (!user.lastSignIn) {
         return (
             <div className="min-w-0 text-sm">
-                <div className="text-muted-foreground">never</div>
+                <div className="text-muted-foreground">{t("common.neverApiKeyCells")}</div>
                 <div className="truncate text-xs text-muted-foreground">
-                    created <RelativeTime date={user.createdAt} />
+                    {t("users.created")} <RelativeTime date={user.createdAt} />
                 </div>
             </div>
         );

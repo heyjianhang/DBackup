@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,10 +23,11 @@ import { backupsHref } from "./database-data";
 import { compactCount } from "./database-model";
 import { serverHref } from "./server-model";
 
-const STATUS: Record<ExplorerServer["status"], string> = { ONLINE: "online", DEGRADED: "missed its last check", OFFLINE: "offline" };
+const localizedStatus = localized<Record<ExplorerServer["status"], string>>((t) => ({ ONLINE: "online", DEGRADED: t("common.missedItsLastCheckServerPageHead"), OFFLINE: "offline" }));
 
 /** Opens another server, grouped by engine. In All tenants each server names its tenant. */
 function ServerSwitcher({ overview, current }: { overview: DatabaseOverview; current: ExplorerServer }) {
+    const t = useTranslations();
     const router = useRouter();
     const [open, setOpen] = useState(false);
     const { allTenants } = useTenantView();
@@ -49,7 +52,7 @@ function ServerSwitcher({ overview, current }: { overview: DatabaseOverview; cur
                     size="sm"
                     leading={<AdapterIcon adapterId={current.adapterId} className="size-4 shrink-0" />}
                     aria-expanded={open}
-                    aria-label="Open another server"
+                    aria-label={t("explorer.openAnotherServer")}
                     className="w-full sm:w-72 sm:flex-none"
                 >
                     <span className="truncate">
@@ -61,16 +64,16 @@ function ServerSwitcher({ overview, current }: { overview: DatabaseOverview; cur
             <PopoverContent tone="pick" align="end" className="w-80 overflow-hidden p-0">
                 <PickList
                     icon={Server}
-                    title="Open another server"
-                    note={`${count(overview.servers.length, "server")} on ${count(engines.length, "engine")}`}
+                    title={t("explorer.openAnotherServer")}
+                    note={t("explorer.on", { count: count(overview.servers.length, "server", undefined, t), count2: count(engines.length, "engine", undefined, t) })}
                     groups={groups}
                     value={current.id}
-                    emptyText="No server matches."
+                    emptyText={t("explorer.noServerMatches")}
                     onPick={(id) => {
                         setOpen(false);
                         if (id !== current.id) router.push(serverHref(id));
                     }}
-                    searchPlaceholder="Search by server or engine"
+                    searchPlaceholder={t("explorer.searchByServerOrEngine")}
                 />
             </PopoverContent>
         </Popover>
@@ -88,12 +91,13 @@ interface ServerPageHeadProps {
 
 /** Back to the list, the server with where it runs, a switch to another one, and its backups and connection. */
 export function ServerPageHead({ overview, server, details, jobIds, canOpenBackups }: ServerPageHeadProps) {
-    const address = details?.address ? ` on ${details.address}` : "";
-    const latency = server.status === "ONLINE" && details?.latencyMs != null ? `, ${details.latencyMs} ms` : "";
+    const t = useTranslations();
+    const address = details?.address ? t("explorer.onServerPageHead", { address: details.address }) : "";
+    const latency = server.status === "ONLINE" && details?.latencyMs != null ? t("explorer.ms", { latencyMs: details.latencyMs }) : "";
     return (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <Button variant="outline" size="icon" className="size-8 shrink-0" asChild>
-                <Link href="/dashboard/explorer?tab=servers" aria-label="Back to the servers">
+                <Link href="/dashboard/explorer?tab=servers" aria-label={t("explorer.backToTheServers")}>
                     <ArrowLeft />
                 </Link>
             </Button>
@@ -102,7 +106,7 @@ export function ServerPageHead({ overview, server, details, jobIds, canOpenBacku
             </span>
             <div className="min-w-0 flex-1">
                 <h2 className="truncate text-lg font-semibold tracking-tight">{server.name}</h2>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">{engineOf(server)}{address} · {STATUS[server.status]}{latency}</p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">{engineOf(server)}{address} · {localizedStatus(t)[server.status]}{latency}</p>
             </div>
             <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
                 <ServerSwitcher overview={overview} current={server} />
@@ -110,14 +114,14 @@ export function ServerPageHead({ overview, server, details, jobIds, canOpenBacku
                     <Button variant="outline" size="sm" asChild>
                         <Link href={backupsHref(jobIds)}>
                             <ArrowRight />
-                            Open backups
+                            {t("history.backups")}
                         </Link>
                     </Button>
                 )}
                 <Button variant="outline" size="sm" asChild>
                     <Link href="/dashboard/connections">
                         <ArrowUpRight />
-                        Open connection
+                        {t("common.openConnection")}
                     </Link>
                 </Button>
             </div>
@@ -132,44 +136,45 @@ export function ServerStrip({ server, details, databases, coverage }: {
     databases: ExplorerDatabase[];
     coverage: boolean;
 }) {
+    const t = useTranslations();
     const instance = databases.find((database) => database.kind === "instance") ?? null;
     const sized = databases.filter((database) => database.sizeInBytes !== null);
     const size = sized.reduce((sum, database) => sum + (database.sizeInBytes ?? 0), 0);
     const [value, unit] = sized.length > 0 ? formatBytes(size, 1).split(" ") : ["-", undefined];
     const covered = databases.filter((database) => database.jobIds.length > 0).length;
     const holds: StripCell = instance
-        ? { label: "Keys", icon: Hash, value: compactCount(instance.keyCount ?? 0), extra: `in ${instance.logical.length} of ${instance.logical.length + instance.emptyLogical} databases` }
-        : { label: "Databases", icon: Database, value: databases.length.toLocaleString(), extra: coverage ? `${covered.toLocaleString()} in a job` : "as the server lists them" };
+        ? { label: t("common.keys"), icon: Hash, value: compactCount(instance.keyCount ?? 0), extra: t("explorer.inOfDatabases", { count: instance.logical.length, value: instance.logical.length + instance.emptyLogical }) }
+        : { label: t("common.databases"), icon: Database, value: databases.length.toLocaleString(), extra: coverage ? t("explorer.inAJob", { covered: covered.toLocaleString() }) : t("explorer.asTheServerListsThem") };
 
     return (
         <ExplorerStrip
             cells={[
                 {
-                    label: "Version",
+                    label: t("common.version"),
                     icon: Tag,
                     value: server.version ?? "-",
                     extra: server.versionSince
-                        ? <>since <DateDisplay date={server.versionSince} format="P" />{server.previousVersion ? `, ${server.previousVersion} before` : ""}</>
-                        : "no change seen",
+                        ? <>{t("common.since")} <DateDisplay date={server.versionSince} format="P" />{server.previousVersion ? t("explorer.beforeServerColumns", { previousVersion: server.previousVersion }) : ""}</>
+                        : t("explorer.noChangeSeen"),
                 },
                 holds,
-                { label: "Stored", icon: Layers, value, unit, extra: sized.length === 0 ? "not told to this login" : `in ${count(sized.length, "database")}` },
+                { label: t("common.stored"), icon: Layers, value, unit, extra: sized.length === 0 ? t("explorer.notToldToThisLogin") : t("common.inServerPageHead", { count: count(sized.length, "database", undefined, t) }) },
                 details?.keptBackups != null
                     ? {
-                        label: "Backups",
+                        label: t("nav.backups"),
                         icon: Archive,
                         value: details.keptBackups.toLocaleString(),
-                        unit: "kept",
-                        extra: details.lastBackupAt ? <>the last <RelativeTime date={details.lastBackupAt} /></> : "no job backs it up",
+                        unit: t("explorer.keptUnit"),
+                        extra: details.lastBackupAt ? <>{t("common.theLast")} <RelativeTime date={details.lastBackupAt} /></> : t("explorer.noJobBacksItUp"),
                     }
-                    : { label: "Backups", icon: Archive, value: "-", extra: details ? "needs the permission to see backups" : " " },
+                    : { label: t("nav.backups"), icon: Archive, value: "-", extra: details ? t("explorer.needsThePermissionToSeeBackups") : " " },
                 {
-                    label: "Online",
+                    label: t("common.online"),
                     icon: Activity,
                     value: details?.uptime != null ? details.uptime.toLocaleString() : "-",
                     unit: details?.uptime != null ? "%" : undefined,
                     tone: details?.uptime != null && details.uptime < 99 ? "warning" : undefined,
-                    extra: details?.uptime != null ? `in 30 days${details.latencyMs != null ? `, ${details.latencyMs} ms now` : ""}` : "no checks yet",
+                    extra: details?.uptime != null ? t("explorer.in30Days", { detail: details.latencyMs != null ? t("explorer.msNow", { latencyMs: details.latencyMs }) : "" }) : t("explorer.noChecksYet"),
                 },
             ]}
         />

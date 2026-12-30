@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useMemo, useState } from "react";
 import type { ColumnFiltersState, OnChangeFn, SortingState } from "@tanstack/react-table";
 import { SharedCard } from "@/components/dashboard/shared/shared-card";
@@ -96,6 +97,7 @@ export function BackupsList({
     refreshing,
     onChanged,
 }: BackupsListProps) {
+    const t = useTranslations();
     const [states, setStates] = useState<BackupState[]>([]);
     const [tenants, setTenants] = useState<string[]>([]);
     const [search, setSearch] = useState("");
@@ -158,12 +160,12 @@ export function BackupsList({
         if (!same(nextScope.jobs, scope.jobs) || !same(nextScope.at, scope.at) || !same(nextScope.by, scope.by)) onScope(nextScope);
     };
 
-    const scopeName = at.map((id) => destinationsById.get(id)?.name ?? "a removed destination").join(", ");
+    const scopeName = at.map((id) => destinationsById.get(id)?.name ?? t("backups.aRemovedDestination")).join(", ");
 
     const deleteRun = useCallback((run: BackupRun) => {
         const targets = targetsOf(run, at);
-        askDelete(targets, targets.length > 1 ? `Delete this backup at ${targets.length} destinations?` : "Delete this backup?");
-    }, [askDelete, at]);
+        askDelete(targets, targets.length > 1 ? t("backups.deleteThisBackupAtDestinations", { count: targets.length }) : t("backups.deleteThisBackup"));
+    }, [askDelete, at, t]);
 
     // A restore or download from a row reads from a copy whose destination answers right now.
     // A shared backup offers what the tenant may do with its database alone.
@@ -172,21 +174,21 @@ export function BackupsList({
         if (isSharedRun(run)) return shared?.groupsFor(run.shared) ?? [];
         const target = primaryCopy(run, at, rank);
         const handlers = handlersFor(target.file, target.destinationId);
-        return backupActions(target.file, { ...handlers, onDelete: handlers.onDelete ? () => deleteRun(run) : undefined });
-    }, [at, rank, handlersFor, deleteRun, shared]);
+        return backupActions(target.file, { ...handlers, onDelete: handlers.onDelete ? () => deleteRun(run) : undefined }, t);
+    }, [at, rank, handlersFor, deleteRun, shared, t]);
 
     const renderActions = useCallback((run: ListRun) => (
         <BackupRowMenu name={run.file.name} groups={groupsFor(run)} foot={isSharedRun(run) ? shared?.footFor(run.shared) : undefined} />
     ), [groupsFor, shared]);
 
     const columns = useMemo(
-        () => withTenantColumn(backupColumns({ jobs: jobsByKey, destinations: destinationsById, at, onOpen, renderActions }), tenant.column),
-        [jobsByKey, destinationsById, at, onOpen, renderActions, tenant.column]
+        () => withTenantColumn(backupColumns({ jobs: jobsByKey, destinations: destinationsById, at, onOpen, renderActions }, t), tenant.column),
+        [jobsByKey, destinationsById, at, onOpen, renderActions, tenant.column, t]
     );
 
-    const bulkActions = useMemo(() => backupBulkActions(canDelete, at, scopeName), [canDelete, at, scopeName]);
+    const bulkActions = useMemo(() => backupBulkActions(canDelete, at, scopeName, t), [canDelete, at, scopeName, t]);
 
-    const starters = useMemo(() => startedByOptions(runs), [runs]);
+    const starters = useMemo(() => startedByOptions(runs, t), [runs, t]);
     const { allTenants, nameOf } = tenant;
     const filterableColumns = useMemo<DataTableFilterableColumn<ListRun>[]>(
         () => backupFilterColumns({
@@ -197,8 +199,8 @@ export function BackupsList({
             shown: visible.length,
             tenants: allTenants ? { all: tenantList, of: runs.map(tenantOfRun), nameOf } : null,
             shared: shared ? { databases: shared.databases, providers: shared.providers } : null,
-        }),
-        [jobs, destinations, starters, counts, visible.length, allTenants, tenantList, runs, nameOf, shared]
+        }, t),
+        [jobs, destinations, starters, counts, visible.length, allTenants, tenantList, runs, nameOf, shared, t]
     );
 
     const activeShared = shared?.activeId ? visible.find((run) => run.shared?.id === shared.activeId) : undefined;
@@ -212,7 +214,7 @@ export function BackupsList({
                 columns={columns}
                 data={timeline.data}
                 searchKey="backup"
-                searchPlaceholder="Search backups"
+                searchPlaceholder={t("backups.searchBackups")}
                 filterableColumns={filterableColumns}
                 manualFiltering
                 toolbarNote={(
@@ -270,7 +272,7 @@ export function BackupsList({
                         <BackupContextMenu
                             tile={job ? <JobTile job={job} /> : null}
                             title={run.file.name}
-                            note={`${job?.name ?? "Without a job"} · ${typeLabel(run.file)}`}
+                            note={`${job?.name ?? t("backups.withoutAJob")} · ${typeLabel(run.file, t)}`}
                             groups={groupsFor(run)}
                             bulk={bulk}
                         />

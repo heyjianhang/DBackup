@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ShieldCheck, XCircle } from "lucide-react";
 import { ConnectionPicker } from "@/components/dashboard/jobs/connection-picker";
 import { Button } from "@/components/ui/button";
@@ -14,19 +15,20 @@ import type { RestoreDatabases } from "./use-restore-databases";
  * already, since the server would turn it down too, and so is a server DBackup cannot connect to.
  */
 export function DatabaseTarget({ databases }: { databases: RestoreDatabases }) {
+    const t = useTranslations();
     const { engine, options, target, setTarget, loadingServer, compatibility, connectionsLoaded, problem, retryServer } = databases;
-    const name = options.find((option) => option.id === target)?.name ?? "the server";
+    const name = options.find((option) => option.id === target)?.name ?? t("restore.theServer");
     return (
-        <Section title="Restore into" note={`A ${engine} server of your connections. Only servers of the same kind are offered.`}>
+        <Section title={t("restore.target")} note={t("restore.aServerOfYourConnectionsOnly", { engine })}>
             <div className="max-w-xl">
-                <ConnectionPicker kind="database" options={options} value={target} onChange={setTarget} placeholder={`Pick a ${engine} server`} aria-label="Server to restore into" />
+                <ConnectionPicker kind="database" options={options} value={target} onChange={setTarget} placeholder={t("restore.pickAServer", { engine })} aria-label={t("restore.serverToRestoreInto")} />
             </div>
             {target && loadingServer && <Skeleton className="mt-3 h-4 w-72" />}
             {target && problem && (
                 <div className="mt-3">
-                    <Notice tone="destructive" icon={XCircle} title={`DBackup cannot connect to ${name}`}>
+                    <Notice tone="destructive" icon={XCircle} title={t("restore.dBackupCannotConnectTo", { value: name })}>
                         {problem}{" "}
-                        <Button variant="link" className="h-auto p-0" onClick={retryServer}>Try again</Button>
+                        <Button variant="link" className="h-auto p-0" onClick={retryServer}>{t("common.tryAgain")}</Button>
                     </Notice>
                 </div>
             )}
@@ -38,7 +40,7 @@ export function DatabaseTarget({ databases }: { databases: RestoreDatabases }) {
             )}
             {connectionsLoaded && options.length === 0 && (
                 <p className="mt-3 text-sm text-muted-foreground">
-                    There is no {engine} server in your connections yet. The list above adds one with New.
+                    {t("restore.thereIsNo")} {engine} {t("restore.serverInYourConnectionsYetThe")}
                 </p>
             )}
         </Section>

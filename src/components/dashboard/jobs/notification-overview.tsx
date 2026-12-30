@@ -1,22 +1,25 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { Check, TriangleAlert } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
-import { OUTCOME_CHIPS, OUTCOME_DOTS, OUTCOME_LABELS, OUTCOMES, repeatsOf, summaryOf, type Listener, type Outcome } from "@/components/templates/notification-model";
+import { localizedOutcomeLabels, OUTCOME_CHIPS, OUTCOME_DOTS, OUTCOMES, repeatsOf, summaryOf, type Listener, type Outcome } from "@/components/templates/notification-model";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getAdapterDefinition } from "@/lib/adapters/definitions";
 import { cn } from "@/lib/utils";
 
 /** "Every run" for a channel told after every run, a chip for each run otherwise. */
 export function OutcomeChips({ outcomes }: { outcomes: Outcome[] }) {
+    const t = useTranslations();
     if (outcomes.length === OUTCOMES.length) {
-        return <span className="inline-flex h-5 items-center rounded-full border px-2 text-xs font-medium text-muted-foreground">Every run</span>;
+        return <span className="inline-flex h-5 items-center rounded-full border px-2 text-xs font-medium text-muted-foreground">{t("jobs.everyRun")}</span>;
     }
     return (
         <span className="inline-flex flex-wrap gap-1">
             {outcomes.map((outcome) => (
                 <span key={outcome} className={cn("inline-flex h-5 items-center rounded-full px-2 text-xs font-medium", OUTCOME_CHIPS[outcome])}>
-                    {OUTCOME_LABELS[outcome]}
+                    {localizedOutcomeLabels(t)[outcome]}
                 </span>
             ))}
         </span>
@@ -24,20 +27,21 @@ export function OutcomeChips({ outcomes }: { outcomes: Outcome[] }) {
 }
 
 /** "Slack Webhook · from Ops alerts", or "Named directly" for a channel without a template. */
-function sourceOf(listener: Listener): string {
+function sourceOf(listener: Listener, t = english): string {
     const type = getAdapterDefinition(listener.adapterId)?.name;
     const { via } = listener;
-    const from = via.length === 0 ? "Named directly" : via.length === 1 ? `from ${via[0]}` : via.length === 2 ? `from ${via[0]} and ${via[1]}` : `from ${via.length} templates`;
+    const from = via.length === 0 ? t("jobs.namedDirectly") : via.length === 1 ? t("common.fromNotificationOverview", { value: via[0] }) : via.length === 2 ? t("jobs.fromAnd", { value: via[0], value2: via[1] }) : t("jobs.fromTemplates", { count: via.length });
     return [type, from].filter(Boolean).join(" · ");
 }
 
 function Cell({ listener, outcome }: { listener: Listener; outcome: Outcome }) {
+    const t = useTranslations();
     const count = listener.messages[outcome];
     if (count === 0) {
         return (
             <>
                 <span className="inline-block size-1.5 rounded-full bg-border" aria-hidden="true" />
-                <span className="sr-only">No message</span>
+                <span className="sr-only">{t("jobs.noMessage")}</span>
             </>
         );
     }
@@ -45,14 +49,14 @@ function Cell({ listener, outcome }: { listener: Listener; outcome: Outcome }) {
         return (
             <span className="inline-flex h-6 items-center rounded-full bg-warning/15 px-2 text-xs font-semibold text-warning">
                 <span aria-hidden="true">{count}×</span>
-                <span className="sr-only">{count} messages</span>
+                <span className="sr-only">{count} {t("jobs.messages")}</span>
             </span>
         );
     }
     return (
         <span className={cn("inline-flex size-6 items-center justify-center rounded-full", OUTCOME_CHIPS[outcome])}>
             <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
-            <span className="sr-only">1 message</span>
+            <span className="sr-only">{t("jobs.1Message")}</span>
         </span>
     );
 }
@@ -63,22 +67,23 @@ function Cell({ listener, outcome }: { listener: Listener; outcome: Outcome }) {
  * each channel lists its runs as chips instead.
  */
 export function NotificationOverview({ listeners }: { listeners: Listener[] }) {
-    const summary = summaryOf(listeners);
-    const repeats = repeatsOf(listeners);
+    const t = useTranslations();
+    const summary = summaryOf(listeners, t);
+    const repeats = repeatsOf(listeners, t);
 
     return (
         <div className="space-y-2.5">
-            <p className="text-sm font-medium">Who hears about a run</p>
+            <p className="text-sm font-medium">{t("common.whoHearsAboutARun")}</p>
             <div className="overflow-hidden rounded-lg border">
                 <Table className="hidden sm:table">
                     <TableHeader>
                         <TableRow className="hover:bg-transparent">
-                            <TableHead className="pl-3">Channel</TableHead>
+                            <TableHead className="pl-3">{t("common.channel")}</TableHead>
                             {OUTCOMES.map((outcome) => (
                                 <TableHead key={outcome} className="w-24 text-center">
                                     <span className="inline-flex items-center gap-1.5">
                                         <span className={cn("size-1.5 rounded-full", OUTCOME_DOTS[outcome])} aria-hidden="true" />
-                                        {OUTCOME_LABELS[outcome]}
+                                        {localizedOutcomeLabels(t)[outcome]}
                                     </span>
                                 </TableHead>
                             ))}
@@ -92,7 +97,7 @@ export function NotificationOverview({ listeners }: { listeners: Listener[] }) {
                                         <AdapterIcon adapterId={listener.adapterId} className="size-4 shrink-0" />
                                         <span className="grid min-w-0">
                                             <span className="truncate font-medium">{listener.name}</span>
-                                            <span className="truncate text-xs text-muted-foreground">{sourceOf(listener)}</span>
+                                            <span className="truncate text-xs text-muted-foreground">{sourceOf(listener, t)}</span>
                                         </span>
                                     </span>
                                 </TableCell>

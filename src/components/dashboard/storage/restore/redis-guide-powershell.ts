@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { commented, guideParts, type GuideCode, type GuideStep, type RedisGuideInput } from "./redis-guide-common";
 
 /** A value in single quotes, which PowerShell takes as it is. */
@@ -77,37 +78,37 @@ export function powershellScript(input: RedisGuideInput): GuideCode {
 }
 
 /** The same restore one step at a time in PowerShell, every value filled in. */
-export function powershellSteps(input: RedisGuideInput): GuideStep[] {
+export function powershellSteps(input: RedisGuideInput, t = english): GuideStep[] {
     const { p, cli, name, inData } = windows(input);
     const engine = input.engine;
     const steps: GuideStep[] = [
         {
-            title: "Download the dump",
-            text: "Saves it as dump.rdb in the folder you are in. The link works once.",
+            title: t("common.downloadTheDump"),
+            text: t("restore.savesItAsDumpRdbIn"),
             blocks: [p.code(`$ProgressPreference = 'SilentlyContinue'\nInvoke-WebRequest -UseBasicParsing -Uri ${literal(p.url)} -OutFile dump.rdb`)],
         },
     ];
     if (input.password) {
-        steps.push({ title: "Enter the password", text: `${cli} reads it from REDISCLI_AUTH, so it is in no command and no history.`, blocks: [p.code(askPassword(engine))] });
+        steps.push({ title: t("restore.enterThePassword"), text: t("restore.readsItFromREDISCLIAUTHSo", { cli }), blocks: [p.code(askPassword(engine))] });
     }
     steps.push(
         {
-            title: `Check that ${engine} reads the dump`,
-            text: `It has to answer no, ${p.dataDir || "its data folder"} and dump.rdb. Otherwise it starts without the dump.`,
+            title: t("restore.checkThatReadsTheDump", { engine }),
+            text: t("restore.itHasToAnswerNoAnd", { value: p.dataDir || t("restore.itsDataFolder") }),
             blocks: [p.code(commented([
                 [`${cli} CONFIG GET appendonly`, "no"],
                 [`${cli} CONFIG GET dir`, p.dataDir || p.missingDir],
                 [`${cli} CONFIG GET dbfilename`, "dump.rdb"],
             ]))],
         },
-        { title: `Stop ${engine}`, text: "It saves once more while it stops.", blocks: [p.code(`Stop-Service ${name}`)] },
+        { title: t("restore.stop", { engine }), text: t("restore.itSavesOnceMoreWhileItRedisGuideBash"), blocks: [p.code(`Stop-Service ${name}`)] },
         {
-            title: "Put the dump in place",
-            text: "The old dump stays beside the new one as dump.rdb.before-restore.",
+            title: t("restore.putTheDumpInPlace"),
+            text: t("restore.theOldDumpStaysBesideThe"),
             blocks: [p.code(`Copy-Item ${inData("dump.rdb")} ${inData("dump.rdb.before-restore")}\nCopy-Item dump.rdb ${inData("dump.rdb")} -Force`)],
         },
-        { title: `Start ${engine}`, text: "It loads the dump while it starts, which takes a moment for a big one.", blocks: [p.code(`Start-Service ${name}`)] },
-        { title: "Check the keys", text: `Lists the keys of every database ${engine} loaded.`, blocks: [p.code(`${cli} INFO keyspace`)] },
+        { title: t("restore.start", { engine }), text: t("restore.itLoadsTheDumpWhileIt"), blocks: [p.code(`Start-Service ${name}`)] },
+        { title: t("restore.checkTheKeys"), text: t("restore.listsTheKeysOfEveryDatabase", { engine }), blocks: [p.code(`${cli} INFO keyspace`)] },
     );
     return steps;
 }

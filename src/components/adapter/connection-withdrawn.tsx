@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import { Unlink, X } from "lucide-react";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
@@ -8,25 +10,25 @@ import type { WithdrawnConnection } from "@/services/sharing/withdrawn";
 
 const HIDDEN_KEY = "dbackup.connections.withdrawn-hidden";
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+const plural = (count: number, one: string, many: string, t = english) => t.count(count, one, many);
 
 /** The names of a list, the first three and how many more. */
-function listed(names: string[]): string {
+function listed(names: string[], t = english): string {
     if (names.length <= 3) return names.join(", ");
-    return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+    return t("common.andMore", { shown: names.slice(0, 3).join(", "), value: names.length - 3 });
 }
 
 /** What the tenant lost with the connection, in one sentence. */
-export function lossOf(note: WithdrawnConnection): string {
+export function lossOf(note: WithdrawnConnection, t = english): string {
     const parts: string[] = [];
     if (note.kind === "destination") {
-        if (note.backups > 0) parts.push(`${plural(note.backups, "backup", "backups")} of this tenant on it ${note.backups === 1 ? "was" : "were"} deleted.`);
-        if (note.jobs.length > 0) parts.push(`${plural(note.jobs.length, "job no longer writes", "jobs no longer write")} to it: ${listed(note.jobs)}. Give ${note.jobs.length === 1 ? "it" : "them"} another destination.`);
+        if (note.backups > 0) parts.push(t("adapter.ofThisTenantOnItDeleted", { items: plural(note.backups, "backup", "backups", t), inflection: note.backups === 1 ? "was" : "were" }));
+        if (note.jobs.length > 0) parts.push(t("adapter.toItGiveAnotherDestination", { items: plural(note.jobs.length, "job no longer writes", "jobs no longer write", t), listed: listed(note.jobs, t), inflection: note.jobs.length === 1 ? "it" : "them" }));
     } else {
-        if (note.jobs.length > 0) parts.push(`${plural(note.jobs.length, "job no longer tells", "jobs no longer tell")} it: ${listed(note.jobs)}.`);
-        if (note.templates.length > 0) parts.push(`${plural(note.templates.length, "template no longer sends", "templates no longer send")} to it: ${listed(note.templates)}.`);
+        if (note.jobs.length > 0) parts.push(t("adapter.it", { items: plural(note.jobs.length, "job no longer tells", "jobs no longer tell", t), listed: listed(note.jobs, t) }));
+        if (note.templates.length > 0) parts.push(t("adapter.toIt", { items: plural(note.templates.length, "template no longer sends", "templates no longer send", t), listed: listed(note.templates, t) }));
     }
-    return parts.join(" ") || "Nothing of this tenant used it.";
+    return parts.join(" ") || t("adapter.nothingOfThisTenantUsedIt");
 }
 
 /**
@@ -34,6 +36,7 @@ export function lossOf(note: WithdrawnConnection): string {
  * above the list they were in. Hide keeps a note away in this browser.
  */
 export function WithdrawnNotes({ notes }: { notes: WithdrawnConnection[] }) {
+    const t = useTranslations();
     const [hidden, setHidden] = useState<string[] | null>(null);
 
     useEffect(() => {
@@ -69,11 +72,11 @@ export function WithdrawnNotes({ notes }: { notes: WithdrawnConnection[] }) {
                     <Unlink className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
                         <p className="font-medium">
-                            {note.name} is no longer shared with this tenant <span className="font-normal text-muted-foreground">· <RelativeTime date={note.at} /></span>
+                            {note.name} {t("adapter.isNoLongerSharedWithThis")} <span className="font-normal text-muted-foreground">· <RelativeTime date={note.at} /></span>
                         </p>
-                        <p className="text-muted-foreground">{lossOf(note)}</p>
+                        <p className="text-muted-foreground">{lossOf(note, t)}</p>
                     </div>
-                    <Button variant="ghost" className="size-7 shrink-0 p-0" aria-label={`Hide the note about ${note.name}`} onClick={() => hide(note.id)}>
+                    <Button variant="ghost" className="size-7 shrink-0 p-0" aria-label={t("adapter.hideTheNoteAbout", { name: note.name })} onClick={() => hide(note.id)}>
                         <X className="size-4" />
                     </Button>
                 </div>

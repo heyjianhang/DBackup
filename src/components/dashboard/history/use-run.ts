@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { logger } from "@/lib/logging/logger";
 import { wrapError } from "@/lib/logging/errors";
@@ -25,6 +26,7 @@ function isLive(run: RunDetail | null): boolean {
  * is measured here from one answer to the next, so the server stores no samples.
  */
 export function useRun(id: string | null) {
+    const t = useTranslations();
     const [run, setRun] = useState<RunDetail | null>(null);
     const [error, setError] = useState<string | null>(null);
     // The run is not in the tenant the viewer works in: gone, or one of another tenant.
@@ -39,7 +41,7 @@ export function useRun(id: string | null) {
             const response = await fetch(`/api/history/runs/${encodeURIComponent(id)}`);
             const body = await response.json();
             if (!response.ok || !body.success) {
-                setError(body.error ?? "The run could not be loaded.");
+                setError(body.error ?? t("history.theRunCouldNotBeLoaded"));
                 setMissing(response.status === 404);
                 return;
             }
@@ -61,11 +63,11 @@ export function useRun(id: string | null) {
             }
         } catch (caught) {
             log.error("Loading a run failed", { id }, wrapError(caught));
-            setError("The run could not be loaded.");
+            setError(t("history.theRunCouldNotBeLoaded"));
         } finally {
             setLoading(false);
         }
-    }, [id]);
+    }, [id, t]);
 
     useEffect(() => {
         setRun(null);

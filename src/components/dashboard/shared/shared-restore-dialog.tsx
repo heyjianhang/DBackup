@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Archive, Check, Lock, RotateCcw, TriangleAlert } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { kindNames } from "@/components/adapter/connection-columns";
@@ -48,15 +49,16 @@ function Change({ icon: Icon, tone, title, line }: { icon: typeof Check; tone?: 
  * It says what is overwritten and what stays as it is.
  */
 export function SharedRestoreDialog({ row, databases, pending, onClose, onConfirm, backupNote }: SharedRestoreDialogProps) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const { database } = row;
     const when = formatDate(row.createdAt, "Pp");
     const kind = kindNames.get(database.adapterId) ?? database.adapterId;
-    const facts = [row.dump ? formatBytes(row.dump.stored) : null, row.verification?.passed ? "verified" : row.verification ? "check failed" : null].filter(Boolean).join(" · ");
+    const facts = [row.dump ? formatBytes(row.dump.stored) : null, row.verification?.passed ? "verified" : row.verification ? t("shared.checkFailed") : null].filter(Boolean).join(" · ");
     const others = othersOnServer(databases, row);
     const made = madeAt(row);
     const name = database.databaseName;
-    const note = backupNote ?? (made ? `This backup was ${madeAtText(made, name)} before the database moved.` : null);
+    const note = backupNote ?? (made ? t("shared.thisBackupWasBeforeTheDatabase", { madeAtText: madeAtText(made, name, t) }) : null);
 
     return (
         <ConfirmDialog
@@ -64,14 +66,14 @@ export function SharedRestoreDialog({ row, databases, pending, onClose, onConfir
             onOpenChange={(open) => !open && onClose()}
             tone="warning"
             icon={RotateCcw}
-            title={`Restore ${name}`}
-            note={`From the backup of ${when}`}
-            confirmLabel={`Restore ${name}`}
+            title={t("common.restore", { name })}
+            note={t("shared.fromTheBackupOf", { when })}
+            confirmLabel={t("common.restore", { name })}
             isPending={pending}
             onConfirm={onConfirm}
             className="sm:max-w-xl"
         >
-            <Part title="Backup">
+            <Part title={t("backup.result")}>
                 <div className="flex min-w-0 items-center gap-3 rounded-lg border border-tone/40 bg-tone/5 px-3 py-2.5">
                     <Archive className="size-4 shrink-0 text-tone" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate text-sm font-medium tabular-nums">{when}</span>
@@ -80,36 +82,36 @@ export function SharedRestoreDialog({ row, databases, pending, onClose, onConfir
                 {note && <p className="text-xs text-muted-foreground">{note}</p>}
             </Part>
 
-            <Part title="Restores into">
+            <Part title={t("shared.restoresInto")}>
                 <div className="flex min-w-0 items-center gap-3 rounded-lg border bg-muted/40 px-3 py-2.5">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-card" aria-hidden="true">
                         <AdapterIcon adapterId={database.adapterId} className="size-4" />
                     </span>
                     <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">on {database.serverName} · {kind} · provided by {database.providerName}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{t("common.on")} {database.serverName} · {kind} {t("common.providedBySharedServerDetails")} {database.providerName}</span>
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                         <Lock className="size-3" aria-hidden="true" />
-                        Fixed
+                        {t("shared.fixed")}
                     </span>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                    A shared database restores only into itself. Another name or another server needs the dump: download it and restore it there yourself.
+                    {t("shared.aSharedDatabaseRestoresOnlyInto")}
                 </p>
             </Part>
 
-            <Part title="What changes">
+            <Part title={t("shared.whatChanges")}>
                 <ul className="divide-y rounded-lg border">
-                    <Change icon={TriangleAlert} tone="warning" title={`${name} is overwritten`} line={`What was written to it after ${when} is lost`} />
+                    <Change icon={TriangleAlert} tone="warning" title={t("restore.dbSentence", { target: name })} line={t("shared.whatWasWrittenToItAfter", { when })} />
                     {others.map((other) => (
-                        <Change key={other.databaseName} icon={Check} title={`${other.databaseName} stays as it is`} line="your other database on this server" />
+                        <Change key={other.databaseName} icon={Check} title={t("shared.staysAsItIs", { databaseName: other.databaseName })} line={t("shared.yourOtherDatabaseOnThisServer")} />
                     ))}
-                    <Change icon={Check} title={`Every other database of ${database.serverName} stays as it is`} line={`those of ${database.providerName} and of its other customers`} />
+                    <Change icon={Check} title={t("shared.everyOtherDatabaseOfStaysAs", { serverName: database.serverName })} line={t("shared.thoseOfAndOfItsOther", { providerName: database.providerName })} />
                 </ul>
             </Part>
 
-            <p className="text-xs text-muted-foreground">It runs in the queue of {database.providerName} and shows in your History.</p>
+            <p className="text-xs text-muted-foreground">{t("shared.itRunsInTheQueueOf")} {database.providerName} {t("shared.andShowsInYourHistory")}</p>
         </ConfirmDialog>
     );
 }

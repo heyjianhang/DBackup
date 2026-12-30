@@ -1,8 +1,9 @@
+import { english } from "@/i18n/translate";
 import { profileIndex } from "@/components/dashboard/profile/profile-index";
-import { PROFILE_PARTS, type ProfilePartId } from "@/components/dashboard/profile/profile-parts";
-import { searchSettings, settingsIndex, wordsOf } from "@/components/dashboard/settings/settings-index";
-import { SETTINGS_PARTS, isTenantPart } from "@/components/dashboard/settings/settings-parts";
-import { TENANT_SETTINGS_PART_IDS, tenantPartOf, tenantSettingsIndex, type TenantSettingsPartId } from "@/components/dashboard/tenant-settings/tenant-settings-parts";
+import { localizedProfileParts, type ProfilePartId } from "@/components/dashboard/profile/profile-parts";
+import { matchesTerms, searchSettings, settingsIndex, wordsOf } from "@/components/dashboard/settings/settings-index";
+import { localizedSettingsParts, isTenantPart } from "@/components/dashboard/settings/settings-parts";
+import { localizedTenantSettingsPartIds, tenantPartOf, tenantSettingsIndex, type TenantSettingsPartId } from "@/components/dashboard/tenant-settings/tenant-settings-parts";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import type { SearchHit } from "@/services/search/search-types";
 import { hasSeveralTenants, navSections } from "./nav-sections";
@@ -27,37 +28,34 @@ export interface SearchView {
  * settings of Settings and of the profile, and the actions. Each only for whoever may open it.
  */
 
-/** Whether every word of the search starts a word of the text, like the search of the Settings page. */
 function matches(text: string, query: string): boolean {
-    const terms = wordsOf(query);
-    const words = wordsOf(text);
-    return terms.length > 0 && terms.every((term) => words.some((word) => word.startsWith(term)));
+    return matchesTerms(text, wordsOf(query));
 }
 
 /**
  * The pages of the sidebar the viewer may open, all while the search is empty, by the same rules as
  * the sidebar, so neither offers a page the other hides. The pages of Platform say so.
  */
-export function pageItems(query: string, can: (permission: string) => boolean, view: SearchView = {}): SearchItem[] {
+export function pageItems(query: string, can: (permission: string) => boolean, view: SearchView = {}, t = english): SearchItem[] {
     const sections = navSections({
         tenantCount: view.tenantCount ?? 1,
         isPlatformAdmin: view.isPlatformAdmin ?? false,
         allTenants: view.allTenants,
         showQuickSetup: view.showQuickSetup,
         ownDatabases: view.ownDatabases,
-    }, can);
+    }, can, t);
     const pages = sections.flatMap((group) => group.items.map((item) => ({ item, platform: group.platform === true })));
     const all: SearchItem[] = [
         ...pages.map(({ item, platform }): SearchItem => ({
             key: `page:${item.href}`,
             group: "pages",
             title: item.label,
-            sub: platform ? "Platform page" : "Page",
+            sub: platform ? t("layout.platformPage") : t("common.page"),
             kind: "Page",
             href: item.href,
             icon: `page:${item.href}`,
         })),
-        { key: "page:/dashboard/profile", group: "pages", title: "Profile", sub: "Your account, sign-in and the look of DBackup", kind: "Page", href: "/dashboard/profile", icon: "profile:account" },
+        { key: "page:/dashboard/profile", group: "pages", title: t("common.profile"), sub: t("layout.yourAccountSignInAndThe"), kind: "Page", href: "/dashboard/profile", icon: "profile:account" },
     ];
     return query.trim() ? all.filter((item) => matches(item.title, query)) : all;
 }
@@ -66,12 +64,12 @@ export function pageItems(query: string, can: (permission: string) => boolean, v
  * The settings of the open tenant whose words the search starts. Only with more than one tenant
  * and never in All tenants, which has no tenant open.
  */
-function tenantSettingItems(query: string): SearchItem[] {
-    return searchSettings<TenantSettingsPartId>(tenantSettingsIndex(), query, TENANT_SETTINGS_PART_IDS).hits.map((hit): SearchItem => ({
+function tenantSettingItems(query: string, t = english): SearchItem[] {
+    return searchSettings<TenantSettingsPartId>(tenantSettingsIndex(t), query, localizedTenantSettingsPartIds(t)).hits.map((hit): SearchItem => ({
         key: `tenant-setting:${hit.id}`,
         group: "settings",
         title: hit.label,
-        sub: hit.id === hit.part ? "Tenant settings" : `Tenant settings › ${tenantPartOf(hit.part).label}`,
+        sub: hit.id === hit.part ? t("common.tenantSettings") : t("layout.tenantSettings", { value: tenantPartOf(hit.part, t).label }),
         kind: "Setting",
         href: `/dashboard/settings?part=${hit.part}`,
         icon: "page:/dashboard/settings",
@@ -85,13 +83,13 @@ function tenantSettingItems(query: string): SearchItem[] {
  * which hold Recently deleted. With one it is a part of Settings for whoever may read the tenant
  * settings too.
  */
-export function settingItems(query: string, canSettings: boolean, view: SearchView = {}): SearchItem[] {
+export function settingItems(query: string, canSettings: boolean, view: SearchView = {}, t = english): SearchItem[] {
     if (!query.trim()) return [];
     const several = hasSeveralTenants(view.tenantCount ?? 1);
-    const where = several ? "Platform settings" : "Settings";
-    const partLabel = new Map<string, string>(SETTINGS_PARTS.map((part) => [part.id, part.label] as const));
+    const where = several ? t("common.platformSettings") : t("nav.settings");
+    const partLabel = new Map<string, string>(localizedSettingsParts(t).map((part) => [part.id, part.label] as const));
     const settings = canSettings
-        ? searchSettings(settingsIndex([], [], !several && view.canTenantSettings === true), query).hits.map((hit): SearchItem => ({
+        ? searchSettings(settingsIndex([], [], !several && view.canTenantSettings === true, t), query).hits.map((hit): SearchItem => ({
             key: `setting:${hit.id}`,
             group: "settings",
             title: hit.label,
@@ -99,16 +97,16 @@ export function settingItems(query: string, canSettings: boolean, view: SearchVi
             kind: "Setting",
             href: `${several ? "/dashboard/platform/settings" : "/dashboard/settings"}?part=${hit.part}`,
             icon: `settings:${hit.part}`,
-            needs: isTenantPart(hit.part) ? [PERMISSIONS.SETTINGS.READ, PERMISSIONS.TENANT_SETTINGS.READ] : [PERMISSIONS.SETTINGS.READ],
+            needs: isTenantPart(hit.part, t) ? [PERMISSIONS.SETTINGS.READ, PERMISSIONS.TENANT_SETTINGS.READ] : [PERMISSIONS.SETTINGS.READ],
         }))
         : [];
-    const tenant = several && !view.allTenants && view.canTenantSettings ? tenantSettingItems(query) : [];
-    const profileLabel = new Map(PROFILE_PARTS.map((part) => [part.id, part.label] as const));
-    const profile = searchSettings<ProfilePartId>(profileIndex(), query, PROFILE_PARTS.map((part) => part.id)).hits.map((hit): SearchItem => ({
+    const tenant = several && !view.allTenants && view.canTenantSettings ? tenantSettingItems(query, t) : [];
+    const profileLabel = new Map(localizedProfileParts(t).map((part) => [part.id, part.label] as const));
+    const profile = searchSettings<ProfilePartId>(profileIndex(t), query, localizedProfileParts(t).map((part) => part.id)).hits.map((hit): SearchItem => ({
         key: `profile:${hit.id}`,
         group: "settings",
         title: hit.label,
-        sub: hit.id === hit.part ? "Profile" : `Profile › ${profileLabel.get(hit.part) ?? hit.part}`,
+        sub: hit.id === hit.part ? t("common.profile") : t("layout.profile", { value: profileLabel.get(hit.part) ?? hit.part }),
         kind: "Profile",
         href: `/dashboard/profile?part=${hit.part}`,
         icon: `profile:${hit.part}`,
@@ -117,14 +115,14 @@ export function settingItems(query: string, canSettings: boolean, view: SearchVi
 }
 
 /** What the search can do instead of open: switch the theme, and start a job it found for someone who may. */
-export function actionItems(query: string, hits: SearchHit[], can: (permission: string) => boolean): SearchItem[] {
-    const theme: SearchItem = { key: "action:theme", group: "actions", title: "Switch the theme", sub: "Light or dark, for this browser", kind: "Action", action: "theme", icon: "theme" };
+export function actionItems(query: string, hits: SearchHit[], can: (permission: string) => boolean, t = english): SearchItem[] {
+    const theme: SearchItem = { key: "action:theme", group: "actions", title: t("layout.switchTheTheme"), sub: t("layout.lightOrDarkForThisBrowser"), kind: "Action", action: "theme", icon: "theme" };
     const run = can(PERMISSIONS.JOBS.EXECUTE)
         ? hits.flatMap((hit): SearchItem[] => (hit.kind === "job" && hit.enabled ? [{
             key: `action:run:${hit.id}`,
             group: "actions",
-            title: `Run ${hit.name} now`,
-            sub: "Starts the job, like Run now in its menu",
+            title: t("common.runNow", { name: hit.name }),
+            sub: t("layout.startsTheJobLikeRunNow"),
             kind: "Action",
             action: "run",
             jobId: hit.id,

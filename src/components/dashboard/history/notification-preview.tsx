@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { useMemo } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -34,6 +36,7 @@ function parsePayload(json?: string | null): Record<string, unknown> | null {
 // ── Discord Embed Preview ──────────────────────────────────────
 
 function DiscordPreview({ entry }: NotificationPreviewProps) {
+    const t = useTranslations();
   const { formatDate } = useDateFormatter();
   const payload = parsePayload(entry.renderedPayload);
   const embed = payload?.embeds
@@ -75,7 +78,7 @@ function DiscordPreview({ entry }: NotificationPreviewProps) {
         <div className="flex-1 min-w-0">
           {/* Username + timestamp */}
           <div className="flex items-baseline gap-2 mb-1">
-            <span className="text-white font-medium text-sm">Backup Manager</span>
+            <span className="text-white font-medium text-sm">{t("history.backupManager")}</span>
             <span className="bg-[#5865F2] text-white text-[10px] font-semibold px-1 py-px rounded">APP</span>
             <span className="text-[#949BA4] text-xs">{formatDate(entry.sentAt, "p")}</span>
           </div>
@@ -177,6 +180,7 @@ function SlackPreview({ entry }: NotificationPreviewProps) {
 // ── Email HTML Preview ─────────────────────────────────────────
 
 function EmailPreview({ entry }: NotificationPreviewProps) {
+    const t = useTranslations();
   if (entry.renderedHtml) {
     // Replace external logo URL with local path for preview rendering
     const previewHtml = entry.renderedHtml.replace(
@@ -193,14 +197,14 @@ function EmailPreview({ entry }: NotificationPreviewProps) {
             <div className="size-3 rounded-full bg-muted-foreground/25" />
           </div>
           <span className="text-xs text-muted-foreground ml-2">
-            Subject: {entry.title}
+            {t("history.subject")} {entry.title}
           </span>
         </div>
         <iframe
           srcDoc={previewHtml}
           className="h-160 w-full border-0 bg-white"
           sandbox="allow-same-origin"
-          title="Email Preview"
+          title={t("history.emailPreview")}
         />
       </div>
     );
@@ -234,6 +238,7 @@ function EmailPreview({ entry }: NotificationPreviewProps) {
 // ── Telegram Preview ───────────────────────────────────────────
 
 function TelegramPreview({ entry }: NotificationPreviewProps) {
+    const t = useTranslations();
   const { formatDate } = useDateFormatter();
   const fields = parseFields(entry.fields);
   return (
@@ -245,7 +250,7 @@ function TelegramPreview({ entry }: NotificationPreviewProps) {
           </div>
         </div>
         <div className="bg-[#182533] rounded-lg px-3 py-2 max-w-xs">
-          <div className="text-[#64B5F6] text-sm font-semibold mb-1">DBackup Bot</div>
+          <div className="text-[#64B5F6] text-sm font-semibold mb-1">{t("history.dBackupBot")}</div>
           <div className="text-white text-sm font-bold">{entry.title}</div>
           <div className="text-[#AAAAAA] text-sm mt-1 whitespace-pre-wrap">{entry.message}</div>
           {fields.length > 0 && (
@@ -270,6 +275,7 @@ function TelegramPreview({ entry }: NotificationPreviewProps) {
 // ── Teams Preview ──────────────────────────────────────────────
 
 function TeamsPreview({ entry }: NotificationPreviewProps) {
+    const t = useTranslations();
   const fields = parseFields(entry.fields);
   const color = entry.color || (entry.status === "Success" ? "#00ff00" : "#ff0000");
 
@@ -282,7 +288,7 @@ function TeamsPreview({ entry }: NotificationPreviewProps) {
           </div>
           <div>
             <div className="text-foreground font-semibold text-sm">DBackup</div>
-            <div className="text-muted-foreground text-xs">Connector</div>
+            <div className="text-muted-foreground text-xs">{t("history.connector")}</div>
           </div>
         </div>
         <h3 className="text-foreground font-semibold">{entry.title}</h3>
@@ -342,12 +348,12 @@ const PREVIEW_COMPONENTS: Record<
 // ── Main Preview Component ─────────────────────────────────────
 
 /** The name of a channel on the tab of its look. */
-const CHANNEL_NAMES: Record<string, string> = { discord: "Discord", email: "Email", slack: "Slack", telegram: "Telegram", teams: "Teams" };
+const localizedChannelNames = localized<Record<string, string>>((t) => ({ discord: "Discord", email: t("common.email"), slack: "Slack", telegram: "Telegram", teams: "Teams" }));
 
 /** The payload as it went out, indented when it is JSON and as it is when it is not. */
-function rawText(entry: NotificationLogRow): string {
+function rawText(entry: NotificationLogRow, t = english): string {
   if (entry.renderedHtml) return entry.renderedHtml;
-  if (!entry.renderedPayload) return "No payload available";
+  if (!entry.renderedPayload) return t("history.noPayloadAvailable");
   const parsed = parsePayload(entry.renderedPayload);
   return parsed ? JSON.stringify(parsed, null, 2) : entry.renderedPayload;
 }
@@ -361,6 +367,7 @@ const VIEW_HEIGHT = "*:data-[slot=scroll-area-viewport]:max-h-[60vh]";
  * the message itself.
  */
 export function NotificationPreview({ entry }: NotificationPreviewProps) {
+    const t = useTranslations();
   const PreviewComponent = PREVIEW_COMPONENTS[entry.adapterId] || GenericPreview;
   const fields = parseFields(entry.fields);
 
@@ -377,10 +384,10 @@ export function NotificationPreview({ entry }: NotificationPreviewProps) {
     <Tabs defaultValue={defaultTab} className="w-full">
       <TabsList className="h-8">
         {hasAdapterPreview && (
-          <TabsTrigger value="preview" className="px-2.5 text-xs">{CHANNEL_NAMES[entry.adapterId] ?? "Preview"}</TabsTrigger>
+          <TabsTrigger value="preview" className="px-2.5 text-xs">{localizedChannelNames(t)[entry.adapterId] ?? t("common.preview")}</TabsTrigger>
         )}
-        <TabsTrigger value="plain" className="px-2.5 text-xs">Plain text</TabsTrigger>
-        {hasRawPayload && <TabsTrigger value="raw" className="px-2.5 text-xs">Raw payload</TabsTrigger>}
+        <TabsTrigger value="plain" className="px-2.5 text-xs">{t("history.plainText")}</TabsTrigger>
+        {hasRawPayload && <TabsTrigger value="raw" className="px-2.5 text-xs">{t("history.rawPayload")}</TabsTrigger>}
       </TabsList>
 
       {hasAdapterPreview && (
@@ -412,7 +419,7 @@ export function NotificationPreview({ entry }: NotificationPreviewProps) {
         <TabsContent value="raw" className="mt-4">
           {/* Wraps a long token like a key instead of scrolling sideways, the view scrolls down. */}
           <ScrollArea className={VIEW_HEIGHT}>
-            <pre className="rounded-lg bg-muted p-4 font-mono text-xs text-foreground whitespace-pre-wrap wrap-anywhere">{rawText(entry)}</pre>
+            <pre className="rounded-lg bg-muted p-4 font-mono text-xs text-foreground whitespace-pre-wrap wrap-anywhere">{rawText(entry, t)}</pre>
           </ScrollArea>
         </TabsContent>
       )}

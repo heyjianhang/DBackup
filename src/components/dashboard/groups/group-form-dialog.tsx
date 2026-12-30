@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Loader2, Pencil, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -93,12 +95,12 @@ interface EditorFormProps {
 }
 
 /** What the editor starts with: the group itself, a template, a copy or nothing. */
-function initialOf(mode: GroupFormMode, start: GroupStartChoice | null, taken: string[]) {
+function initialOf(mode: GroupFormMode, start: GroupStartChoice | null, taken: string[], t = english) {
     if (mode.kind === "edit") return { name: mode.group.name, permissions: mode.group.permissions };
     if (start?.kind === "template") return { name: freeGroupName(start.template.groupName, taken), permissions: start.template.permissions };
     if (start?.kind === "copy") {
         const permissions = start.group.superAdmin ? AVAILABLE_PERMISSIONS.map((permission) => permission.id) : start.group.permissions;
-        return { name: freeGroupName(`${start.group.name} copy`, taken), permissions };
+        return { name: freeGroupName(t("common.copyApiKeyFormDialog", { name: start.group.name }), taken), permissions };
     }
     return { name: "", permissions: [] as string[] };
 }
@@ -110,6 +112,7 @@ function initialOf(mode: GroupFormMode, start: GroupStartChoice | null, taken: s
  * starts without what the viewer may not give.
  */
 function EditorForm({ mode, start, groups, viewer, onBack, onClose, onSaved, onSavingChange }: EditorFormProps) {
+    const t = useTranslations();
     const group = mode.kind === "edit" ? mode.group : null;
     const { activeTenantId } = useTenantView();
     const tenantId = activeTenantId ?? HOME_TENANT_ID;
@@ -119,11 +122,11 @@ function EditorForm({ mode, start, groups, viewer, onBack, onClose, onSaved, onS
     );
     const taken = useMemo(() => groups.filter((entry) => entry.id !== group?.id).map((entry) => entry.name), [groups, group]);
     const initial = useMemo(() => {
-        const base = initialOf(mode, start, taken);
+        const base = initialOf(mode, start, taken, t);
         if (mode.kind === "edit") return base;
         const givable = base.permissions.filter((permission) => grantableIn(permission, tenantId) && lockedFor(viewer, permission) === null);
         return { ...base, permissions: givable, trimmed: givable.length < base.permissions.length };
-    }, [mode, start, taken, tenantId, viewer]);
+    }, [mode, start, taken, tenantId, viewer, t]);
     const [name, setName] = useState(initial.name);
     const [held, setHeld] = useState<Set<string>>(() => new Set(knownPermissions(initial.permissions)));
     const [problem, setProblem] = useState<string | null>(null);
@@ -138,9 +141,9 @@ function EditorForm({ mode, start, groups, viewer, onBack, onClose, onSaved, onS
 
     const summary = group
         ? unchanged
-            ? "No changes yet"
-            : ["Changed:", [...(renamed ? ["the name"] : []), ...changes.map((change) => describeChange(change, before, held))].join(", ")].join(" ")
-        : `${held.size} of ${TOTAL_PERMISSIONS} permissions`;
+            ? t("common.noChangesYet")
+            : [t("common.changed"), [...(renamed ? [t("common.theName")] : []), ...changes.map((change) => describeChange(change, before, held))].join(", ")].join(" ")
+        : t("common.ofPermissions", { size: held.size, PERMISSIONS: TOTAL_PERMISSIONS });
 
     const busy = (next: boolean) => {
         setSaving(next);
@@ -150,8 +153,8 @@ function EditorForm({ mode, start, groups, viewer, onBack, onClose, onSaved, onS
     const submit = async (event: React.FormEvent) => {
         event.preventDefault();
         const trimmed = name.trim();
-        if (!trimmed) return setProblem("Give the group a name.");
-        if (taken.some((entry) => entry.toLowerCase() === trimmed.toLowerCase())) return setProblem("A group by this name exists already.");
+        if (!trimmed) return setProblem(t("common.giveTheGroupAName"));
+        if (taken.some((entry) => entry.toLowerCase() === trimmed.toLowerCase())) return setProblem(t("groups.aGroupByThisNameExists"));
         if (unchanged) return onClose();
 
         busy(true);
@@ -161,29 +164,29 @@ function EditorForm({ mode, start, groups, viewer, onBack, onClose, onSaved, onS
                 ? await updateGroup(group.id, { name: trimmed, permissions })
                 : await createGroup({ name: trimmed, permissions, ...(start?.kind === "template" ? { template: start.template.id } : {}) });
             if (result.success) {
-                toast.success(group ? `${trimmed} saved` : `${trimmed} created`);
+                toast.success(group ? t("common.saved", { trimmed }) : t("common.created", { trimmed }));
                 busy(false);
                 onSaved();
                 onClose();
                 return;
             }
-            toast.error(result.error || "The group could not be saved.");
+            toast.error(result.error || t("common.theGroupCouldNotBeSaved"));
         } catch (error) {
             // Without the right to change groups the actions throw instead of answering.
             log.warn("Saving a group failed", { groupId: group?.id }, wrapError(error));
-            toast.error("The group could not be saved.");
+            toast.error(t("common.theGroupCouldNotBeSaved"));
         }
         busy(false);
     };
 
     // A change reaches every member of the group at once.
     const note = group
-        ? "A change applies at once to everyone in it"
+        ? t("groups.aChangeAppliesAtOnceTo")
         : start?.kind === "template"
-          ? `Starts as ${start.template.label}, with nobody in it${"trimmed" in initial && initial.trimmed ? ", without what you may not give" : ""}`
+          ? t("common.startsAsWithNobodyInIt", { label: start.template.label, detail: "trimmed" in initial && initial.trimmed ? t("common.withoutWhatYouMayNotGive") : "" })
           : start?.kind === "copy"
-            ? `Starts as a copy of ${start.group.name}, with nobody in it${"trimmed" in initial && initial.trimmed ? ", without what you may not give" : ""}`
-            : "Starts with no permission and nobody in it";
+            ? t("groups.startsAsACopyOfWith", { name: start.group.name, detail: "trimmed" in initial && initial.trimmed ? t("common.withoutWhatYouMayNotGive") : "" })
+            : t("groups.startsWithNoPermissionAndNobody");
 
     return (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -192,11 +195,11 @@ function EditorForm({ mode, start, groups, viewer, onBack, onClose, onSaved, onS
                 icon={group ? Pencil : Plus}
                 action={onBack && (
                     <DialogBackButton onClick={onBack} disabled={saving}>
-                        Change start
+                        {t("common.changeStart")}
                     </DialogBackButton>
                 )}
             >
-                <DialogTitle className="truncate text-base">{group ? `Edit ${group.name}` : "New group"}</DialogTitle>
+                <DialogTitle className="truncate text-base">{group ? t("common.editConnectionForm", { noun: group.name }) : t("common.newGroup")}</DialogTitle>
                 <DialogDescription className={dialogNoteClass(tone)}>{note}</DialogDescription>
             </DialogHead>
 
@@ -212,7 +215,7 @@ function EditorForm({ mode, start, groups, viewer, onBack, onClose, onSaved, onS
                                 setProblem(null);
                             }}
                             error={problem}
-                            placeholder="Like Operators"
+                            placeholder={t("groups.likeOperators")}
                         />
                     }
                     held={held}
@@ -224,7 +227,7 @@ function EditorForm({ mode, start, groups, viewer, onBack, onClose, onSaved, onS
                         <div className="flex gap-2.5 rounded-lg border bg-muted/30 p-3 text-xs">
                             <Users className="mt-px size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                             <span>
-                                {listed(members.map((member) => member.name))} {members.length === 1 ? "gets" : "get"} every change with their next click.
+                                {t("users.groupChangesApply", { names: listed(members.map((member) => member.name), t), inflection: members.length === 1 ? "gets" : "get" })}
                             </span>
                         </div>
                     )}
@@ -234,13 +237,13 @@ function EditorForm({ mode, start, groups, viewer, onBack, onClose, onSaved, onS
             {/* On a phone the summary takes a line of its own above the buttons. */}
             <div className={cn(DIALOG_FOOTER, "flex flex-col gap-2 sm:flex-row sm:items-center")}>
                 <span className="min-w-0 truncate text-xs text-muted-foreground sm:mr-auto" title={summary}>
-                    {!group && onBack ? `Step 2 of 2 · ${summary}` : summary}
+                    {!group && onBack ? t("common.step2Of2", { summary }) : summary}
                 </span>
                 <div className="flex shrink-0 items-center justify-end gap-2">
-                    <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>
+                    <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
                     <Button type="submit" disabled={saving || unchanged}>
                         {saving && <Loader2 className="animate-spin" />}
-                        {group ? "Save changes" : "Create group"}
+                        {group ? t("jobs.save") : t("common.createGroup")}
                     </Button>
                 </div>
             </div>
@@ -250,10 +253,11 @@ function EditorForm({ mode, start, groups, viewer, onBack, onClose, onSaved, onS
 
 /** The name of what the editor makes, the field above its areas. */
 export function NameField({ value, onChange, error, placeholder }: { value: string; onChange: (value: string) => void; error: string | null; placeholder: string }) {
+    const t = useTranslations();
     const id = useId();
     return (
         <div className="space-y-2">
-            <Label htmlFor={id}>Name</Label>
+            <Label htmlFor={id}>{t("common.name")}</Label>
             <Input
                 id={id}
                 value={value}

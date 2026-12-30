@@ -4,6 +4,7 @@
  */
 
 /** A database dump or a folder of a backup, as a row of the pick list. */
+import { english } from "@/i18n/translate";
 export interface DownloadItem {
     /** The database name, or the id of the folder source, which the request names. */
     id: string;
@@ -63,40 +64,40 @@ export function requestOf(databases: DownloadItem[], folders: DownloadItem[]): {
     };
 }
 
-function plural(count: number, noun: string): string {
-    return `${count} ${noun}${count === 1 ? "" : "s"}`;
+function plural(count: number, noun: string, t = english): string {
+    return t.count(count, noun);
 }
 
-function names(items: DownloadItem[]): string {
+function names(items: DownloadItem[], t = english): string {
     const list = items.map((item) => item.name);
-    return list.length <= 1 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+    return list.length <= 1 ? list.join("") : t("common.andConnectionDeleteDialog", { value: list.slice(0, -1).join(", "), value2: list[list.length - 1] });
 }
 
 /**
  * The title of a pick: a few names spelled out, a whole group named as such, many counted.
  * `total` is how many databases and folders the backup holds.
  */
-export function pickTitle(databases: DownloadItem[], folders: DownloadItem[], total: { databases: number; folders: number }): string {
+export function pickTitle(databases: DownloadItem[], folders: DownloadItem[], total: { databases: number; folders: number }, t = english): string {
     const count = databases.length + folders.length;
-    if (count === 0) return "Nothing is picked yet";
+    if (count === 0) return t("common.nothingIsPickedYet");
     const allDatabases = total.databases > 1 && databases.length === total.databases;
     const allFolders = total.folders > 1 && folders.length === total.folders;
-    if (allDatabases && allFolders) return "Everything in the backup";
-    if (allDatabases && folders.length === 0) return `All ${total.databases} databases`;
-    if (allFolders && databases.length === 0) return `All ${total.folders} folders`;
-    if (count <= 3) return names([...databases, ...folders]);
-    return [databases.length > 0 ? plural(databases.length, "database") : null, folders.length > 0 ? plural(folders.length, "folder") : null].filter(Boolean).join(" and ");
+    if (allDatabases && allFolders) return t("download.everythingInTheBackup");
+    if (allDatabases && folders.length === 0) return t("download.allDatabases", { databases: total.databases });
+    if (allFolders && databases.length === 0) return t("download.allFolders", { folders: total.folders });
+    if (count <= 3) return names([...databases, ...folders], t);
+    return [databases.length > 0 ? plural(databases.length, "database", t) : null, folders.length > 0 ? plural(folders.length, "folder", t) : null].filter(Boolean).join(t("common.and"));
 }
 
 /** The line under the title: how many, how big, and in what form. */
-export function pickNote(databases: DownloadItem[], folders: DownloadItem[], formatBytes: (bytes: number) => string): string {
+export function pickNote(databases: DownloadItem[], folders: DownloadItem[], formatBytes: (bytes: number) => string, t = english): string {
     const output = outputOf(databases, folders);
-    if (output === null) return "Tick what you need. One database comes as its dump, more as one tar.gz.";
+    if (output === null) return t("download.tickWhatYouNeedOneDatabase");
     const size = sizeOf([...databases, ...folders]);
     const parts = [
-        `${databases.length + folders.length} picked`,
+        t("common.pickedVolumePickerDialog", { count: databases.length + folders.length }),
         size !== null ? formatBytes(size) : null,
-        output === "dump" ? "its dump, decrypted and unpacked" : "one tar.gz, decrypted and unpacked",
+        output === "dump" ? t("download.itsDumpDecryptedAndUnpacked") : t("download.oneTarGzDecryptedAndUnpacked"),
     ];
     return parts.filter(Boolean).join(" · ");
 }

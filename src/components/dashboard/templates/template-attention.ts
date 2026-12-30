@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { firstNameClash } from "@/components/templates/naming-collisions";
 import { attentionOf, type TabAttention } from "@/lib/core/tab-attention";
 import type { TemplateJob, TemplatesModel } from "@/services/templates/templates-types";
@@ -16,12 +17,12 @@ export function clashingJobs(model: TemplatesModel): TemplateJob[] {
  * The dots of the Templates tabs: destinations that keep every backup since no retention policy is
  * the default, and jobs whose runs overwrite each other since their file names repeat.
  */
-export function templatesAttention(model: TemplatesModel): Partial<Record<TemplateTab, TabAttention>> {
+export function templatesAttention(model: TemplatesModel, t = english): Partial<Record<TemplateTab, TabAttention>> {
     const keepAll = model.retention.some((row) => row.isDefault) ? 0 : model.retentionTotals.followDefault;
     return {
         retention: keepAll > 0
-            ? { tone: "warning", note: keepAll === 1 ? "1 destination has no policy and keeps every backup" : `${keepAll.toLocaleString()} destinations have no policy and keep every backup` }
+            ? { tone: "warning", note: keepAll === 1 ? t("templates.1DestinationHasNoPolicyAnd") : t("templates.destinationsHaveNoPolicyAndKeep", { keepAll: keepAll.toLocaleString() }) }
             : undefined,
-        naming: attentionOf("warning", clashingJobs(model).map((job) => job.name), "overwrites its own backups", "overwrite their own backups"),
+        naming: attentionOf("warning", clashingJobs(model).map((job) => job.name), t("templates.overwritesItsOwnBackups"), t("templates.overwriteTheirOwnBackups")),
     };
 }

@@ -1,21 +1,24 @@
 "use client";
 
+import { permissionSentences } from "@/i18n/access";
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useState } from "react";
 import { Building2, Check, Globe, Info, Minus, Users } from "lucide-react";
 import { AreaPane } from "@/components/permissions/permission-editor";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { accessSentences, summarizeAccess } from "@/lib/auth/access-summary";
+import { summarizeAccess } from "@/lib/auth/access-summary";
 import { LEVEL_LABELS, levelOf, TENANT_GROUP_AREAS, type PermissionArea } from "@/lib/auth/permission-areas";
 import type { PlatformGroupTenant } from "@/services/user/platform-groups-types";
 import { AreaButton, Eyebrow, Part, WHERE } from "./platform-group-editor";
 import { ScopePane, scopeLabel, type ScopeValue } from "./platform-group-scope";
 
-const SCOPE_TEXTS = {
-    sub: "Which tenants get this group",
-    all: "every new one, the home tenant included.",
-    note: "Each tenant it reaches gets a group by this name that its admins give to their people. Only the platform changes, renames or deletes it, and a change counts in every tenant at once.",
-};
+const localizedScopeTexts = localized((t) => ({
+    sub: t("platform.whichTenantsGetThisGroup"),
+    all: t("platform.everyNewOneTheHomeTenantTenantGroupTemplateEditor"),
+    note: t("platform.eachTenantItReachesGetsA"),
+}));
 
 interface TenantGroupTemplateEditorProps {
     /** Above the areas, the name of the group. */
@@ -47,12 +50,13 @@ interface TenantGroupTemplateEditorProps {
  * summary out.
  */
 export function TenantGroupTemplateEditor(props: TenantGroupTemplateEditorProps) {
+    const t = useTranslations();
     const { fields, name, held, scope, tenants, changed, members, readOnly } = props;
     const [active, setActive] = useState<string>(WHERE);
     const area = TENANT_GROUP_AREAS.find((entry) => entry.id === active);
-    const scopeText = scopeLabel(scope);
+    const scopeText = scopeLabel(scope, t);
     const levelIn = (entry: PermissionArea) => LEVEL_LABELS[levelOf(entry, held)];
-    const eyebrow = <Eyebrow icon={Building2}>{scope.allTenants ? `In every tenant · all ${tenants.length}, new ones too` : `In the tenants · ${scopeText}`}</Eyebrow>;
+    const eyebrow = <Eyebrow icon={Building2}>{scope.allTenants ? t("platform.inEveryTenantAllNewOnes", { count: tenants.length }) : t("platform.inTheTenantsPlatformGroupEditor", { scopeText })}</Eyebrow>;
 
     return (
         <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[17rem_minmax(0,1fr)] md:grid-rows-1 lg:grid-cols-[17rem_minmax(0,1fr)_19rem]">
@@ -61,20 +65,20 @@ export function TenantGroupTemplateEditor(props: TenantGroupTemplateEditorProps)
 
                 <div className="px-3 pb-4 md:hidden">
                     <Select value={active} onValueChange={setActive}>
-                        <SelectTrigger aria-label="Area" className="w-full">
+                        <SelectTrigger aria-label={t("common.area")} className="w-full">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value={WHERE}>Where · {scopeText}</SelectItem>
+                            <SelectItem value={WHERE}>{t("platform.wherePlatformGroupEditor")} {scopeText}</SelectItem>
                             {TENANT_GROUP_AREAS.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.label} · {levelIn(entry)}</SelectItem>)}
                         </SelectContent>
                     </Select>
                 </div>
 
                 <ScrollArea className="hidden min-h-0 flex-1 md:block">
-                    <nav aria-label="Areas" className="space-y-3 px-3 pb-3">
-                        <Part icon={Building2} title="In the tenants" note="a group in each">
-                            <AreaButton label="Where" icon={scope.allTenants ? Globe : Building2} level={scopeText} on={active === WHERE} changed={changed?.has(WHERE) ?? false} onClick={() => setActive(WHERE)} />
+                    <nav aria-label={t("common.areas")} className="space-y-3 px-3 pb-3">
+                        <Part icon={Building2} title={t("platform.inTheTenants")} note={t("platform.aGroupInEach")}>
+                            <AreaButton label={t("platform.where")} icon={scope.allTenants ? Globe : Building2} level={scopeText} on={active === WHERE} changed={changed?.has(WHERE) ?? false} onClick={() => setActive(WHERE)} />
                             <div className="mx-2 my-1 h-px bg-border" aria-hidden="true" />
                             {TENANT_GROUP_AREAS.map((entry) => (
                                 <AreaButton key={entry.id} label={entry.label} level={levelIn(entry)} on={active === entry.id} changed={changed?.has(entry.id) ?? false} onClick={() => setActive(entry.id)} />
@@ -97,7 +101,7 @@ export function TenantGroupTemplateEditor(props: TenantGroupTemplateEditorProps)
                         note={(
                             <p className="flex gap-2.5 rounded-lg border bg-muted/30 p-3 text-xs">
                                 <Info className="mt-px size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                                <span>What a member may do in each tenant it reaches, like with a group of that tenant.</span>
+                                <span>{t("platform.whatAMemberMayDoIn")}</span>
                             </p>
                         )}
                     />
@@ -109,8 +113,8 @@ export function TenantGroupTemplateEditor(props: TenantGroupTemplateEditorProps)
                         allLock={props.allLock}
                         tenantLock={props.tenantLock}
                         readOnly={readOnly !== undefined}
-                        eyebrow={<Eyebrow icon={Building2}>In the tenants</Eyebrow>}
-                        texts={SCOPE_TEXTS}
+                        eyebrow={<Eyebrow icon={Building2}>{t("platform.inTheTenants")}</Eyebrow>}
+                        texts={localizedScopeTexts(t)}
                         aside={props.aside}
                     />
                 )}
@@ -125,22 +129,23 @@ export function TenantGroupTemplateEditor(props: TenantGroupTemplateEditorProps)
 
 /** What a member can do, in which tenants, and how the group lives in each. */
 function Summary({ name, held, scope, tenants, members }: { name: string; held: ReadonlySet<string>; scope: ScopeValue; tenants: readonly PlatformGroupTenant[]; members: number }) {
-    const sentences = accessSentences(summarizeAccess([...held]));
+    const t = useTranslations();
+    const sentences = permissionSentences(summarizeAccess([...held]), t);
     const picked = tenants.filter((tenant) => scope.tenantIds.includes(tenant.id)).map((tenant) => tenant.name);
-    const where = scope.allTenants ? `All ${tenants.length}, new ones too` : picked.length === 0 ? "No tenant yet" : picked.join(", ");
-    const shown = name.trim() || "this group";
+    const where = scope.allTenants ? t("platform.allNewOnesToo", { count: tenants.length }) : picked.length === 0 ? t("platform.noTenantYet") : picked.join(", ");
+    const shown = name.trim() || t("platform.thisGroup");
     return (
         <div className="space-y-4 p-4">
-            <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">What a member of {shown} can do</p>
+            <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("platform.whatAMemberOf")} {shown} {t("platform.canDo")}</p>
             <section className="space-y-1.5 border-t pt-3">
                 <h3 className="flex items-center gap-1.5 text-sm font-semibold">
                     <Building2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    {scope.allTenants ? "In every tenant" : `In ${scopeLabel(scope).toLowerCase()}`}
+                    {scope.allTenants ? t("platform.inEveryTenantPlatformGroupSummaryPane") : t("common.inTenantGroupTemplateEditor", { value: scopeLabel(scope, t).toLowerCase() })}
                 </h3>
                 <p className="truncate text-xs text-muted-foreground" title={where}>{where}</p>
                 <ul className="space-y-1 pt-1">
                     {held.size === 0 ? (
-                        <li className="flex gap-2 text-xs text-muted-foreground"><Minus className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />Nothing yet</li>
+                        <li className="flex gap-2 text-xs text-muted-foreground"><Minus className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{t("common.nothingYet")}</li>
                     ) : sentences.map((sentence) => (
                         <li key={sentence} className="flex gap-2 text-xs"><Check className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{sentence}</li>
                     ))}
@@ -149,16 +154,16 @@ function Summary({ name, held, scope, tenants, members }: { name: string; held: 
             <section className="space-y-1.5 border-t pt-3">
                 <h3 className="flex items-center gap-1.5 text-sm font-semibold">
                     <Users className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    In each tenant
+                    {t("platform.inEachTenant")}
                 </h3>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                    A group named {shown} that its admins give to their people. Only the platform changes, renames or deletes it.
+                    {t("platform.aGroupNamed")} {shown} {t("platform.thatItsAdminsGiveToTheir")}
                 </p>
             </section>
             <section className="space-y-1.5 border-t pt-3">
-                <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Members</p>
+                <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("common.members")}</p>
                 <p className="text-xs text-muted-foreground">
-                    {members === 0 ? "Nobody yet. The admins of each tenant give it to people under Users." : `${members} ${members === 1 ? "person holds" : "people hold"} it in the tenants it reaches.`}
+                    {members === 0 ? t("platform.nobodyYetTheAdminsOfEach") : t("platform.itInTheTenantsItReaches", { members, detail: members === 1 ? t("platform.personHolds") : t("platform.peopleHold") })}
                 </p>
             </section>
         </div>

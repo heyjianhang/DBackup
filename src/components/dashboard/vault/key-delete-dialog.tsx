@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { Archive, CircleCheck, Download, Loader2, LockKeyhole, Trash, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -38,12 +39,13 @@ interface KeyDeleteDialogProps {
  * permanently, for a key that leaked, it lists the backups it leaves unreadable and offers a kit.
  */
 export function KeyDeleteDialog({ keyRow, onClose, onDeleted, onRestored, canKit, onKitDownloaded }: KeyDeleteDialogProps) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
     const [kitting, setKitting] = useState(false);
     const [kitAt, setKitAt] = useState<string | null>(keyRow.kit?.at ?? null);
     const trash = useTrash("encryptionKey", onRestored);
     const until = useTrashUntil(trash.days);
-    const blocker = keyBlocker(keyRow);
+    const blocker = keyBlocker(keyRow, t);
     const backups = keyRow.backups;
 
     const remove = async (permanently: boolean) => {
@@ -51,16 +53,16 @@ export function KeyDeleteDialog({ keyRow, onClose, onDeleted, onRestored, canKit
         try {
             const result = await deleteEncryptionProfile(keyRow.id, { permanently });
             if (result.success) {
-                if (permanently) toast.success("Key deleted");
-                else toastMovedToTrash(`${keyRow.name} moved to Recently deleted`, trash.days, () => trash.undo([keyRow.id]));
+                if (permanently) toast.success(t("vault.keyDeleted"));
+                else toastMovedToTrash(t("common.movedToRecentlyDeleted", { name: keyRow.name }), trash.days, () => trash.undo([keyRow.id]), t);
                 onDeleted(keyRow.id);
                 return;
             }
-            toast.error(result.error || "The key could not be deleted.");
+            toast.error(result.error || t("common.theKeyCouldNotBeDeleted"));
         } catch (error) {
             // Without the right to write to the Vault the action throws instead of answering.
             log.warn("Deleting a key failed", { profileId: keyRow.id }, wrapError(error));
-            toast.error("The key could not be deleted.");
+            toast.error(t("common.theKeyCouldNotBeDeleted"));
         } finally {
             setPending(false);
         }
@@ -70,7 +72,7 @@ export function KeyDeleteDialog({ keyRow, onClose, onDeleted, onRestored, canKit
     // The kit of this one key, right here, so the delete does not have to wait for another dialog.
     const downloadKit = async () => {
         setKitting(true);
-        const done = await downloadRecoveryKit([keyRow.id]);
+        const done = await downloadRecoveryKit([keyRow.id], t);
         setKitting(false);
         if (!done) return;
         setKitAt(new Date().toISOString());
@@ -85,20 +87,20 @@ export function KeyDeleteDialog({ keyRow, onClose, onDeleted, onRestored, canKit
                 onOpenChange={(open) => !open && onClose()}
                 icon={Trash}
                 destructive
-                title={`Delete ${keyRow.name}?`}
-                note={`${users === 1 && keyRow.configBackup ? "The config backup" : count(users, "job")} still ${users === 1 ? "encrypts" : "encrypt"} with it`}
-                description="Pick another key there first, or their next backups would be stored in the clear."
-                confirmLabel="Delete key"
+                title={t("common.deleteApiKeyConfirmDialogs", { name: keyRow.name })}
+                note={t("vault.stillWithIt", { detail: users === 1 && keyRow.configBackup ? t("vault.theConfigBackup") : count(users, "job", undefined, t), inflection: users === 1 ? "encrypts" : "encrypt" })}
+                description={t("vault.pickAnotherKeyThereFirstOr")}
+                confirmLabel={t("common.deleteKey")}
                 disabled
                 onConfirm={() => undefined}
             >
                 <KeyUsers keyRow={keyRow} />
-                {backups > 0 && <p className="text-xs text-muted-foreground">Its {count(backups, "backup")} stay as they are and still need this key.</p>}
+                {backups > 0 && <p className="text-xs text-muted-foreground">{t("vault.its")} {count(backups, "backup", undefined, t)} {t("vault.stayAsTheyAreAndStill")}</p>}
             </ConfirmDialog>
         );
     }
 
-    const them = backups === 1 ? "the backup it encrypted" : `the ${count(backups, "backup")} it encrypted`;
+    const them = backups === 1 ? t("vault.theBackupItEncrypted") : t("vault.theItEncrypted", { count: count(backups, "backup", undefined, t) });
     const more = backups - keyRow.recent.length;
     const backupList = (
         <div className="grid min-w-0 gap-1.5">
@@ -110,22 +112,22 @@ export function KeyDeleteDialog({ keyRow, onClose, onDeleted, onRestored, canKit
                     icon: Archive,
                 }))}
             />
-            {more > 0 && <p className="text-xs text-muted-foreground">and {count(more, "more backup")} at {count(keyRow.destinations.length, "destination")}</p>}
+            {more > 0 && <p className="text-xs text-muted-foreground">{t("common.andDatabaseTimelineParts")} {count(more, "more backup", undefined, t)} {t("common.atScheduleSummary")} {count(keyRow.destinations.length, "destination", undefined, t)}</p>}
         </div>
     );
     const kitRow = kitAt ? (
         <p className="flex items-center gap-2 text-sm">
             <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
-            <span>In a recovery kit since <RelativeTime date={kitAt} /></span>
+            <span>{t("vault.inARecoveryKitSince")} <RelativeTime date={kitAt} /></span>
         </p>
     ) : (
         <div className="flex items-center gap-2.5 rounded-lg border border-warning/30 bg-warning/5 py-2 pr-2 pl-3 text-sm">
             <TriangleAlert className="size-4 shrink-0 text-warning" aria-hidden="true" />
-            <span className="min-w-0 flex-1">Never in a recovery kit</span>
+            <span className="min-w-0 flex-1">{t("vault.neverInARecoveryKit")}</span>
             {canKit && (
                 <Button variant="outline" size="sm" onClick={downloadKit} disabled={kitting}>
                     {kitting ? <Loader2 className="animate-spin" /> : <Download />}
-                    Download kit
+                    {t("vault.downloadKit")}
                 </Button>
             )}
         </div>
@@ -135,16 +137,16 @@ export function KeyDeleteDialog({ keyRow, onClose, onDeleted, onRestored, canKit
         <TrashConfirmDialog
             onOpenChange={(open) => !open && onClose()}
             icon={Trash}
-            title={`Delete ${keyRow.name}?`}
-            note={backups === 0 ? "No backup in the listings needs it" : `${count(backups, "backup")} ${backups === 1 ? "needs" : "need"} this key`}
-            confirmLabel="Delete key"
+            title={t("common.deleteApiKeyConfirmDialogs", { name: keyRow.name })}
+            note={backups === 0 ? t("vault.noBackupInTheListingsNeeds") : t("vault.thisKey", { count: count(backups, "backup", undefined, t), inflection: backups === 1 ? "needs" : "need" })}
+            confirmLabel={t("common.deleteKey")}
             days={trash.days}
             canDeletePermanently={trash.canDeletePermanently}
-            restoreLine={backups > 0 ? `Restore it until ${until} and ${them} ${backups === 1 ? "opens" : "open"} again.` : undefined}
+            restoreLine={backups > 0 ? t("vault.restoreItUntilAndAgain", { until, them, inflection: backups === 1 ? "opens" : "open" }) : undefined}
             permanentLine={backups > 0
-                ? `For a key that leaked. It skips Recently deleted, and without a recovery kit ${them} can never be opened again, by DBackup neither.`
-                : "For a key that leaked. It skips Recently deleted."}
-            permanentNotice={`${keyRow.name} is gone at once. DBackup keeps no copy of it anywhere.`}
+                ? t("vault.forAKeyThatLeakedIt", { them })
+                : t("vault.forAKeyThatLeakedItKeyDeleteDialog")}
+            permanentNotice={t("common.isGoneAtOnceDBackupKeeps", { name: keyRow.name })}
             permanentChildren={backups > 0 && (
                 <>
                     {backupList}
@@ -154,7 +156,7 @@ export function KeyDeleteDialog({ keyRow, onClose, onDeleted, onRestored, canKit
             isPending={pending}
             onConfirm={(permanently) => void remove(permanently)}
         >
-            {backups === 0 && <DialogItemList items={[{ name: keyRow.name, detail: keyRow.keyId ? `Key ID ${keyRow.keyId}` : undefined, icon: LockKeyhole }]} />}
+            {backups === 0 && <DialogItemList items={[{ name: keyRow.name, detail: keyRow.keyId ? t("common.keyID", { keyId: keyRow.keyId }) : undefined, icon: LockKeyhole }]} />}
         </TrashConfirmDialog>
     );
 }

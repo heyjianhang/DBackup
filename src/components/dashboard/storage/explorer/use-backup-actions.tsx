@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -14,7 +15,8 @@ import { useTenantName, useTenantView } from "@/components/tenant/tenant-view";
 import { ConfirmDialog, DialogItemList } from "@/components/ui/confirm-dialog";
 import { keyOverrideBody, useEncryptionKeyRecovery } from "@/hooks/use-encryption-key-recovery";
 import { requestBulk } from "@/lib/bulk-request";
-import { emptyBulkResult, summarizeBulkResult, type BulkResult } from "@/lib/core/bulk";
+import { emptyBulkResult, type BulkResult } from "@/lib/core/bulk";
+import { bulkSummary } from "@/components/ui/bulk-messages";
 import { encodeUrlPayload } from "@/lib/url-payload";
 import type { BackupCopy, ExplorerDestination, ExplorerFile } from "@/services/storage/explorer-types";
 import type { BackupActionHandlers } from "./backup-actions";
@@ -68,6 +70,7 @@ export async function bulkAcross(action: "delete" | "lock" | "unlock", targets: 
  * it was opened from.
  */
 export function useBackupActions({ canDownload, canRestore, canDelete, canManageVault, destinations, onChanged, canViewHistory = false, copiesOf }: Options) {
+    const t = useTranslations();
     const router = useRouter();
     const keyRecovery = useEncryptionKeyRecovery();
     // In All tenants a backup is only read. A check writes a run, so it waits for the tenant of the backup.
@@ -108,16 +111,16 @@ export function useBackupActions({ canDownload, canRestore, canDelete, canManage
             }
             const payload = await response.json().catch(() => ({}));
             if (!response.ok || !payload?.data?.token) {
-                toast.error(payload?.error ?? "Download failed");
+                toast.error(payload?.error ?? t("common.downloadFailed"));
                 return;
             }
             const anchor = document.createElement("a");
             anchor.href = `${baseUrl}?token=${encodeURIComponent(payload.data.token)}`;
             anchor.click();
         } catch {
-            toast.error("Download failed");
+            toast.error(t("common.downloadFailed"));
         }
-    }, [keyRecovery]);
+    }, [keyRecovery, t]);
 
     const download = useCallback((target: BackupTarget, decrypt: boolean) => {
         if (!decrypt) {
@@ -131,21 +134,21 @@ export function useBackupActions({ canDownload, canRestore, canDelete, canManage
         try {
             const result = await lockBackup(target.destinationId, target.file.path);
             if (!result.success) {
-                toast.error(result.error || "The lock could not be changed");
+                toast.error(result.error || t("backups.theLockCouldNotBeChanged"));
                 return;
             }
-            toast.success(result.locked ? "Backup locked, retention leaves it alone" : "Backup unlocked");
+            toast.success(result.locked ? t("backups.backupLockedRetentionLeavesItAlone") : t("backups.backupUnlocked"));
             onChanged();
         } catch {
-            toast.error("The lock could not be changed");
+            toast.error(t("backups.theLockCouldNotBeChanged"));
         }
-    }, [onChanged]);
+    }, [onChanged, t]);
 
     /** Asks before deleting copies, one or many, at one destination or several. */
     const askDelete = useCallback((targets: BackupTarget[], title?: string) => {
         if (targets.length === 0) return;
-        setDeleting({ targets, title: title ?? (targets.length === 1 ? "Delete this backup?" : `Delete ${targets.length} backups?`) });
-    }, []);
+        setDeleting({ targets, title: title ?? (targets.length === 1 ? t("backups.deleteThisBackup") : t("backups.deleteBackups", { count: targets.length })) });
+    }, [t]);
 
     const confirmDelete = async () => {
         if (!deleting) return;
@@ -153,12 +156,12 @@ export function useBackupActions({ canDownload, canRestore, canDelete, canManage
         try {
             const result = await bulkAcross("delete", deleting.targets);
             const failure = result.failed[0];
-            if (failure) toast.error(result.succeeded.length > 0 ? `${summarizeBulkResult(result, DELETE_LABELS)}. ${failure.error}` : failure.error);
-            else toast.success(summarizeBulkResult(result, DELETE_LABELS));
+            if (failure) toast.error(result.succeeded.length > 0 ? `${bulkSummary(result, DELETE_LABELS, t)}. ${failure.error}` : failure.error);
+            else toast.success(bulkSummary(result, DELETE_LABELS, t));
             setDeleting(null);
             onChanged();
         } catch (error: unknown) {
-            toast.error(error instanceof Error ? error.message : "The backups could not be deleted");
+            toast.error(error instanceof Error ? error.message : t("backups.theBackupsCouldNotBeDeleted"));
         } finally {
             setDeletePending(false);
         }
@@ -170,7 +173,7 @@ export function useBackupActions({ canDownload, canRestore, canDelete, canManage
         const name = tenantName(tenantId);
         return {
             openInTenant: tenantId && name
-                ? { label: `Open in ${name}`, onSelect: () => openRecord(tenantId, backupHref(target.file.path), () => undefined) }
+                ? { label: t("common.openIn", { tenantNameOf: name }), onSelect: () => openRecord(tenantId, backupHref(target.file.path), () => undefined) }
                 : undefined,
             onRestore: canRestore ? (mode) => restore(target, mode) : undefined,
             onDownload: canDownload ? () => setDownloading(target) : undefined,
@@ -178,7 +181,7 @@ export function useBackupActions({ canDownload, canRestore, canDelete, canManage
             onToggleLock: canDelete ? () => void toggleLock(target) : undefined,
             onDelete: canDelete ? () => askDelete([target]) : undefined,
         };
-    }, [allTenants, destinations, tenantName, openRecord, canRestore, canDownload, canDelete, restore, toggleLock, askDelete]);
+    }, [allTenants, destinations, tenantName, openRecord, canRestore, canDownload, canDelete, restore, toggleLock, askDelete, t]);
 
     const deleteCount = deleting?.targets.length ?? 0;
     const dialogs = (
@@ -187,11 +190,11 @@ export function useBackupActions({ canDownload, canRestore, canDelete, canManage
                 open={deleting !== null}
                 onOpenChange={(open) => !open && setDeleting(null)}
                 title={deleting?.title ?? ""}
-                note="Cannot be undone"
-                description="This removes the archives and their metadata from the storage."
+                note={t("restore.undo")}
+                description={t("backups.thisRemovesTheArchivesAndTheir")}
                 icon={Trash2}
                 destructive
-                confirmLabel={deleteCount === 1 ? "Delete backup" : `Delete ${deleteCount} backups`}
+                confirmLabel={deleteCount === 1 ? t("backups.deleteBackupUseBackupActions") : t("backups.deleteBackupsUseBackupActions", { deleteCount })}
                 isPending={deletePending}
                 onConfirm={() => void confirmDelete()}
             >

@@ -1,5 +1,7 @@
 "use client"
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -28,11 +30,11 @@ const log = logger.child({ component: "LoginForm" })
  */
 export const SKIP_SSO_AUTO_REDIRECT_KEY = "dbackup.skipSsoAutoRedirect"
 
-const schema = z.object({
-    email: z.string().trim().email("Enter an email address."),
+const localizedSchema = localized((t) => z.object({
+    email: z.string().trim().email(t("auth.enterAnEmailAddress")),
     // Only that one is there, the length was checked when the password was set.
-    password: z.string().min(1, "Enter your password."),
-})
+    password: z.string().min(1, t("auth.enterYourPassword")),
+}))
 
 /** A passkey prompt the person closed is no failure worth a note. */
 const CANCELLED = /not allowed|timed out|cancel/i
@@ -58,6 +60,7 @@ interface LoginFormProps {
 
 /** While OIDC_AUTO_REDIRECT goes to a provider, with a way out in case it does not answer. */
 function RedirectStep({ provider }: { provider: LoginProvider }) {
+    const t = useTranslations();
     return (
         <div className="w-full max-w-sm text-center">
             <div className="flex justify-center">
@@ -65,7 +68,7 @@ function RedirectStep({ provider }: { provider: LoginProvider }) {
             </div>
             <p role="status" className="mt-5 flex items-center justify-center gap-2 text-lg font-semibold">
                 <Loader2 className="size-4.5 animate-spin text-muted-foreground" aria-hidden="true" />
-                Taking you to {provider.name}
+                {t("auth.takingYouTo")} {provider.name}
             </p>
             {provider.host && <p className="mt-1 text-sm text-muted-foreground">{provider.host}</p>}
             <Button
@@ -78,7 +81,7 @@ function RedirectStep({ provider }: { provider: LoginProvider }) {
                     window.location.reload()
                 }}
             >
-                Sign in another way
+                {t("auth.signInAnotherWay")}
             </Button>
         </div>
     )
@@ -92,6 +95,7 @@ function RedirectStep({ provider }: { provider: LoginProvider }) {
  * passwords are off.
  */
 export function LoginForm({ instance, providers, domainRouting = false, emailLogin, passkeyLogin, autoRedirectProviderId, errorCode, next: nextPage = null }: LoginFormProps) {
+    const t = useTranslations();
     const router = useRouter()
     const [target, setTarget] = useState(nextPage ?? AFTER_SIGN_IN)
     const [step, setStep] = useState<"sign-in" | "password" | "factor">("sign-in")
@@ -100,7 +104,7 @@ export function LoginForm({ instance, providers, domainRouting = false, emailLog
     // What better-auth names after the password: totp with an authenticator app, nothing when a
     // passkey is the second factor. Null when it named none, so the step offers both.
     const [factors, setFactors] = useState<string[] | null>(null)
-    const [problem, setProblem] = useState<LoginProblem | null>(errorCode ? ssoProblem(errorCode) : null)
+    const [problem, setProblem] = useState<LoginProblem | null>(errorCode ? ssoProblem(errorCode, t) : null)
     const autoProvider = autoRedirectProviderId ? providers.find((provider) => provider.providerId === autoRedirectProviderId) : undefined
     // Derived from props only, so server and client agree and the form never flashes before the
     // redirect. The effect clears it if it stays, or if the redirect fails.
@@ -108,7 +112,7 @@ export function LoginForm({ instance, providers, domainRouting = false, emailLog
     const fired = useRef(false)
     const emailField = emailLogin || domainRouting
     const twoStep = emailField && (domainRouting || providers.some((provider) => provider.domain))
-    const form = useForm<LoginValues>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } })
+    const form = useForm<LoginValues>({ resolver: zodResolver(localizedSchema(t)), defaultValues: { email: "", password: "" } })
     const email = useWatch({ control: form.control, name: "email" })
     const { claimed, resolve } = useDomainProvider(email ?? "", providers, domainRouting)
 
@@ -116,7 +120,7 @@ export function LoginForm({ instance, providers, domainRouting = false, emailLog
     const sso = useCallback(async (provider: Pick<DomainProvider, "providerId" | "name" | "allowProvisioning">, loginHint?: string): Promise<boolean> => {
         setLoading(true)
         setProblem(null)
-        const failed = (text?: string) => setProblem({ title: `${provider.name} did not answer`, text: text || "Try again, or sign in another way." })
+        const failed = (text?: string) => setProblem({ title: t("common.didNotAnswer", { name: provider.name }), text: text || t("auth.tryAgainOrSignInAnother") })
         rememberSsoNext(target === AFTER_SIGN_IN ? null : target)
         try {
             // sso-guard.ts checks the wish to create an account against the saved provider. The
@@ -141,7 +145,7 @@ export function LoginForm({ instance, providers, domainRouting = false, emailLog
         } finally {
             setLoading(false)
         }
-    }, [target])
+    }, [target, t])
 
     // A provider that refused comes back with its error alone, the tab kept the page it was for.
     useEffect(() => {
@@ -175,7 +179,7 @@ export function LoginForm({ instance, providers, domainRouting = false, emailLog
         setPasskeyBusy(true)
         setProblem(null)
         const failed = (message?: string) => {
-            if (!message || !CANCELLED.test(message)) setProblem({ title: "The passkey did not sign you in", text: message || "Try again, or use your password." })
+            if (!message || !CANCELLED.test(message)) setProblem({ title: t("auth.thePasskeyDidNotSignYou"), text: message || t("auth.tryAgainOrUseYourPassword") })
         }
         try {
             const result = await signIn.passkey({ fetchOptions: { onSuccess: () => router.push(target) } })
@@ -198,7 +202,7 @@ export function LoginForm({ instance, providers, domainRouting = false, emailLog
             return
         }
         if (!emailLogin) {
-            form.setError("email", { message: "No sign-in provider takes this email. Sign in another way." }, { shouldFocus: true })
+            form.setError("email", { message: t("auth.noSignInProviderTakesThis") }, { shouldFocus: true })
             return
         }
         form.clearErrors("password")
@@ -231,14 +235,14 @@ export function LoginForm({ instance, providers, domainRouting = false, emailLog
                             setStep("factor")
                             return
                         }
-                        form.setError("password", { message: signInError(context.error) }, { shouldFocus: true })
+                        form.setError("password", { message: signInError(context.error, t) }, { shouldFocus: true })
                     },
                 },
             })
         } catch (error: unknown) {
             log.error("Login submit failed", {}, wrapError(error))
             setLoading(false)
-            form.setError("password", { message: "The sign-in failed. Try again." })
+            form.setError("password", { message: t("auth.theSignInFailedTryAgain") })
         }
     })
 

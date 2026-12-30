@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { Table } from "@tanstack/react-table";
 
@@ -38,6 +39,7 @@ export function DataTableToolbar<TData>({
     toolbarStart,
     columnSettings,
 }: DataTableToolbarProps<TData>) {
+    const t = useTranslations();
     const isFiltered = table.getState().columnFilters.length > 0;
     const facetedFilters = filterableColumns.map((column) =>
         table.getColumn(column.id as string) ? (
@@ -62,8 +64,8 @@ export function DataTableToolbar<TData>({
             <div className="relative w-full sm:w-auto">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input
-                    placeholder={searchPlaceholder ?? "Search..."}
-                    aria-label={searchPlaceholder ?? "Search"}
+                    placeholder={searchPlaceholder ?? t("common.searchDataTableToolbar")}
+                    aria-label={searchPlaceholder ?? t("common.searchGlobalSearch")}
                     value={(table.getColumn(searchKey)?.getFilterValue() as string) ?? ""}
                     onChange={(event) => table.getColumn(searchKey)?.setFilterValue(event.target.value)}
                     className="h-9 w-full pl-8 sm:h-8 sm:w-60"
@@ -73,7 +75,7 @@ export function DataTableToolbar<TData>({
             {/* Beside the filters it clears, the search included. Extra controls keep their own reset. */}
             {isFiltered && (
                 <Button variant="ghost" size="sm" onClick={() => table.resetColumnFilters()} className="h-8 px-2">
-                    Reset
+                    {t("common.reset")}
                     <X />
                 </Button>
             )}
@@ -81,7 +83,7 @@ export function DataTableToolbar<TData>({
             {/* On a phone it follows the filters at the left edge, pushed to the right only once the row has room. */}
             <div className="flex items-center gap-1 sm:ml-auto">
                 {columnSettings}
-                {onRefresh && <RefreshButton onRefresh={onRefresh} busy={isLoading} label="Refresh" size="sm" className="size-8 p-0 text-muted-foreground" />}
+                {onRefresh && <RefreshButton onRefresh={onRefresh} busy={isLoading} label={t("common.refresh")} size="sm" className="size-8 p-0 text-muted-foreground" />}
             </div>
         </div>
     );

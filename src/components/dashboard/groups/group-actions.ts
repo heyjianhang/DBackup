@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { Copy, Pencil, Trash } from "lucide-react";
 import type { BackupActionGroup } from "@/components/dashboard/storage/explorer/backup-actions";
 import type { GroupRow } from "@/services/user/groups-types";
@@ -20,24 +21,25 @@ export interface GroupActionHandlers {
  * out, and neither the group with every permission nor the group of the viewer is edited or deleted. The
  * panel shows Edit and Duplicate as buttons of their own, so `inPanel` leaves them out.
  */
-export function groupActions(group: GroupRow, handlers: GroupActionHandlers, inPanel = false, platformName = "the platform"): BackupActionGroup[] {
+export function groupActions(group: GroupRow, handlers: GroupActionHandlers, inPanel = false, name?: string, t = english): BackupActionGroup[] {
+    const platformName = name ?? t("common.thePlatform");
     const { onEdit, onDuplicate, onDelete } = handlers;
     // A group the platform gives shows Edit and Delete, off, with who does them.
     const platform = group.fromPlatform && !group.superAdmin;
     const manage = inPanel
         ? []
         : [
-              ...(onEdit && isEditable(group) ? [{ id: "edit", label: "Edit", icon: Pencil, onSelect: () => onEdit(group), tone: "edit" as const }] : []),
-              ...(onEdit && platform ? [{ id: "edit", label: "Edit", icon: Pencil, onSelect: () => undefined, disabled: true, note: `${platformName} changes it`, tone: "edit" as const }] : []),
-              ...(onDuplicate ? [{ id: "duplicate", label: "Duplicate", icon: Copy, onSelect: () => onDuplicate(group), tone: "create" as const }] : []),
+              ...(onEdit && isEditable(group) ? [{ id: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => onEdit(group), tone: "edit" as const }] : []),
+              ...(onEdit && platform ? [{ id: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => undefined, disabled: true, note: t("groups.changesIt", { platformName }), tone: "edit" as const }] : []),
+              ...(onDuplicate ? [{ id: "duplicate", label: t("common.duplicate"), icon: Copy, onSelect: () => onDuplicate(group), tone: "create" as const }] : []),
           ];
     const remove = onDelete && isEditable(group)
-        ? [{ id: "delete", label: "Delete", icon: Trash, onSelect: () => onDelete(group), tone: "destructive" as const }]
+        ? [{ id: "delete", label: t("common.delete"), icon: Trash, onSelect: () => onDelete(group), tone: "destructive" as const }]
         : onDelete && platform
-          ? [{ id: "delete", label: "Delete", icon: Trash, onSelect: () => undefined, disabled: true, note: `Only ${platformName} takes it away`, tone: "destructive" as const }]
+          ? [{ id: "delete", label: t("common.delete"), icon: Trash, onSelect: () => undefined, disabled: true, note: t("groups.onlyTakesItAway", { platformName }), tone: "destructive" as const }]
           : [];
     return [
-        ...(manage.length > 0 ? [{ label: "Manage", actions: manage }] : []),
+        ...(manage.length > 0 ? [{ label: t("common.manage"), actions: manage }] : []),
         ...(remove.length > 0 ? [{ actions: remove }] : []),
     ];
 }

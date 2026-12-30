@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useFormContext, type FieldError, type UseFieldArrayReturn } from "react-hook-form";
 import { Info, Plus, X } from "lucide-react";
 import { RetentionPolicyPicker } from "@/components/templates/retention-policy-picker";
@@ -21,16 +22,18 @@ export type DestinationArray = UseFieldArrayReturn<JobFormValues, "destinations"
 
 /** Adds a destination, for the head of the part. A row can also add a new connection, so it never runs out. */
 export function AddDestinationButton({ array }: { array: DestinationArray }) {
+    const t = useTranslations();
     return (
         <Button type="button" variant="outline" size="sm" onClick={() => array.append(emptyDestination())}>
             <Plus />
-            Add destination
+            {t("jobs.addDestination")}
         </Button>
     );
 }
 
 /** Where the backups go, in upload order, each with what it keeps. */
 export function DestinationsPart({ options, array }: { options: AdapterOption[]; array: DestinationArray }) {
+    const t = useTranslations();
     const form = useFormContext<JobFormValues>();
     const { fields, remove } = array;
     const rows = form.watch("destinations");
@@ -57,8 +60,8 @@ export function DestinationsPart({ options, array }: { options: AdapterOption[];
                                             value={picker.value}
                                             onChange={picker.onChange}
                                             taken={taken}
-                                            placeholder="Pick a destination"
-                                            aria-label={`Destination ${index + 1}`}
+                                            placeholder={t("common.pickADestination")}
+                                            aria-label={t("jobs.destination", { value: index + 1 })}
                                         />
                                     </FormControl>
                                     <FormMessage />
@@ -70,8 +73,8 @@ export function DestinationsPart({ options, array }: { options: AdapterOption[];
                                 value={rows[index]?.retentionPolicyId ?? null}
                                 onChange={(id) => form.setValue(`destinations.${index}.retentionPolicyId`, id ?? undefined, { shouldDirty: true })}
                                 allowDefault
-                                placeholder="No policy, keeps all"
-                                aria-label={`Retention of destination ${index + 1}`}
+                                placeholder={t("common.noPolicyKeepsAll")}
+                                aria-label={t("jobs.retentionOfDestination", { value: index + 1 })}
                             />
                         </div>
                         <Button
@@ -80,7 +83,7 @@ export function DestinationsPart({ options, array }: { options: AdapterOption[];
                             className="size-9 shrink-0 p-0 text-muted-foreground hover:text-destructive"
                             disabled={fields.length === 1}
                             onClick={() => remove(index)}
-                            aria-label={`Remove destination ${index + 1}`}
+                            aria-label={t("jobs.removeDestination", { value: index + 1 })}
                         >
                             <X />
                         </Button>
@@ -92,13 +95,12 @@ export function DestinationsPart({ options, array }: { options: AdapterOption[];
             <ul className="grid gap-2.5 text-sm text-muted-foreground">
                 <li className="flex gap-3">
                     <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                    When one destination fails, the others still get their copy and the run ends as Partial.
+                    {t("jobs.whenOneDestinationFailsTheOthers")}
                 </li>
                 {incremental && (
                     <li className="flex gap-3">
                         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                        The job is incremental, so a chain is only deleted once its newest backup expires. A destination holds more backups than
-                        its policy alone would keep for a while, the retention log names them.
+                        {t("jobs.theJobIsIncrementalSoA")}
                     </li>
                 )}
             </ul>

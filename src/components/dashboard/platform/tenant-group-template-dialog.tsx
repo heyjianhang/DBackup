@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useEffect, useMemo, useState } from "react";
 import { Globe, Loader2, Lock, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -29,7 +31,7 @@ import { TenantGroupTemplateStart } from "./tenant-group-template-start";
 
 const log = logger.child({ component: "tenant-group-template-dialog" });
 
-const BEYOND = "Read only, this group may do more than you may";
+const localizedBeyond = localized((t) => t("platform.readOnlyThisGroupMayDo"));
 
 interface TenantGroupTemplateDialogProps {
     open: boolean;
@@ -89,8 +91,9 @@ interface EditorFormProps extends TenantGroupTemplateDialogProps {
 }
 
 function EditorForm({ template, start, groups, editor, taken, canManage, onOpenChange, onBack, onDelete, onSaved, onSavingChange }: EditorFormProps) {
+    const t = useTranslations();
     const actor = useMemo(() => actorOf(editor.viewer), [editor]);
-    const initial = useMemo(() => draftOf(template, start, actor, taken), [template, start, actor, taken]);
+    const initial = useMemo(() => draftOf(template, start, actor, taken, t), [template, start, actor, taken, t]);
     const readOnly = !canManage || (template !== null && platformGroupRefusal(actor, templateShape({ ...template, tenantIds: template.groups.map((group) => group.tenantId) })) !== null);
     const tone: Tone = readOnly ? "neutral" : template ? "edit" : "create";
     const [name, setName] = useState(initial.name);
@@ -123,17 +126,17 @@ function EditorForm({ template, start, groups, editor, taken, canManage, onOpenC
         try {
             const result = await saveTenantGroupTemplate(template?.id ?? null, values(), plan as TenantGroupPlan);
             if (!result.success) {
-                toast.error(result.error || "The group could not be saved.");
+                toast.error(result.error || t("common.theGroupCouldNotBeSaved"));
                 return;
             }
             const left = result.data.report.leftOut.length;
-            toast.success(template ? `${values().name} saved` : `${values().name} created`, left > 0 ? { description: `${left} ${left === 1 ? "tenant was" : "tenants were"} left out, they keep their own.` } : undefined);
+            toast.success(template ? t("common.saved", { trimmed: values().name }) : t("common.created", { trimmed: values().name }), left > 0 ? { description: t("platform.leftOutTheyKeepTheirOwn", { left, detail: left === 1 ? t("platform.tenantWas") : t("platform.tenantsWere") }) } : undefined);
             setAsking(null);
             onSaved();
             onOpenChange(false);
         } catch (error: unknown) {
             log.warn("Saving a group for tenants failed", { templateId: template?.id }, wrapError(error));
-            toast.error("The group could not be saved.");
+            toast.error(t("common.theGroupCouldNotBeSaved"));
         } finally {
             busy(false);
         }
@@ -143,16 +146,16 @@ function EditorForm({ template, start, groups, editor, taken, canManage, onOpenC
         event.preventDefault();
         if (readOnly) return onOpenChange(false);
         const trimmed = name.trim();
-        if (!trimmed) return setProblem("Give the group a name.");
-        if (trimmed.toLowerCase() === "admin") return setProblem("Admin is the group with every permission in each tenant.");
-        if (taken.some((entry) => entry.toLowerCase() === trimmed.toLowerCase())) return setProblem("A group for tenants by this name exists already.");
+        if (!trimmed) return setProblem(t("common.giveTheGroupAName"));
+        if (trimmed.toLowerCase() === "admin") return setProblem(t("platform.adminIsTheGroupWithEvery"));
+        if (taken.some((entry) => entry.toLowerCase() === trimmed.toLowerCase())) return setProblem(t("platform.aGroupForTenantsByThis"));
         if (unchanged) return onOpenChange(false);
 
         busy(true);
         try {
             const result = await previewTenantGroupTemplate(template?.id ?? null, values());
             if (!result.success) {
-                toast.error(result.error || "The group could not be checked.");
+                toast.error(result.error || t("platform.theGroupCouldNotBeChecked"));
                 busy(false);
                 return;
             }
@@ -162,23 +165,23 @@ function EditorForm({ template, start, groups, editor, taken, canManage, onOpenC
             else await save({});
         } catch (error: unknown) {
             log.warn("Checking a group for tenants failed", { templateId: template?.id }, wrapError(error));
-            toast.error("The group could not be checked.");
+            toast.error(t("platform.theGroupCouldNotBeChecked"));
             busy(false);
         }
     };
 
     const note = readOnly
-        ? (canManage ? "Read only, it may do more than you may" : "Read only")
+        ? (canManage ? t("platform.readOnlyItMayDoMoreTenantGroupTemplateDialog") : t("common.readOnly"))
         : template
-          ? `A change counts at once in ${template.groups.length === 1 ? "its tenant" : `its ${template.groups.length} tenants`}`
-          : `Starts as ${startName(start)}, one group in every tenant it reaches${initial.trimmed ? ", without what you may not give" : ""}`;
+          ? t("platform.aChangeCountsAtOnceIn", { detail: template.groups.length === 1 ? t("common.itsTenant") : t("platform.itsTenants", { count: template.groups.length }) })
+          : t("platform.startsAsOneGroupInEvery", { startName: startName(start, t), detail: initial.trimmed ? t("common.withoutWhatYouMayNotGive") : "" });
     const summary = template
-        ? (changed.size === 0 && name.trim() === template.name ? "No changes yet" : `Changed: ${[
-            ...(name.trim() !== template.name ? ["the name"] : []),
+        ? (changed.size === 0 && name.trim() === template.name ? t("common.noChangesYet") : t("common.changedPlatformGroupForm", { value: [
+            ...(name.trim() !== template.name ? [t("common.theName")] : []),
             ...areaChanges(new Set(initial.held), held, TENANT_GROUP_AREAS).map((change) => describeChange(change, new Set(initial.held), held)),
-            ...(changed.has(WHERE) ? ["Where"] : []),
-        ].join(", ")}`)
-        : `${TENANT_GROUP_AREAS.filter((area) => area.permissions.some((permission) => held.has(permission.id))).length} areas in ${reached} ${reached === 1 ? "tenant" : "tenants"}`;
+            ...(changed.has(WHERE) ? [t("platform.where")] : []),
+        ].join(", ") }))
+        : t("platform.areasIn", { count: TENANT_GROUP_AREAS.filter((area) => area.permissions.some((permission) => held.has(permission.id))).length, reached, value: t.unit(reached, "tenant", "tenants") });
 
     return (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -187,11 +190,11 @@ function EditorForm({ template, start, groups, editor, taken, canManage, onOpenC
                 icon={readOnly ? Globe : template ? Pencil : Plus}
                 action={onBack && (
                     <DialogBackButton onClick={onBack} disabled={saving}>
-                        Change start
+                        {t("common.changeStart")}
                     </DialogBackButton>
                 )}
             >
-                <DialogTitle className="truncate text-base">{readOnly ? template?.name : template ? `Edit ${template.name}` : "New group for tenants"}</DialogTitle>
+                <DialogTitle className="truncate text-base">{readOnly ? template?.name : template ? t("common.editConnectionForm", { noun: template.name }) : t("platform.newGroupForTenants")}</DialogTitle>
                 <DialogDescription className={dialogNoteClass(tone)}>{note}</DialogDescription>
             </DialogHead>
 
@@ -205,7 +208,7 @@ function EditorForm({ template, start, groups, editor, taken, canManage, onOpenC
                                 setProblem(null);
                             }}
                             error={problem}
-                            placeholder="Like Client"
+                            placeholder={t("platform.likeClient")}
                         />
                     )}
                     name={name}
@@ -220,12 +223,12 @@ function EditorForm({ template, start, groups, editor, taken, canManage, onOpenC
                     aside={(tenantId) => (own.has(tenantId) && !linked.has(tenantId) ? (
                         <span className="flex shrink-0 items-center gap-1 rounded-sm bg-warning/10 px-1.5 py-0.5 text-xs font-medium text-warning">
                             <TriangleAlert className="size-3" aria-hidden="true" />
-                            Has a {name.trim()} of its own
+                            {t("platform.hasA")} {name.trim()} {t("platform.ofItsOwn")}
                         </span>
                     ) : null)}
                     changed={template && !readOnly ? changed : undefined}
                     members={members}
-                    readOnly={readOnly ? BEYOND : undefined}
+                    readOnly={readOnly ? localizedBeyond(t) : undefined}
                 />
             </div>
 
@@ -233,22 +236,22 @@ function EditorForm({ template, start, groups, editor, taken, canManage, onOpenC
                 {template && onDelete && !readOnly && (
                     <Button type="button" variant="ghost-destructive" onClick={() => onDelete(template)} disabled={saving}>
                         <Trash2 />
-                        Delete
+                        {t("common.delete")}
                     </Button>
                 )}
                 <span className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground sm:mr-auto" title={summary}>
                     {readOnly && <Lock className="size-3.5 shrink-0" aria-hidden="true" />}
-                    {readOnly ? "Read only" : template ? summary : `Step 2 of 2 · ${summary}`}
+                    {readOnly ? t("common.readOnly") : template ? summary : t("common.step2Of2", { summary })}
                 </span>
                 <div className="flex shrink-0 items-center justify-end gap-2">
                     {readOnly ? (
-                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t("common.close")}</Button>
                     ) : (
                         <>
-                            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
+                            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>{t("common.cancel")}</Button>
                             <Button type="submit" disabled={saving || unchanged}>
                                 {saving ? <Loader2 className="animate-spin" /> : !template && <Plus />}
-                                {template ? "Save changes" : "Create group"}
+                                {template ? t("jobs.save") : t("common.createGroup")}
                             </Button>
                         </>
                     )}
@@ -259,7 +262,7 @@ function EditorForm({ template, start, groups, editor, taken, canManage, onOpenC
                 <TenantGroupReachDialog
                     name={name.trim()}
                     preview={asking}
-                    confirmLabel={template ? "Save changes" : "Create group"}
+                    confirmLabel={template ? t("jobs.save") : t("common.createGroup")}
                     pending={saving}
                     onBack={() => setAsking(null)}
                     onConfirm={(plan) => void save(plan)}
@@ -271,9 +274,10 @@ function EditorForm({ template, start, groups, editor, taken, canManage, onOpenC
 
 /** The name of a group shown read only, with a lock in the field. */
 function ReadOnlyName({ value }: { value: string }) {
+    const t = useTranslations();
     return (
         <div className="space-y-2">
-            <Label htmlFor="tenant-group-template-name">Name</Label>
+            <Label htmlFor="tenant-group-template-name">{t("common.name")}</Label>
             <div className="relative">
                 <Input id="tenant-group-template-name" value={value} readOnly className="pr-8" />
                 <Lock className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

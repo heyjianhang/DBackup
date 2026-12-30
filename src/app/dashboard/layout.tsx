@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import { Fragment, Suspense } from "react"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { PermissionsProvider } from "@/components/permissions/permissions-context"
@@ -34,6 +35,7 @@ export default async function DashboardLayout({
 }: {
     children: React.ReactNode
 }) {
+    const t = await getTranslations();
     const requestHeaders = await headers();
     let session = null;
     try {
@@ -97,7 +99,7 @@ export default async function DashboardLayout({
             : false,
     };
     // The group in the tenant and the platform group, like "Viewer + Support", or Platform admin.
-    const groupName = [viewer?.role?.name, viewer?.platformGroup?.name].filter(Boolean).join(" + ") || (viewer?.isPlatformAdmin ? "Platform admin" : undefined);
+    const groupName = [viewer?.role?.name, viewer?.platformGroup?.name].filter(Boolean).join(" + ") || (viewer?.isPlatformAdmin ? t("common.platformAdmin") : undefined);
 
     return (
         <>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { LEVEL_LABELS, LEVELS, levelsOf, type AreaLevel, type Level, type PermissionArea } from "@/lib/auth/permission-areas";
 import { cn } from "@/lib/utils";
 
@@ -19,9 +20,10 @@ interface LevelPickerProps {
  * tone of the dialog, and none is picked while the permissions match no level.
  */
 export function LevelPicker({ area, value, onChange, disabled = false, blocked, className }: LevelPickerProps) {
+    const t = useTranslations();
     const offered = levelsOf(area);
     return (
-        <div role="radiogroup" aria-label={`Level of ${area.label}`} className={cn("inline-flex shrink-0 rounded-lg bg-muted p-0.5", className)}>
+        <div role="radiogroup" aria-label={t("permissions.levelOf", { label: area.label })} className={cn("inline-flex shrink-0 rounded-lg bg-muted p-0.5", className)}>
             {LEVELS.map((level) => {
                 const available = offered.includes(level);
                 const reason = available && level !== "none" ? blocked?.(level) ?? null : null;
@@ -32,7 +34,7 @@ export function LevelPicker({ area, value, onChange, disabled = false, blocked, 
                         type="button"
                         role="radio"
                         aria-checked={on}
-                        aria-label={available ? LEVEL_LABELS[level] : `${LEVEL_LABELS[level]}, which ${area.label} does not have`}
+                        aria-label={available ? LEVEL_LABELS[level] : t("permissions.whichDoesNotHave", { value: LEVEL_LABELS[level], label: area.label })}
                         title={reason ?? undefined}
                         disabled={disabled || !available || reason !== null}
                         onClick={() => onChange(level)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
 
@@ -50,16 +51,17 @@ function useRestartWait(): RestartState {
 
 /** Stands in for a restore while DBackup restarts, and opens the sign-in page once it is back. */
 export function RestartWait() {
+    const t = useTranslations();
     const state = useRestartWait();
     const stuck = state === "stuck";
     return (
         <div className="flex flex-col items-center gap-3 px-5 py-10 text-center" role="status" aria-live="polite">
             {stuck ? <AlertTriangle className="size-6 text-warning" aria-hidden="true" /> : <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden="true" />}
-            <p className="font-semibold">{stuck ? "DBackup did not come back by itself" : "DBackup restarts with the restored database"}</p>
+            <p className="font-semibold">{stuck ? t("configrestore.dBackupDidNotComeBackBy") : t("configrestore.dBackupRestartsWithTheRestoredDatabase")}</p>
             <p className="max-w-sm text-sm text-muted-foreground">
                 {stuck
-                    ? "Start its container again, the restore waits for that. Without a restart policy like always, Docker leaves it stopped."
-                    : "This takes about a minute. The sign-in page opens by itself, sign in there with an account of the backup."}
+                    ? t("configrestore.startItsContainerAgainTheRestore")
+                    : t("configrestore.thisTakesAboutAMinuteThe")}
             </p>
         </div>
     );

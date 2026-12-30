@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useId, useRef, useState } from "react";
 import { ArchiveRestore, Loader2 } from "lucide-react";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
@@ -12,11 +14,11 @@ import { cn } from "@/lib/utils";
 import type { TrashRow } from "@/services/trash/trash-types";
 
 /** What a restore under another name still brings back, per kind that has more than its name. */
-const COMES_BACK: Partial<Record<TrashRow["kind"], string>> = {
-    encryptionKey: "It comes back with its own key, so the backups it encrypted open again.",
-    user: "It comes back with its password, second factor, passkeys and API keys, under the email you give it.",
-    job: "It comes back with its destinations and runs, paused when its encryption key is gone.",
-};
+const localizedComesBack = localized<Partial<Record<TrashRow["kind"], string>>>((t) => ({
+    encryptionKey: t("settings.itComesBackWithItsOwn"),
+    user: t("settings.itComesBackWithItsPassword"),
+    job: t("settings.itComesBackWithItsDestinations"),
+}));
 
 interface RestoreAsDialogProps {
     row: TrashRow;
@@ -31,6 +33,7 @@ interface RestoreAsDialogProps {
  * person picks. It starts with the old name and "(restored)" selected, so Enter restores at once.
  */
 export function RestoreAsDialog({ row, reason, onRestore, onClose }: RestoreAsDialogProps) {
+    const t = useTranslations();
     const isUser = row.kind === "user";
     const [name, setName] = useState(isUser ? "" : `${row.name} (restored)`);
     const [error, setError] = useState<string | null>(null);
@@ -63,16 +66,16 @@ export function RestoreAsDialog({ row, reason, onRestore, onClose }: RestoreAsDi
             >
                 <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
                     <DialogHead tone="create" icon={ArchiveRestore}>
-                        <DialogTitle className="truncate text-base">Restore {row.name}</DialogTitle>
+                        <DialogTitle className="truncate text-base">{t("trash.restore")} {row.name}</DialogTitle>
                         <DialogDescription className={cn(dialogNoteClass("create"), "truncate")}>
-                            Deleted <RelativeTime date={row.deletedAt} />{row.deletedByName ? ` by ${row.deletedByName}` : ""}
+                            {t("settings.deleted")} <RelativeTime date={row.deletedAt} />{row.deletedByName ? t("common.byApiKeyDetails", { by: row.deletedByName }) : ""}
                         </DialogDescription>
                     </DialogHead>
 
                     <div className="space-y-4 p-5">
-                        {COMES_BACK[row.kind] && <p className="text-sm text-muted-foreground">{COMES_BACK[row.kind]}</p>}
+                        {localizedComesBack(t)[row.kind] && <p className="text-sm text-muted-foreground">{localizedComesBack(t)[row.kind]}</p>}
                         <div className="space-y-2">
-                            <Label htmlFor={nameId}>{isUser ? "Restore it with the email" : "Restore it as"}</Label>
+                            <Label htmlFor={nameId}>{isUser ? t("settings.restoreItWithTheEmail") : t("settings.restoreItAs")}</Label>
                             <Input
                                 ref={field}
                                 id={nameId}
@@ -96,11 +99,11 @@ export function RestoreAsDialog({ row, reason, onRestore, onClose }: RestoreAsDi
 
                     <div className={cn(DIALOG_FOOTER, "flex items-center justify-end gap-2")}>
                         <DialogClose asChild>
-                            <Button type="button" variant="outline" disabled={pending}>Cancel</Button>
+                            <Button type="button" variant="outline" disabled={pending}>{t("common.cancel")}</Button>
                         </DialogClose>
                         <Button type="submit" disabled={pending || !trimmed}>
                             {pending ? <Loader2 className="animate-spin" /> : <ArchiveRestore />}
-                            Restore
+                            {t("trash.restore")}
                         </Button>
                     </div>
                 </form>

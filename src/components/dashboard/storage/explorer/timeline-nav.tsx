@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,9 @@ interface TimelineNavProps {
  * calendar to jump to a day, and on. At today the arrow on the right adds the next days instead,
  * and Today comes back from the past.
  */
-export function TimelineNav({ days, today, last, ahead, ready, pickedDay, problems, problemLabel = "A failed check or a missed run", future = true, onToday, onBack, onForward, onJump }: TimelineNavProps) {
+export function TimelineNav({ days, today, last, ahead, ready, pickedDay, problems, problemLabel: problemLabelProp, future = true, onToday, onBack, onForward, onJump }: TimelineNavProps) {
+    const t = useTranslations();
+    const problemLabel = problemLabelProp ?? t("backups.aFailedCheckOrAMissed");
     const format = useTimelineFormat();
     const [open, setOpen] = useState(false);
     // The day picked in the calendar, jumped to once it closed, so what the jump opens keeps the focus.
@@ -57,14 +60,14 @@ export function TimelineNav({ days, today, last, ahead, ready, pickedDay, proble
     return (
         <div className="ml-auto flex items-center gap-2">
             {!ahead && last < today && (
-                <Button variant="outline" size="sm" className="h-8" onClick={onToday}>Today</Button>
+                <Button variant="outline" size="sm" className="h-8" onClick={onToday}>{t("common.todayAssignmentTimeline")}</Button>
             )}
-            <Button variant="outline" size="icon" className="size-8" aria-label="Earlier days" onClick={onBack} disabled={!ready}>
+            <Button variant="outline" size="icon" className="size-8" aria-label={t("backups.earlierDays")} onClick={onBack} disabled={!ready}>
                 <ChevronLeft />
             </Button>
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8 gap-2" disabled={!ready} aria-label="Jump to a day">
+                    <Button variant="outline" size="sm" className="h-8 gap-2" disabled={!ready} aria-label={t("backups.jumpToADay")}>
                         <CalendarDays className="text-muted-foreground" />
                         <span className="tabular-nums">{ready ? `${format.short(days[0])} - ${format.short(days[days.length - 1])}` : ""}</span>
                         <ChevronDown className="opacity-50" />
@@ -99,24 +102,24 @@ export function TimelineNav({ days, today, last, ahead, ready, pickedDay, proble
                     <div className="flex items-center gap-2 border-t bg-page/60 px-3 py-2 text-xs text-muted-foreground">
                         <span className="size-1.5 shrink-0 rounded-full bg-destructive" aria-hidden="true" />
                         {problemLabel}
-                        <span className="ml-auto pl-3">The tint is the view</span>
+                        <span className="ml-auto pl-3">{t("backups.theTintIsTheView")}</span>
                     </div>
                 </PopoverContent>
             </Popover>
             {atToday && future ? (
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <Button variant="outline" size="icon" className="size-8" aria-label={`Show the next ${AHEAD} days`} onClick={onForward} disabled={!ready}>
+                        <Button variant="outline" size="icon" className="size-8" aria-label={t("backups.showTheNextDays", { AHEAD })} onClick={onForward} disabled={!ready}>
                             <ChevronRight />
                         </Button>
                     </TooltipTrigger>
                     <TooltipContent className="max-w-60">
-                        <p className="font-medium">Show the next {AHEAD} days</p>
-                        <p className="mt-0.5 text-muted-foreground">Adds the runs the schedules plan. Today stays in view.</p>
+                        <p className="font-medium">{t("backups.showTheNext")} {AHEAD} {t("common.daysTimelineNav")}</p>
+                        <p className="mt-0.5 text-muted-foreground">{t("backups.addsTheRunsTheSchedulesPlan")}</p>
                     </TooltipContent>
                 </Tooltip>
             ) : (
-                <Button variant="outline" size="icon" className="size-8" aria-label="Later days" onClick={onForward} disabled={ahead || !ready || atToday}>
+                <Button variant="outline" size="icon" className="size-8" aria-label={t("backups.laterDays")} onClick={onForward} disabled={ahead || !ready || atToday}>
                     <ChevronRight />
                 </Button>
             )}

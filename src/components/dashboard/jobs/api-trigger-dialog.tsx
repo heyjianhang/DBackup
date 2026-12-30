@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { Fragment, useRef, useState } from "react";
 import { Icon, type IconifyIcon } from "@iconify/react";
 import curlIcon from "@iconify-icons/simple-icons/curl";
@@ -22,8 +24,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { KEY_PLACEHOLDER, type TriggerExample, type TriggerTarget } from "./api-trigger-examples";
 import { ExamplePart, OverviewPart, SetupPart, type CreatedKey } from "./api-trigger-parts";
-import { PIPELINE_EXAMPLES } from "./api-trigger-pipelines";
-import { SCRIPT_EXAMPLES } from "./api-trigger-scripts";
+import { localizedPipelineExamples } from "./api-trigger-pipelines";
+import { localizedScriptExamples } from "./api-trigger-scripts";
 
 const LOGOS: Record<string, IconifyIcon> = {
     curl: curlIcon,
@@ -46,21 +48,21 @@ interface Part {
     example?: TriggerExample;
 }
 
-const START: Part[] = [
-    { id: "overview", label: "Overview", description: "What a script needs to start this job and wait for it.", icon: Info },
-    { id: "setup", label: "Setup", description: "A key, then the request that starts the job and the one that follows its run.", icon: ListOrdered },
-];
+const localizedStart = localized<Part[]>((t) => [
+    { id: "overview", label: t("nav.overview"), description: t("jobs.whatAScriptNeedsToStart"), icon: Info },
+    { id: "setup", label: t("jobs.setup"), description: t("jobs.aKeyThenTheRequestThat"), icon: ListOrdered },
+]);
 
 const exampleParts = (examples: TriggerExample[]): Part[] =>
     examples.map((example) => ({ id: example.id, label: example.label, description: example.description, icon: LOGOS[example.id], example }));
 
-const GROUPS: { label?: string; parts: Part[] }[] = [
-    { parts: START },
-    { label: "Scripts", parts: exampleParts(SCRIPT_EXAMPLES) },
-    { label: "Pipelines", parts: exampleParts(PIPELINE_EXAMPLES) },
-];
+const localizedGroups = localized<{ label?: string; parts: Part[] }[]>((t) => [
+    { parts: localizedStart(t) },
+    { label: t("jobs.scripts"), parts: exampleParts(localizedScriptExamples(t)) },
+    { label: t("jobs.pipelines"), parts: exampleParts(localizedPipelineExamples(t)) },
+]);
 
-const PARTS = GROUPS.flatMap((group) => group.parts);
+const localizedParts = localized((t) => localizedGroups(t).flatMap((group) => group.parts));
 
 /** Iconify data carries the SVG body, a Lucide icon is a component. */
 function PartIcon({ icon, className }: { icon: Part["icon"]; className?: string }) {
@@ -83,6 +85,7 @@ interface ApiTriggerDialogProps {
  * which is also the only time it can be read.
  */
 export function ApiTriggerDialog({ jobId, jobName, open, onOpenChange }: ApiTriggerDialogProps) {
+    const t = useTranslations();
     const [picked, setPicked] = useState("overview");
     const [created, setCreated] = useState<CreatedKey | null>(null);
     const viewport = useRef<HTMLDivElement>(null);
@@ -108,7 +111,7 @@ export function ApiTriggerDialog({ jobId, jobName, open, onOpenChange }: ApiTrig
             <DialogContent showCloseButton={false} className={cn(DIALOG_SURFACE, "sm:max-w-4xl")}>
                 <div className="flex min-h-0 flex-1 flex-col">
                     <DialogHead tone="neutral" icon={Webhook}>
-                        <DialogTitle className="text-base">API trigger</DialogTitle>
+                        <DialogTitle className="text-base">{t("jobs.aPITrigger")}</DialogTitle>
                         <DialogDescription className={cn(dialogNoteClass("neutral"), "truncate")}>{jobName}</DialogDescription>
                     </DialogHead>
 
@@ -120,11 +123,11 @@ export function ApiTriggerDialog({ jobId, jobName, open, onOpenChange }: ApiTrig
                     >
                         <div className="border-b px-5 py-3 md:hidden">
                             <Select value={picked} onValueChange={pick}>
-                                <SelectTrigger className="w-full" aria-label="Part of the dialog">
+                                <SelectTrigger className="w-full" aria-label={t("jobs.partOfTheDialog")}>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {GROUPS.map((group, index) => (
+                                    {localizedGroups(t).map((group, index) => (
                                         <SelectGroup key={index}>
                                             {group.label && <SelectLabel>{group.label}</SelectLabel>}
                                             {group.parts.map((part) => (
@@ -139,10 +142,10 @@ export function ApiTriggerDialog({ jobId, jobName, open, onOpenChange }: ApiTrig
                             </Select>
                         </div>
                         <TabsList
-                            aria-label="Parts of the dialog"
+                            aria-label={t("jobs.partsOfTheDialog")}
                             className="hidden h-auto w-48 shrink-0 flex-col items-stretch justify-start gap-0.5 rounded-none border-r bg-page/60 p-2.5 md:flex"
                         >
-                            {GROUPS.map((group, index) => (
+                            {localizedGroups(t).map((group, index) => (
                                 <Fragment key={index}>
                                     {group.label && (
                                         <p className="px-2.5 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase" aria-hidden="true">
@@ -164,7 +167,7 @@ export function ApiTriggerDialog({ jobId, jobName, open, onOpenChange }: ApiTrig
                             viewportRef={viewport}
                             className="min-h-0 min-w-0 flex-1 *:data-[slot=scroll-area-viewport]:max-h-[calc(95dvh-15rem)] md:h-full md:*:data-[slot=scroll-area-viewport]:max-h-none [&>[data-slot=scroll-area-viewport]>div]:block!"
                         >
-                            {PARTS.map((part) => (
+                            {localizedParts(t).map((part) => (
                                 <TabsContent key={part.id} value={part.id} className="space-y-5 p-5">
                                     <div className="grid gap-0.5">
                                         <h3 className="font-semibold">{part.label}</h3>
@@ -179,18 +182,18 @@ export function ApiTriggerDialog({ jobId, jobName, open, onOpenChange }: ApiTrig
                     <div className={cn(DIALOG_FOOTER, "flex items-center justify-between gap-3")}>
                         <span className="hidden min-w-0 items-center gap-2 text-xs text-muted-foreground sm:flex">
                             {created ? (
-                                "The new key is gone once this dialog closes"
+                                t("jobs.theNewKeyIsGoneOnce")
                             ) : (
                                 <>
                                     <span className="size-2.5 shrink-0 rounded-[3px] border border-warning bg-warning/15" aria-hidden="true" />
-                                    Swap the marked key for one of yours
+                                    {t("jobs.swapTheMarkedKeyForOne")}
                                 </>
                             )}
                         </span>
                         {/* Nothing to confirm here, so it closes like the other dialogs that only show something. */}
                         <DialogClose asChild>
                             <Button type="button" variant="outline" className="ml-auto">
-                                Close
+                                {t("common.close")}
                             </Button>
                         </DialogClose>
                     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getNotificationTemplates } from "@/app/actions/templates";
@@ -13,6 +14,7 @@ const byName = (a: NotificationTemplateItem, b: NotificationTemplateItem) => a.n
 
 /** The notification templates, loaded once, and a way to put in one that was made or changed here. */
 export function useNotificationTemplates() {
+    const t = useTranslations();
     const [templates, setTemplates] = useState<NotificationTemplateItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
@@ -20,7 +22,7 @@ export function useNotificationTemplates() {
     useEffect(() => {
         const fail = () => {
             setFailed(true);
-            toast.error("The notification templates could not be loaded.");
+            toast.error(t("jobs.theNotificationTemplatesCouldNotBe"));
         };
         getNotificationTemplates()
             .then((res) => {
@@ -32,7 +34,7 @@ export function useNotificationTemplates() {
                 fail();
             })
             .finally(() => setLoading(false));
-    }, []);
+    }, [t]);
 
     /** A saved template comes without its jobs, which a change does not touch. */
     const saved = (template: NotificationTemplateItem) =>

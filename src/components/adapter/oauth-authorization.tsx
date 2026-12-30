@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import { CircleCheck, ExternalLink, KeyRound, Link2, Loader2, TriangleAlert, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -69,6 +70,7 @@ interface OAuthAuthorizationProps {
  * one the user revoked there still looks authorized here.
  */
 export function OAuthAuthorization({ adapterId, credentialId, authorized, onAuthorized }: OAuthAuthorizationProps) {
+    const t = useTranslations();
     const provider = PROVIDERS[adapterId];
     const [starting, setStarting] = useState(false);
     // A new sign-in counts as a new token, which needs checking again.
@@ -104,7 +106,7 @@ export function OAuthAuthorization({ adapterId, credentialId, authorized, onAuth
             });
             const data = await res.json();
             if (!data.success || !data.data?.authUrl) {
-                toast.error(data.error || "Failed to start authorization");
+                toast.error(data.error || t("adapter.failedToStartAuthorization"));
                 setStarting(false);
                 return;
             }
@@ -139,7 +141,7 @@ export function OAuthAuthorization({ adapterId, credentialId, authorized, onAuth
                 setStarting(false);
             }, 500);
         } catch {
-            toast.error(`Failed to start the ${provider.account} authorization`);
+            toast.error(t("adapter.failedToStartTheAuthorization", { account: provider.account }));
             setStarting(false);
         }
     };
@@ -152,32 +154,32 @@ export function OAuthAuthorization({ adapterId, credentialId, authorized, onAuth
     );
 
     if (!credentialId) {
-        return <StatusBox tone="neutral" icon={KeyRound} title="No OAuth app picked yet" text={`Pick or create the app above, then let it into ${provider.name}.`} />;
+        return <StatusBox tone="neutral" icon={KeyRound} title={t("adapter.noOAuthAppPickedYet")} text={t("adapter.pickOrCreateTheAppAbove", { name: provider.name })} />;
     }
     if (tokenState === "checking") {
-        return <StatusBox tone="neutral" icon={Loader2} spin title="Checking the authorization" text={`Asking ${provider.account} whether the stored token still works.`} />;
+        return <StatusBox tone="neutral" icon={Loader2} spin title={t("adapter.checkingTheAuthorization")} text={t("adapter.askingWhetherTheStoredTokenStill", { account: provider.account })} />;
     }
     if (tokenState === "expired") {
         return (
             <StatusBox
                 tone="warning"
                 icon={TriangleAlert}
-                title="The authorization has expired"
-                text={`Authorize again to let DBackup back into ${provider.name}.`}
-                action={button("Authorize again")}
+                title={t("adapter.theAuthorizationHasExpired")}
+                text={t("adapter.authorizeAgainToLetDBackupBack", { name: provider.name })}
+                action={button(t("adapter.authorizeAgain"))}
             />
         );
     }
     if (authorized) {
-        return <StatusBox tone="success" icon={CircleCheck} title="Authorized" text={`DBackup can reach ${provider.name} with this app.`} action={button("Authorize again")} />;
+        return <StatusBox tone="success" icon={CircleCheck} title={t("adapter.authorized")} text={t("adapter.dBackupCanReachWithThisApp", { name: provider.name })} action={button(t("adapter.authorizeAgain"))} />;
     }
     return (
         <StatusBox
             tone="neutral"
             icon={Link2}
-            title="Not authorized yet"
-            text={`${provider.account} opens in a new window to grant access.`}
-            action={button("Authorize")}
+            title={t("adapter.notAuthorizedYet")}
+            text={t("adapter.opensInANewWindowTo", { account: provider.account })}
+            action={button(t("adapter.authorize"))}
         />
     );
 }

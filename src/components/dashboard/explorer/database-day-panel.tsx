@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useMemo } from "react";
 import { X } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -69,7 +70,8 @@ function DayBackup({ run, picked, access, fallback }: {
     /** What shows when no destination holds the backup anymore. */
     fallback: React.ReactNode;
 }) {
-    const loaded = useDatabaseData<ExplorerBackup>(`/api/storage/explorer/backup?path=${encodeURIComponent(run.path)}`, "The backup could not be loaded.");
+    const t = useTranslations();
+    const loaded = useDatabaseData<ExplorerBackup>(`/api/storage/explorer/backup?path=${encodeURIComponent(run.path)}`, t("explorer.theBackupCouldNotBeLoaded"));
     const destinations = useMemo(() => new Map((loaded.data?.destinations ?? []).map((destination) => [destination.id, destination])), [loaded.data]);
     const backup = loaded.data?.run ?? null;
     const actions = useBackupActions({
@@ -86,7 +88,7 @@ function DayBackup({ run, picked, access, fallback }: {
     const { allTenants } = useTenantView();
 
     if (loaded.loading) return <PanelSkeleton />;
-    if (!loaded.data) return <p className="p-5 text-sm text-muted-foreground">{loaded.error ?? "The backup could not be loaded."}</p>;
+    if (!loaded.data) return <p className="p-5 text-sm text-muted-foreground">{loaded.error ?? t("explorer.theBackupCouldNotBeLoaded")}</p>;
     if (!backup) return <>{fallback}</>;
 
     const primary = primaryCopy(backup, [], byAnswer(destinations));
@@ -108,7 +110,7 @@ function DayBackup({ run, picked, access, fallback }: {
                     const handlers = actions.handlersFor({ file, destinationId });
                     return allTenants ? { ...handlers, onVerify: undefined } : handlers;
                 }}
-                onDeleteEverywhere={access.canDelete ? () => actions.askDelete(targetsOf(backup, []), "Delete this backup everywhere?") : undefined}
+                onDeleteEverywhere={access.canDelete ? () => actions.askDelete(targetsOf(backup, []), t("explorer.deleteThisBackupEverywhere")) : undefined}
                 canViewHistory={access.canViewHistory}
                 picked={picked ? {
                     name: picked,
@@ -139,13 +141,14 @@ interface DatabaseDayPanelProps {
  * backup like the side panel of the Backups page, or why there is none.
  */
 export function DatabaseDayPanel({ frame = "docked", pick, overview, access, onRun, onShow, onClose }: DatabaseDayPanelProps) {
+    const t = useTranslations();
     const format = useTimelineFormat();
     const { runJob, startingJobId } = useRunJob("explorer");
     const target = useMemo(() => dayTarget(pick.key, overview), [pick.key, overview]);
     const span = panelSpan(pick.day);
     const runs = useDatabaseRuns(target ? `/api/databases/runs?from=${encodeURIComponent(span.from)}&until=${encodeURIComponent(span.until)}&errors=1` : null);
     const jobsById = useMemo(() => new Map(overview.jobs.map((job) => [job.id, job])), [overview.jobs]);
-    const jobName = (id: string) => jobsById.get(id)?.name ?? "A deleted job";
+    const jobName = (id: string) => jobsById.get(id)?.name ?? t("common.aDeletedJob");
 
     const mine = useMemo(() => (target && runs.data ? runsOf(target, runs.data.runs) : []), [target, runs.data]);
     const entries = useMemo(
@@ -155,7 +158,7 @@ export function DatabaseDayPanel({ frame = "docked", pick, overview, access, onR
     const entry = pickEntry(entries, pick.run);
     const done = entries.filter((item) => item.run !== null).length;
     const planned = entries.length - done;
-    const summary = runs.data ? `${count(done, "run")}${planned > 0 ? `, ${planned} planned` : ""}` : " ";
+    const summary = runs.data ? `${count(done, "run", undefined, t)}${planned > 0 ? t("explorer.planned", { planned }) : ""}` : " ";
 
     const show = (run: DatabaseRun) => onShow(format.dayOf(run.startedAt), run.id);
     const nearby = entry ? nearbyBackups(mine, entry.at) : { before: null, after: null };
@@ -163,13 +166,13 @@ export function DatabaseDayPanel({ frame = "docked", pick, overview, access, onR
 
     let content: React.ReactNode;
     if (!target) {
-        content = <p className="p-5 text-sm text-muted-foreground">This database is no longer listed.</p>;
+        content = <p className="p-5 text-sm text-muted-foreground">{t("explorer.thisDatabaseIsNoLongerListed")}</p>;
     } else if (runs.loading) {
         content = <PanelSkeleton />;
     } else if (!runs.data) {
-        content = <p className="p-5 text-sm text-muted-foreground">{runs.error ?? "The runs could not be loaded."}</p>;
+        content = <p className="p-5 text-sm text-muted-foreground">{runs.error ?? t("common.theRunsCouldNotBeLoaded")}</p>;
     } else if (!entry || !stateProps) {
-        content = <p className="p-5 text-sm text-muted-foreground">Nothing ran that day.</p>;
+        content = <p className="p-5 text-sm text-muted-foreground">{t("explorer.nothingRanThatDay")}</p>;
     } else if (!entry.run) {
         const job = jobsById.get(entry.jobId);
         content = (
@@ -202,12 +205,12 @@ export function DatabaseDayPanel({ frame = "docked", pick, overview, access, onR
             <div className="flex shrink-0 items-center gap-3 border-b bg-page/60 px-4 py-3">
                 {target && <AdapterIcon adapterId={target.adapterId} className="size-4 shrink-0" />}
                 <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{target?.name ?? "Database"}</p>
+                    <p className="truncate text-sm font-semibold">{target?.name ?? t("common.database")}</p>
                     <p className="truncate text-xs text-muted-foreground">{format.date(pick.day)} · {summary}</p>
                 </div>
                 {entries.length > 0 && entry && (
                     <Select value={entry.id} onValueChange={onRun}>
-                        <SelectTrigger size="sm" className="h-8 w-44 shrink-0" aria-label="Run of that day">
+                        <SelectTrigger size="sm" className="h-8 w-44 shrink-0" aria-label={t("explorer.runOfThatDay")}>
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent align="end">
@@ -226,7 +229,7 @@ export function DatabaseDayPanel({ frame = "docked", pick, overview, access, onR
                         </SelectContent>
                     </Select>
                 )}
-                <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Close the day" onClick={onClose}>
+                <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label={t("explorer.closeTheDay")} onClick={onClose}>
                     <X />
                 </Button>
             </div>

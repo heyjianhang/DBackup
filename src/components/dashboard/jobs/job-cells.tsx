@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { FolderInput, Lock, LockOpen } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
 import { stageLabel } from "@/lib/core/logs";
@@ -24,7 +26,8 @@ export function JobTenant({ job }: { job: JobListItem }) {
 
 /** The schedule in words, and the preset it follows. An expression without words stays code. */
 export function ScheduleText({ job, className }: { job: JobListItem; className?: string }) {
-    const schedule = describeSchedule(job.schedulePreset?.schedule ?? job.schedule);
+    const t = useTranslations();
+    const schedule = describeSchedule(job.schedulePreset?.schedule ?? job.schedule, t);
     return (
         <span className={cn("truncate text-xs text-muted-foreground", className)}>
             <span className={cn(!schedule.described && "font-mono")}>{schedule.text}</span>
@@ -65,9 +68,10 @@ function duration(run: { startedAt: string; endedAt: string | null }): string | 
 
 /** What the last run says in one line: how far a live one is, what went wrong, or when it ran and how long it took. */
 export function RunLine({ job, className }: { job: JobListItem; className?: string }) {
+    const t = useTranslations();
     const { live, error, lastRun, status } = job.overview;
     if (live) {
-        const text = live.status === "Pending" ? "Waiting for its turn" : [live.stage ? stageLabel(live.stage) : "Starting", live.progress !== null ? `${live.progress}%` : null].filter(Boolean).join(" · ");
+        const text = live.status === "Pending" ? t("jobs.waitingForItsTurn") : [live.stage ? t.schema(stageLabel(live.stage)) : t("jobs.starting"), live.progress !== null ? `${live.progress}%` : null].filter(Boolean).join(" · ");
         return <span className={cn("block truncate text-xs text-muted-foreground tabular-nums", className)}>{text}</span>;
     }
     if (error) {
@@ -88,24 +92,25 @@ export function RunLine({ job, className }: { job: JobListItem; className?: stri
 }
 
 export function LastRunCell({ job }: { job: JobListItem }) {
+    const t = useTranslations();
     return (
         <div className="grid min-w-0 max-w-64 justify-items-start gap-1">
-            <ExecutionStatusBadge status={job.overview.status} label={job.overview.status ? undefined : "Never ran"} />
+            <ExecutionStatusBadge status={job.overview.status} label={job.overview.status ? undefined : t("common.neverRan")} />
             <RunLine job={job} />
         </div>
     );
 }
 
 /** Where a job reads from: its database, or its first folder source. */
-export function sourceOf(job: JobListItem): { name: string; adapterId: string | null; more: number } {
+export function sourceOf(job: JobListItem, t = english): { name: string; adapterId: string | null; more: number } {
     if (job.source) return { name: job.source.name, adapterId: job.source.adapterId, more: job.sources.length };
     const [first, ...rest] = job.sources;
-    return first ? { name: first.config.name, adapterId: null, more: rest.length } : { name: "No source", adapterId: null, more: 0 };
+    return first ? { name: first.config.name, adapterId: null, more: rest.length } : { name: t("jobs.noSource"), adapterId: null, more: 0 };
 }
 
-export function destinationsText(job: JobListItem): string {
+export function destinationsText(job: JobListItem, t = english): string {
     const names = job.destinations.map((destination) => destination.config.name);
-    return names.length > 0 ? names.join(", ") : "No destination";
+    return names.length > 0 ? names.join(", ") : t("jobs.noDestination");
 }
 
 export function SourceIcon({ adapterId, className }: { adapterId: string | null; className?: string }) {
@@ -114,23 +119,25 @@ export function SourceIcon({ adapterId, className }: { adapterId: string | null;
 
 /** Encryption and compression, the two things every job decides about how it stores. */
 export function StorageFacts({ job, className }: { job: JobListItem; className?: string }) {
+    const t = useTranslations();
     const Icon = job.encryptionProfile ? Lock : LockOpen;
     const compression = COMPRESSION[job.compression];
     return (
         <span className={cn("flex min-w-0 items-center gap-1 text-xs text-muted-foreground", className)}>
             <Icon className="size-3 shrink-0" aria-hidden="true" />
             <span className="truncate">
-                {job.encryptionProfile ? job.encryptionProfile.name : "Not encrypted"}
+                {job.encryptionProfile ? job.encryptionProfile.name : t("common.notEncrypted")}
                 {compression && ` · ${compression}`}
-                {job.backupMode === "INCREMENTAL" && " · incremental"}
+                {job.backupMode === "INCREMENTAL" && t("jobs.incrementalJobCells")}
             </span>
         </span>
     );
 }
 
 export function FlowCell({ job }: { job: JobListItem }) {
-    const source = sourceOf(job);
-    const text = `${source.name}${source.more > 0 ? ` +${source.more}` : ""} → ${destinationsText(job)}`;
+    const t = useTranslations();
+    const source = sourceOf(job, t);
+    const text = `${source.name}${source.more > 0 ? ` +${source.more}` : ""} → ${destinationsText(job, t)}`;
     return (
         <div className="grid min-w-0 max-w-80 gap-1">
             <span className="flex min-w-0 items-center gap-1.5 text-sm">
@@ -144,9 +151,10 @@ export function FlowCell({ job }: { job: JobListItem }) {
 
 /** The next run, as a time within a day and as a distance beyond. A paused job has none. */
 export function NextRun({ job }: { job: JobListItem }) {
-    if (!job.enabled) return <span className="text-muted-foreground">Paused</span>;
+    const t = useTranslations();
+    if (!job.enabled) return <span className="text-muted-foreground">{t("run.paused")}</span>;
     const next = job.overview.nextRunAt;
-    if (!next) return <span className="text-muted-foreground">Manual</span>;
+    if (!next) return <span className="text-muted-foreground">{t("common.manual")}</span>;
     const soon = new Date(next).getTime() - Date.now() < DAY_MS;
     return soon ? <DateDisplay date={next} format="p" /> : <RelativeTime date={next} />;
 }

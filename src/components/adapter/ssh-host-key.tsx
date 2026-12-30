@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ import type { ConnectionTestState } from "./use-connection-form";
  * one saved before the switch existed, checks, so it shows on.
  */
 export function HostKeySwitch() {
+    const t = useTranslations();
     const { control } = useFormContext();
     return (
         <FormField
@@ -26,10 +28,9 @@ export function HostKeySwitch() {
             render={({ field }) => (
                 <FormItem className="flex items-center gap-4 rounded-lg border px-4 py-3">
                     <div className="grid min-w-0 flex-1 gap-0.5">
-                        <FormLabel>Check the host key</FormLabel>
+                        <FormLabel>{t("adapter.checkTheHostKey")}</FormLabel>
                         <p className="text-xs text-muted-foreground">
-                            DBackup pins the key of this SSH server on the first connect and refuses a server that presents another one.
-                            With the check off it accepts every key, so whoever answers for this address can receive the login and the backups.
+                            {t("adapter.dBackupPinsTheKeyOfThis")}
                         </p>
                     </div>
                     <FormControl>
@@ -65,6 +66,7 @@ const mono = "font-mono text-xs break-all";
  * Nothing for a connection without an SSH login or with the check switched off.
  */
 export function HostKeyStrip({ adapterId, config, saved, test, readOnly, onTrusted }: HostKeyStripProps) {
+    const t = useTranslations();
     // Undefined until Forget or Trust changed the pin in this form, then what it is now.
     const [local, setLocal] = useState<LocalPin>(undefined);
     const [busy, setBusy] = useState(false);
@@ -91,10 +93,10 @@ export function HostKeyStrip({ adapterId, config, saved, test, readOnly, onTrust
             if (result.success) {
                 setLocal({ fingerprint, pinnedAt: new Date().toISOString() });
                 onTrusted();
-                toast.success("The new key is trusted");
+                toast.success(t("adapter.theNewKeyIsTrusted"));
             } else toast.error(result.error);
         } catch {
-            toast.error("The key could not be trusted.");
+            toast.error(t("adapter.theKeyCouldNotBeTrusted"));
         } finally {
             setBusy(false);
         }
@@ -107,10 +109,10 @@ export function HostKeyStrip({ adapterId, config, saved, test, readOnly, onTrust
             const result = await forgetSshHostKey(saved.id);
             if (result.success) {
                 setLocal(null);
-                toast.success("The key is forgotten. The next connect pins the key it sees.");
+                toast.success(t("adapter.theKeyIsForgottenTheNext"));
             } else toast.error(result.error);
         } catch {
-            toast.error("The key could not be forgotten.");
+            toast.error(t("adapter.theKeyCouldNotBeForgotten"));
         } finally {
             setBusy(false);
         }
@@ -121,17 +123,17 @@ export function HostKeyStrip({ adapterId, config, saved, test, readOnly, onTrust
             <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-warning/30 bg-warning/5 px-5 py-3 text-sm" role="alert">
                 <TriangleAlert className="size-4 shrink-0 text-warning" aria-hidden="true" />
                 <div className="grid min-w-0 flex-1 basis-64 gap-0.5">
-                    <p className="font-medium">The server presents another host key</p>
+                    <p className="font-medium">{t("adapter.theServerPresentsAnotherHostKey")}</p>
                     <p className="text-xs text-muted-foreground">
-                        Nothing was sent to it. Trust the new key only when you know why it changed, like after a reinstall of the server.
+                        {t("adapter.nothingWasSentToItTrust")}
                     </p>
-                    <p className={mono}>Trusted: {mismatch.expected}</p>
-                    <p className={mono}>Presented: {mismatch.presented ?? "not reported, test the connection again"}</p>
+                    <p className={mono}>{t("adapter.trusted")} {mismatch.expected}</p>
+                    <p className={mono}>{t("adapter.presented")} {mismatch.presented ?? t("adapter.notReportedTestTheConnectionAgain")}</p>
                 </div>
                 {saved && mismatch.presented && !readOnly && (
                     <Button type="button" variant="outline" size="sm" tone="warning" disabled={busy} onClick={() => trust(mismatch.presented!)}>
                         {busy && <Loader2 className="animate-spin" />}
-                        Trust the new key
+                        {t("adapter.trustTheNewKey")}
                     </Button>
                 )}
             </div>
@@ -144,22 +146,22 @@ export function HostKeyStrip({ adapterId, config, saved, test, readOnly, onTrust
             {pinned ? (
                 <>
                     <p className="min-w-0 flex-1 basis-64">
-                        Server key <span className={mono}>{pinned.fingerprint}</span>
-                        {pinned.pinnedAt ? <>, pinned <DateDisplay date={pinned.pinnedAt} /></> : ", pinned by this test"}
+                        {t("adapter.serverKey")} <span className={mono}>{pinned.fingerprint}</span>
+                        {pinned.pinnedAt ? <>{t("adapter.pinned")} <DateDisplay date={pinned.pinnedAt} /></> : t("adapter.pinnedByThisTest")}
                     </p>
                     {saved && !readOnly && (
                         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={forget}>
                             {busy && <Loader2 className="animate-spin" />}
-                            Forget
+                            {t("adapter.forget")}
                         </Button>
                     )}
                 </>
             ) : tested ? (
                 <p className="min-w-0 flex-1">
-                    Server key <span className={mono}>{tested.fingerprint}</span> will be trusted for this connection once it is saved.
+                    {t("adapter.serverKey")} <span className={mono}>{tested.fingerprint}</span> {t("adapter.willBeTrustedForThisConnection")}
                 </p>
             ) : (
-                <p className="min-w-0 flex-1">No server key is pinned yet. The first successful connect pins the key it sees.</p>
+                <p className="min-w-0 flex-1">{t("adapter.noServerKeyIsPinnedYet")}</p>
             )}
         </div>
     );

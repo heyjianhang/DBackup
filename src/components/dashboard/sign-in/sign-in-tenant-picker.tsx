@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { Building2, Globe } from "lucide-react";
 import { TenantTileMark } from "@/components/tenant/tenant-pick";
@@ -26,19 +27,20 @@ interface BelongsToPickerProps {
  * page and add people to the home tenant, or a tenant, whose provider only the email reaches.
  */
 export function BelongsToPicker({ id, tenants, value, onChange, disabled }: BelongsToPickerProps) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     const home = tenants.find((tenant) => tenant.id === HOME_TENANT_ID);
     const customers = tenants.filter((tenant) => tenant.id !== HOME_TENANT_ID);
     const platform: PickEntry = {
         id: PLATFORM_ENTRY,
         name: "Platform",
-        meta: home ? `A button on the login page, new people land in ${home.name}` : "A button on the login page",
+        meta: home ? t("signin.aButtonOnTheLoginPageSignInTenantPicker", { name: home.name }) : t("signin.aButtonOnTheLoginPage"),
         glyph: Globe,
     };
     const entries: PickEntry[] = customers.map((tenant) => ({
         id: tenant.id,
         name: tenant.name,
-        meta: "Reached by the email only, new people land in this tenant",
+        meta: t("signin.reachedByTheEmailOnlyNew"),
         icon: <TenantTileMark name={tenant.name} className="size-8 border-0 bg-transparent" />,
     }));
     const current = value ? customers.find((tenant) => tenant.id === value) : null;
@@ -54,19 +56,19 @@ export function BelongsToPicker({ id, tenants, value, onChange, disabled }: Belo
                     disabled={disabled}
                     className="w-full"
                 >
-                    <span className="truncate">{current ? current.name : "Platform"}</span>
-                    <span className="hidden truncate text-xs text-muted-foreground sm:inline">{current ? "a tenant" : "every tenant's login page"}</span>
+                    <span className="truncate">{current ? current.name : t("common.platform")}</span>
+                    <span className="hidden truncate text-xs text-muted-foreground sm:inline">{current ? t("signin.aTenant") : t("signin.everyTenantSLoginPage")}</span>
                 </PickTrigger>
             </PopoverTrigger>
             <PopoverContent tone="pick" align="start" className="w-(--radix-popover-trigger-width) min-w-80 overflow-hidden bg-raised p-0">
                 <PickList
                     icon={Building2}
-                    title="Who it belongs to"
-                    note="The platform, or the tenant whose people sign in through it"
-                    groups={[{ entries: [platform] }, { heading: "Tenants", entries }]}
+                    title={t("signin.whoItBelongsTo")}
+                    note={t("signin.thePlatformOrTheTenantWhose")}
+                    groups={[{ entries: [platform] }, { heading: t("common.tenants"), entries }]}
                     value={value ?? PLATFORM_ENTRY}
-                    emptyText="No tenant matches."
-                    searchPlaceholder="Find a tenant"
+                    emptyText={t("common.noTenantMatches")}
+                    searchPlaceholder={t("common.findATenant")}
                     onPick={(picked) => {
                         onChange(picked === PLATFORM_ENTRY ? null : picked);
                         setOpen(false);

@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import type { TenantHealth, TenantSummary } from "@/services/tenant/tenant-summaries";
 
 /**
@@ -33,10 +34,10 @@ export function tenantOverviewRows(tenants: readonly { id: string; name: string 
 }
 
 /** "14 tenants · 2 need a look", the line under the title of the card. */
-export function tenantsLine(rows: readonly TenantOverviewRow[]): string {
+export function tenantsLine(rows: readonly TenantOverviewRow[], t = english): string {
     const count = `${rows.length.toLocaleString("en-US")} tenant${rows.length === 1 ? "" : "s"}`;
     const troubled = rows.filter((row) => row.health !== null).length;
     if (rows.length === 0) return count;
-    if (troubled === 0) return `${count} · all backups healthy`;
-    return `${count} · ${troubled.toLocaleString("en-US")} need${troubled === 1 ? "s" : ""} a look`;
+    if (troubled === 0) return t("widgets.allBackupsHealthyTenantsModel", { count });
+    return t("widgets.needALook", { count, troubled: troubled.toLocaleString("en-US"), suffix: troubled === 1 ? "s" : "" });
 }

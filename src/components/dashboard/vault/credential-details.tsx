@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import Link from "next/link";
 import { ArrowUpRight, Eye, Pencil, TriangleAlert } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -7,7 +9,7 @@ import { DetailStats, FactList, Section } from "@/components/adapter/connection-
 import { BackupRowMenu } from "@/components/dashboard/storage/explorer/backup-menus";
 import type { BackupActionGroup } from "@/components/dashboard/storage/explorer/backup-actions";
 import { RelativeTime } from "@/components/dashboard/widgets/relative-time";
-import { CREDENTIAL_TYPE_INFO } from "@/components/settings/credential-types";
+import { localizedCredentialTypeInfo } from "@/components/settings/credential-types";
 import { SshPublicKeyPanel } from "@/components/settings/ssh-public-key-panel";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -18,33 +20,35 @@ import type { VaultActor, VaultConnection, VaultCredential } from "@/services/va
 import { TypeTile } from "./vault-cells";
 import { connectionHref, connectionKind, count } from "./vault-format";
 
-const STATUS: Record<NonNullable<VaultConnection["status"]> | "NONE", { label: string; dot: string }> = {
-    ONLINE: { label: "Online", dot: "bg-success" },
-    DEGRADED: { label: "Degraded", dot: "bg-warning" },
-    OFFLINE: { label: "Offline", dot: "bg-destructive" },
-    AWAY: { label: "Air-gapped, not connected", dot: "bg-muted-foreground/40" },
-    NONE: { label: "Not checked", dot: "bg-muted-foreground/40" },
-};
+const localizedStatus = localized<Record<NonNullable<VaultConnection["status"]> | "NONE", { label: string; dot: string }>>((t) => ({
+    ONLINE: { label: t("common.online"), dot: "bg-success" },
+    DEGRADED: { label: t("common.degraded"), dot: "bg-warning" },
+    OFFLINE: { label: t("common.offline"), dot: "bg-destructive" },
+    AWAY: { label: t("common.airGappedNotConnected"), dot: "bg-muted-foreground/40" },
+    NONE: { label: t("restore.unknown"), dot: "bg-muted-foreground/40" },
+}));
 
 /** "14 Mar 2026 by Manu", or the date alone when the audit log no longer says who. */
 export function ActorText({ date, actor }: { date: string; actor: VaultActor | null }) {
+    const t = useTranslations();
     return (
         <>
             <DateDisplay date={date} format="P" />
-            {actor?.by && ` by ${actor.by}`}
+            {actor?.by && t("common.byApiKeyDetails", { by: actor.by })}
         </>
     );
 }
 
 /** The connections that log in with a profile, each opening on the Connections page. */
 function UsedByList({ connections }: { connections: VaultConnection[] }) {
+    const t = useTranslations();
     if (connections.length === 0) {
-        return <p className="text-sm text-muted-foreground">No connection logs in with it, so deleting it breaks nothing.</p>;
+        return <p className="text-sm text-muted-foreground">{t("vault.noConnectionLogsInWithIt")}</p>;
     }
     return (
         <ul className="divide-y rounded-lg border">
             {connections.map((connection) => {
-                const status = STATUS[connection.status ?? "NONE"];
+                const status = localizedStatus(t)[connection.status ?? "NONE"];
                 return (
                     <li key={`${connection.id}-${connection.slot}`} className="relative flex items-center gap-3 px-3 py-2 hover:bg-muted/50 has-[a:focus-visible]:bg-muted/50">
                         <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border bg-muted/50" aria-hidden="true">
@@ -54,7 +58,7 @@ function UsedByList({ connections }: { connections: VaultConnection[] }) {
                             <Link href={connectionHref(connection)} className="block truncate text-sm font-medium outline-none after:absolute after:inset-0 hover:underline hover:underline-offset-4">
                                 {connection.name}
                             </Link>
-                            <span className="block truncate text-xs text-muted-foreground">{connectionKind(connection)}</span>
+                            <span className="block truncate text-xs text-muted-foreground">{connectionKind(connection, t)}</span>
                         </div>
                         <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                             <span className={cn("size-1.5 rounded-full", status.dot)} aria-hidden="true" />
@@ -92,16 +96,17 @@ export function CredentialDetails({ open, profile, auditDays, onClose, onEdit, o
 }
 
 function Content({ profile, auditDays, onEdit, onReveal, groups }: Omit<CredentialDetailsProps, "open" | "profile" | "onClose"> & { profile: VaultCredential }) {
-    const info = CREDENTIAL_TYPE_INFO[profile.type];
-    const notLately = `not in the last ${auditDays} days`;
+    const t = useTranslations();
+    const info = localizedCredentialTypeInfo(t)[profile.type];
+    const notLately = t("common.notInTheLastDays", { auditDays });
     const facts = [
-        { label: "Holds", value: profile.holds },
-        { label: "Created", value: <ActorText date={profile.createdAt} actor={profile.created} /> },
-        { label: "Changed", value: <ActorText date={profile.updatedAt} actor={profile.changed} /> },
+        { label: t("vault.holds"), value: profile.holds },
+        { label: t("common.createdExcludeColumns"), value: <ActorText date={profile.createdAt} actor={profile.created} /> },
+        { label: t("common.changedGroupColumns"), value: <ActorText date={profile.updatedAt} actor={profile.changed} /> },
         {
-            label: "Revealed",
+            label: t("vault.revealed"),
             value: profile.revealed
-                ? <><RelativeTime date={profile.revealed.at} />{profile.revealed.by && ` by ${profile.revealed.by}`}</>
+                ? <><RelativeTime date={profile.revealed.at} />{profile.revealed.by && t("common.byApiKeyDetails", { by: profile.revealed.by })}</>
                 : notLately,
         },
     ];
@@ -123,13 +128,13 @@ function Content({ profile, auditDays, onEdit, onReveal, groups }: Omit<Credenti
                     {onEdit && (
                         <Button variant="outline" size="sm" onClick={() => onEdit(profile)}>
                             <Pencil />
-                            Edit
+                            {t("common.edit")}
                         </Button>
                     )}
                     {onReveal && (
                         <Button variant="outline" size="sm" onClick={() => onReveal(profile)}>
                             <Eye />
-                            Reveal secret
+                            {t("vault.revealSecret")}
                         </Button>
                     )}
                     <BackupRowMenu name={profile.name} groups={groups} variant="outline" align="start" />
@@ -151,24 +156,24 @@ function Content({ profile, auditDays, onEdit, onReveal, groups }: Omit<Credenti
 
                     <DetailStats
                         stats={[
-                            { label: "Type", value: info.title, extra: info.hint },
-                            { label: "Used by", value: profile.usedBy.length, extra: profile.usedBy.length === 1 ? "connection" : "connections" },
-                            { label: "Changed", value: <RelativeTime date={profile.updatedAt} />, extra: profile.changed?.by ? `by ${profile.changed.by}` : " " },
-                            { label: "Revealed", value: profile.reveals, extra: `in the last ${auditDays} days` },
+                            { label: t("common.type"), value: info.title, extra: info.hint },
+                            { label: t("common.usedByConnectionColumns"), value: profile.usedBy.length, extra: t.unit(profile.usedBy.length, "connection", "connections") },
+                            { label: t("common.changedGroupColumns"), value: <RelativeTime date={profile.updatedAt} />, extra: profile.changed?.by ? t("common.by", { providerName: profile.changed.by }) : " " },
+                            { label: t("vault.revealed"), value: profile.reveals, extra: t("vault.inTheLastDays", { auditDays }) },
                         ]}
                     />
 
-                    <Section title={profile.usedBy.length > 0 ? `Used by ${count(profile.usedBy.length, "connection")}` : "Used by"}>
+                    <Section title={profile.usedBy.length > 0 ? t("common.usedBy", { value: count(profile.usedBy.length, "connection", undefined, t) }) : t("common.usedByConnectionColumns")}>
                         <UsedByList connections={profile.usedBy} />
                     </Section>
 
                     {profile.publicKey && (
-                        <Section title="Public key">
+                        <Section title={t("common.publicKey")}>
                             <SshPublicKeyPanel publicKey={profile.publicKey} fingerprint={profile.fingerprint} fileName={profile.name} />
                         </Section>
                     )}
 
-                    <Section title="History" aside={`the audit log keeps ${auditDays} days`}>
+                    <Section title={t("nav.history")} aside={t("common.theAuditLogKeepsDays", { keptDays: auditDays })}>
                         <FactList facts={facts} />
                     </Section>
                 </div>

@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { freeGroupName } from "@/lib/auth/group-templates";
 import { areaChanges, describeChange, PLATFORM_AREAS, PLATFORM_GROUP_TENANT_AREAS } from "@/lib/auth/permission-areas";
 import { lockedAllTenants, lockedPlatformRight, lockedTenant, lockedTenantRight, type PlatformGroupActor } from "@/lib/auth/platform-group-caps";
@@ -51,7 +52,7 @@ export function editableBy(group: PlatformGroupRow, viewer: PlatformGroupsViewer
  * What the editor starts with. A copy is named free of the others and leaves out what the viewer
  * may not give, and says so.
  */
-export function draftOf(mode: PlatformGroupFormMode, copy: PlatformGroupRow | null, viewer: PlatformGroupsViewer, taken: string[]): PlatformGroupDraft {
+export function draftOf(mode: PlatformGroupFormMode, copy: PlatformGroupRow | null, viewer: PlatformGroupsViewer, taken: string[], t = english): PlatformGroupDraft {
     if (mode.kind === "edit") {
         const { group } = mode;
         return { name: group.name, platform: group.platformPermissions, tenant: group.tenantPermissions, scope: { allTenants: group.allTenants, tenantIds: group.tenantIds }, trimmed: false };
@@ -63,7 +64,7 @@ export function draftOf(mode: PlatformGroupFormMode, copy: PlatformGroupRow | nu
     const allTenants = copy.allTenants && lockedAllTenants(actor) === null;
     const tenantIds = (copy.allTenants ? viewer.group?.tenantIds ?? [] : copy.tenantIds).filter((tenantId) => lockedTenant(actor, tenantId) === null);
     const trimmed = platform.length < copy.platformPermissions.length || tenant.length < copy.tenantPermissions.length || allTenants !== copy.allTenants;
-    return { name: freeGroupName(`${copy.name} copy`, taken), platform, tenant, scope: { allTenants, tenantIds }, trimmed };
+    return { name: freeGroupName(t("common.copyApiKeyFormDialog", { name: copy.name }), taken), platform, tenant, scope: { allTenants, tenantIds }, trimmed };
 }
 
 const sameScope = (a: ScopeValue, b: ScopeValue) =>
@@ -79,22 +80,22 @@ export function changedAreas(before: PlatformGroupDraft, platform: ReadonlySet<s
 }
 
 /** "Changed: the name, Backups See to Custom, Where", or "No changes yet". */
-export function changeLine(before: PlatformGroupDraft, name: string, platform: ReadonlySet<string>, tenant: ReadonlySet<string>, scope: ScopeValue): string {
+export function changeLine(before: PlatformGroupDraft, name: string, platform: ReadonlySet<string>, tenant: ReadonlySet<string>, scope: ScopeValue, t = english): string {
     const describe = (from: string[], to: ReadonlySet<string>, areas: typeof PLATFORM_AREAS) =>
         areaChanges(new Set(from), to, areas).map((change) => describeChange(change, new Set(from), to));
     const parts = [
-        ...(name.trim() !== before.name ? ["the name"] : []),
+        ...(name.trim() !== before.name ? [t("common.theName")] : []),
         ...describe(before.platform, platform, PLATFORM_AREAS),
         ...describe(before.tenant, tenant, PLATFORM_GROUP_TENANT_AREAS),
-        ...(sameScope(before.scope, scope) ? [] : ["Where"]),
+        ...(sameScope(before.scope, scope) ? [] : [t("platform.where")]),
     ];
-    return parts.length === 0 ? "No changes yet" : `Changed: ${parts.join(", ")}`;
+    return parts.length === 0 ? t("common.noChangesYet") : t("common.changedPlatformGroupForm", { value: parts.join(", ") });
 }
 
 /** "2 areas on the platform · 6 areas in 2 tenants", for a new group. */
-export function createLine(platform: ReadonlySet<string>, tenant: ReadonlySet<string>, scope: ScopeValue): string {
+export function createLine(platform: ReadonlySet<string>, tenant: ReadonlySet<string>, scope: ScopeValue, t = english): string {
     const count = (areas: typeof PLATFORM_AREAS, held: ReadonlySet<string>) => areas.filter((area) => area.permissions.some((permission) => held.has(permission.id))).length;
-    const areas = (value: number) => `${value} ${value === 1 ? "area" : "areas"}`;
-    const where = scope.allTenants ? "in every tenant" : `in ${scope.tenantIds.length} ${scope.tenantIds.length === 1 ? "tenant" : "tenants"}`;
-    return `${areas(count(PLATFORM_AREAS, platform))} on the platform · ${areas(count(PLATFORM_GROUP_TENANT_AREAS, tenant))} ${where}`;
+    const areas = (value: number) => `${value} ${t.unit(value, "area", "areas")}`;
+    const where = scope.allTenants ? t("platform.inEveryTenant") : t("common.inPlatformGroupForm", { count: scope.tenantIds.length, value: t.unit(scope.tenantIds.length, "tenant", "tenants") });
+    return t("platform.onThePlatformPlatformGroupForm", { areas: areas(count(PLATFORM_AREAS, platform)), areas2: areas(count(PLATFORM_GROUP_TENANT_AREAS, tenant)), where });
 }

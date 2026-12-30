@@ -1,3 +1,4 @@
+import { english, localized } from "@/i18n/translate";
 import {
     ArchiveRestore,
     Bell,
@@ -49,64 +50,67 @@ export interface SettingsPart {
 }
 
 /** Recently deleted, a part of Settings with one tenant and of the tenant settings with more. */
-export const RECENTLY_DELETED_PART = {
+export const localizedRecentlyDeletedPart = localized((t) => ({
     id: "recently-deleted",
-    label: "Recently deleted",
+    label: t("nav.trash"),
     icon: ArchiveRestore,
-    description: "Keys, saved logins, connections, jobs and users after a delete, for as long as Data retention keeps them. Restore one, or delete it for good.",
+    description: t("settings.keysSavedLoginsConnectionsJobsAnd"),
     tenant: true,
-} as const satisfies SettingsPart;
+} as const satisfies SettingsPart));
+export const RECENTLY_DELETED_PART = localizedRecentlyDeletedPart(english);
 
 export interface SettingsGroup {
     label: string;
     parts: SettingsPart[];
 }
 
-export const SETTINGS_GROUPS: SettingsGroup[] = [
+export const localizedSettingsGroups = localized<SettingsGroup[]>((t) => [
     {
-        label: "System",
+        label: t("common.systemSection"),
         parts: [
-            { id: "general", label: "General", icon: SlidersHorizontal, description: "What this DBackup is called, whose clock it follows and how many runs it starts at once." },
-            { id: "tasks", label: "System tasks", icon: ListChecks, description: "What DBackup does by itself, each on its schedule in the time zone of General." },
-            { id: "notifications", label: "Notifications", icon: Bell, description: "Which events DBackup reports and where. Backups report per job, in the job itself." },
+            { id: "general", label: t("common.general"), icon: SlidersHorizontal, description: t("settings.whatThisDBackupIsCalledWhose") },
+            { id: "tasks", label: t("common.systemTasks"), icon: ListChecks, description: t("settings.whatDBackupDoesByItselfEach") },
+            { id: "notifications", label: t("history.notify"), icon: Bell, description: t("settings.whichEventsDBackupReportsAndWhere") },
         ],
     },
     {
-        label: "Data",
+        label: t("common.data"),
         parts: [
-            { id: "retention", label: "Data retention", icon: History, description: "How long DBackup keeps its own records, cleared every night by the system task Clean old data. Backup files follow the retention of their job." },
-            { id: "database", label: "Database", icon: Database, description: "The SQLite database with the configuration, the users and the history of DBackup." },
-            RECENTLY_DELETED_PART,
-            { id: "config-backup", label: "Configuration backup", icon: FileCog, description: "The whole database of DBackup as one encrypted file, to rebuild it after a loss." },
+            { id: "retention", label: t("settings.dataRetention"), icon: History, description: t("settings.howLongDBackupKeepsItsOwn") },
+            { id: "database", label: t("common.database"), icon: Database, description: t("settings.theSQLiteDatabaseWithTheConfiguration") },
+            localizedRecentlyDeletedPart(t),
+            { id: "config-backup", label: t("common.configurationBackup"), icon: FileCog, description: t("settings.theWholeDatabaseOfDBackupAs") },
         ],
     },
     {
-        label: "Security",
+        label: t("common.security"),
         parts: [
-            { id: "sign-in", label: "Sign-in", icon: LogIn, description: "What the login page shows, how people sign in and how long they stay signed in." },
-            { id: "passwords", label: "Passwords", icon: KeyRound, description: "What a new password needs: for a new user, one an admin sets, and every change of one's own." },
-            { id: "https", label: "HTTPS", icon: Lock, description: "The certificate DBackup answers with." },
-            { id: "rate-limits", label: "Rate limits", icon: Gauge, description: "How many requests one address may make in a time window, against guessing and flooding." },
-            { id: "privacy", label: "Privacy", icon: EyeOff, description: "What DBackup writes beside your backups, where it is not encrypted." },
+            { id: "sign-in", label: t("common.signIn"), icon: LogIn, description: t("settings.whatTheLoginPageShowsHow") },
+            { id: "passwords", label: t("settings.passwords"), icon: KeyRound, description: t("settings.whatANewPasswordNeedsFor") },
+            { id: "https", label: "HTTPS", icon: Lock, description: t("settings.theCertificateDBackupAnswersWith") },
+            { id: "rate-limits", label: t("settings.rateLimits"), icon: Gauge, description: t("settings.howManyRequestsOneAddressMay") },
+            { id: "privacy", label: t("settings.privacy"), icon: EyeOff, description: t("settings.whatDBackupWritesBesideYourBackups") },
         ],
     },
-];
+]);
+export const SETTINGS_GROUPS = localizedSettingsGroups(english);
 
-export const SETTINGS_PARTS: SettingsPart[] = SETTINGS_GROUPS.flatMap((group) => group.parts);
+export const localizedSettingsParts = localized<SettingsPart[]>((t) => localizedSettingsGroups(t).flatMap((group) => group.parts));
+export const SETTINGS_PARTS = localizedSettingsParts(english);
 
 /** Whether a part belongs to the open tenant, which the settings of the instance leave out with more than one tenant. */
-export function isTenantPart(id: string): boolean {
-    return SETTINGS_PARTS.some((part) => part.id === id && part.tenant);
+export function isTenantPart(id: string, t = english): boolean {
+    return localizedSettingsParts(t).some((part) => part.id === id && part.tenant);
 }
 
 /** The groups of the Settings page, without the parts of the tenant when it does not offer them. */
-export function settingsGroups(withTenantParts: boolean): SettingsGroup[] {
-    if (withTenantParts) return SETTINGS_GROUPS;
-    return SETTINGS_GROUPS.map((group) => ({ ...group, parts: group.parts.filter((part) => !part.tenant) })).filter((group) => group.parts.length > 0);
+export function settingsGroups(withTenantParts: boolean, t = english): SettingsGroup[] {
+    if (withTenantParts) return localizedSettingsGroups(t);
+    return localizedSettingsGroups(t).map((group) => ({ ...group, parts: group.parts.filter((part) => !part.tenant) })).filter((group) => group.parts.length > 0);
 }
 
-export function partOf(id: SettingsPartId): SettingsPart {
-    return SETTINGS_PARTS.find((part) => part.id === id) ?? SETTINGS_PARTS[0];
+export function partOf(id: SettingsPartId, t = english): SettingsPart {
+    return localizedSettingsParts(t).find((part) => part.id === id) ?? localizedSettingsParts(t)[0];
 }
 
 /** The tabs of the page before its parts, which old links and bookmarks still open. */
@@ -121,8 +125,8 @@ const OLD_TABS: Record<string, SettingsPartId> = {
 };
 
 /** The part an address opens, from `?part=` or an old `?tab=`, none when it names neither. */
-export function partFromAddress(part: string | null, tab: string | null): SettingsPartId | null {
-    if (part && SETTINGS_PARTS.some((entry) => entry.id === part)) return part as SettingsPartId;
+export function partFromAddress(part: string | null, tab: string | null, t = english): SettingsPartId | null {
+    if (part && localizedSettingsParts(t).some((entry) => entry.id === part)) return part as SettingsPartId;
     if (tab && tab in OLD_TABS) return OLD_TABS[tab];
     return null;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useMemo, useState } from "react";
 import { Eye, Layers, Table2 } from "lucide-react";
 import { count } from "@/components/dashboard/storage/explorer/explorer-format";
@@ -26,6 +27,7 @@ interface DatabaseTablesProps {
 
 /** The tables of a database, biggest first, with a search. A click shows the rows of one beside. */
 export function DatabaseTables({ sourceId, database, serverName, picked, onPick }: DatabaseTablesProps) {
+    const t = useTranslations();
     const key = `${sourceId}/${database}`;
     const [state, setState] = useState<TablesState | null>(null);
     const [version, setVersion] = useState(0);
@@ -42,15 +44,15 @@ export function DatabaseTables({ sourceId, database, serverName, picked, onPick 
             .then((payload) => {
                 if (ignore) return;
                 if (payload?.success && Array.isArray(payload.tables)) setState({ key, tables: payload.tables as TableInfo[], error: null });
-                else setState({ key, tables: null, error: payload?.message ?? payload?.error ?? "The server did not list the tables." });
+                else setState({ key, tables: null, error: payload?.message ?? payload?.error ?? t("explorer.theServerDidNotListThe") });
             })
             .catch(() => {
-                if (!ignore) setState({ key, tables: null, error: "The server could not be reached." });
+                if (!ignore) setState({ key, tables: null, error: t("explorer.theServerCouldNotBeReached") });
             });
         return () => {
             ignore = true;
         };
-    }, [key, sourceId, database, version]);
+    }, [key, sourceId, database, version, t]);
 
     const current = state?.key === key ? state : null;
     const tables = useMemo(() => current?.tables ?? [], [current]);
@@ -66,31 +68,31 @@ export function DatabaseTables({ sourceId, database, serverName, picked, onPick 
     const sub = !current
         ? " "
         : current.error
-            ? "Not listed"
-            : `${views > 0 ? `${count(tables.length - views, "table")} and ${count(views, "view")}` : count(tables.length, "table")}${sized ? ", biggest first" : ""}`;
+            ? t("explorer.notListed")
+            : `${views > 0 ? t("common.andConnectionDeleteDialog", { value: count(tables.length - views, "table", undefined, t), value2: count(views, "view", undefined, t) }) : count(tables.length, "table", undefined, t)}${sized ? t("explorer.biggestFirst") : ""}`;
 
     return (
         <div className={PANE}>
-            <PaneHead title="Tables" sub={sub} refreshLabel="List the tables again" busy={!current} onRefresh={() => setVersion((value) => value + 1)} />
+            <PaneHead title={t("common.tables")} sub={sub} refreshLabel={t("explorer.listTheTablesAgain")} busy={!current} onRefresh={() => setVersion((value) => value + 1)} />
             {!current ? (
                 <div className="space-y-2 px-4 pb-4" aria-busy="true">
                     {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-9 w-full" />)}
                 </div>
             ) : current.error ? (
                 <div className="px-4 pb-4">
-                    <ClosedNote title="The tables could not be listed" message={current.error}>
-                        The login of {serverName} may not look inside {database}. Its backups do not depend on it.
+                    <ClosedNote title={t("explorer.theTablesCouldNotBeListed")} message={current.error}>
+                        {t("explorer.theLoginOf")} {serverName} {t("explorer.mayNotLookInside")} {database}{t("explorer.itsBackupsDoNotDependOn")}
                     </ClosedNote>
                 </div>
             ) : tables.length === 0 ? (
                 <div className="px-4 pb-4">
-                    <ClosedNote title="No tables">
-                        {database} has none the login of {serverName} can see. If it is not empty, the login may lack the rights to look inside.
+                    <ClosedNote title={t("explorer.noTables")}>
+                        {database} {t("explorer.hasNoneTheLoginOf")} {serverName} {t("explorer.canSeeIfItIsNot")}
                     </ClosedNote>
                 </div>
             ) : (
                 <>
-                    <PaneSearch value={search} onChange={setSearch} placeholder="Search tables" />
+                    <PaneSearch value={search} onChange={setSearch} placeholder={t("explorer.searchTables")} />
                     <PaneScroll>
                         <ul className="space-y-0.5 px-2 pb-2">
                             {shown.map((table) => (
@@ -98,7 +100,7 @@ export function DatabaseTables({ sourceId, database, serverName, picked, onPick 
                                     key={table.name}
                                     icon={ICONS[table.type ?? "table"] ?? Table2}
                                     name={table.name}
-                                    sub={table.rowCount !== undefined ? `${table.rowCount.toLocaleString()} ${table.type === "collection" ? "documents" : "rows"}` : table.type === "view" ? "View" : ""}
+                                    sub={table.rowCount !== undefined ? `${table.rowCount.toLocaleString()} ${table.type === "collection" ? "documents" : "rows"}` : table.type === "view" ? t("common.view") : ""}
                                     aside={table.sizeInBytes !== undefined && (
                                         <span className="w-20 shrink-0 text-right">
                                             <span className="block text-xs tabular-nums">{formatBytes(table.sizeInBytes)}</span>
@@ -111,7 +113,7 @@ export function DatabaseTables({ sourceId, database, serverName, picked, onPick 
                                     onPick={() => onPick(table.name)}
                                 />
                             ))}
-                            {shown.length === 0 && <li className="px-2.5 py-6 text-center text-sm text-muted-foreground">No table matches the search.</li>}
+                            {shown.length === 0 && <li className="px-2.5 py-6 text-center text-sm text-muted-foreground">{t("explorer.noTableMatchesTheSearch")}</li>}
                         </ul>
                     </PaneScroll>
                 </>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { Fragment, useState } from "react";
 import { Check, ChevronRight, Copy } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +20,7 @@ export function Arg({ arg }: { arg: CommandArg }) {
 }
 
 export function CopyButton({ text }: { text: string }) {
+    const t = useTranslations();
     const [copied, setCopied] = useState(false);
     const copy = () => void copyToClipboard(text).then((done) => {
         if (!done) {
@@ -35,7 +37,7 @@ export function CopyButton({ text }: { text: string }) {
             className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 font-sans text-xs font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
         >
             {copied ? <Check className="size-3" aria-hidden="true" /> : <Copy className="size-3" aria-hidden="true" />}
-            {copied ? "Copied" : "Copy"}
+            {copied ? t("common.copied") : t("common.copy")}
         </button>
     );
 }
@@ -46,11 +48,12 @@ export function CopyButton({ text }: { text: string }) {
  * for the server opens broken before its clauses instead.
  */
 export function CommandBlock({ command, className }: { command: string; className?: string }) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     const statement = isStatement(command);
     const parsed = statement ? null : parseCommand(command);
     const lines = statement ? statementLines(command) : [];
-    const label = statement ? "statement" : parsed ? `${parsed.args.length} ${parsed.args.length === 1 ? "option" : "options"}` : null;
+    const label = statement ? t("history.sqlStatement") : parsed ? `${parsed.args.length} ${t.unit(parsed.args.length, "option", "options")}` : null;
 
     return (
         <div className={cn("min-w-0 rounded-lg border bg-muted/40 font-mono text-xs leading-5", className)}>
@@ -58,7 +61,7 @@ export function CommandBlock({ command, className }: { command: string; classNam
                 <button
                     type="button"
                     aria-expanded={open}
-                    aria-label={open ? "Close the command" : "Open the whole command"}
+                    aria-label={open ? t("history.closeTheCommand") : t("history.openTheWholeCommand")}
                     onClick={() => setOpen((value) => !value)}
                     className="flex min-w-0 flex-1 items-center gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >

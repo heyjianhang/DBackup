@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Database, Table2 } from "lucide-react";
 import { count } from "@/components/dashboard/storage/explorer/explorer-format";
@@ -44,6 +45,7 @@ interface DatabaseRowsProps {
  * filter matches the key on the server.
  */
 export function DatabaseRows({ sourceId, adapterId, database, table, title, serverName }: DatabaseRowsProps) {
+    const t = useTranslations();
     const [tab, setTab] = useState<"data" | "columns">("data");
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(50);
@@ -71,16 +73,16 @@ export function DatabaseRows({ sourceId, adapterId, database, table, title, serv
                 if (payload?.success) {
                     setState({ query, rows: payload.rows ?? [], columns: payload.columns ?? [], total: payload.totalCount ?? 0, error: null });
                 } else {
-                    setState((previous) => ({ query, rows: [], columns: previous?.columns ?? [], total: 0, error: payload?.message ?? payload?.error ?? "The server did not hand out the rows." }));
+                    setState((previous) => ({ query, rows: [], columns: previous?.columns ?? [], total: 0, error: payload?.message ?? payload?.error ?? t("explorer.theServerDidNotHandOut") }));
                 }
             })
             .catch(() => {
-                if (!ignore) setState((previous) => ({ query, rows: [], columns: previous?.columns ?? [], total: 0, error: "The server could not be reached." }));
+                if (!ignore) setState((previous) => ({ query, rows: [], columns: previous?.columns ?? [], total: 0, error: t("explorer.theServerCouldNotBeReached") }));
             });
         return () => {
             ignore = true;
         };
-    }, [query, version]);
+    }, [query, version, t]);
 
     const loading = state?.query !== query;
     const columns = state?.columns ?? [];
@@ -104,15 +106,15 @@ export function DatabaseRows({ sourceId, adapterId, database, table, title, serv
                     <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <p className="truncate font-semibold">{title ?? table}</p>
                     {state && !state.error && (
-                        <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{state.total.toLocaleString()} {filter ? "match" : noun}</span>
+                        <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{state.total.toLocaleString()} {filter ? t("common.match") : noun}</span>
                     )}
                 </div>
                 {!keyStore && (
                     <Tabs value={tab} onValueChange={(next) => setTab(next as "data" | "columns")}>
                         <TabsList className="h-8">
-                            <TabsTrigger value="data" className="px-2.5 text-xs">Data</TabsTrigger>
+                            <TabsTrigger value="data" className="px-2.5 text-xs">{t("common.data")}</TabsTrigger>
                             <TabsTrigger value="columns" className="px-2.5 text-xs">
-                                Columns
+                                {t("common.columns")}
                                 {columns.length > 0 && <span className="text-muted-foreground tabular-nums">{columns.length}</span>}
                             </TabsTrigger>
                         </TabsList>
@@ -129,7 +131,7 @@ export function DatabaseRows({ sourceId, adapterId, database, table, title, serv
                             <RowsFilter
                                 columns={filterColumns}
                                 filter={filter}
-                                note={keyStore ? `The server looks through the keys for the first ${KEY_PAGE} that match` : undefined}
+                                note={keyStore ? t("explorer.theServerLooksThroughTheKeys", { PAGE: KEY_PAGE }) : undefined}
                                 onChange={(next) => {
                                     setFilter(next);
                                     setPage(1);
@@ -150,7 +152,7 @@ export function DatabaseRows({ sourceId, adapterId, database, table, title, serv
                                     })}
                                 />
                             )}
-                            <RefreshButton variant="outline" onRefresh={() => setVersion((value) => value + 1)} busy={loading} label={`Read the ${noun} again`} className="size-8" />
+                            <RefreshButton variant="outline" onRefresh={() => setVersion((value) => value + 1)} busy={loading} label={t("explorer.readTheAgain", { noun })} className="size-8" />
                         </div>
                     </div>
 
@@ -159,12 +161,12 @@ export function DatabaseRows({ sourceId, adapterId, database, table, title, serv
                             {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-7 w-full" />)}
                         </div>
                     ) : state?.error ? (
-                        <ClosedNote title={`The ${noun} could not be read`} message={state.error}>
-                            The login of {serverName} may not read {title ?? table}. Its backups do not depend on it.
+                        <ClosedNote title={t("explorer.theCouldNotBeRead", { noun })} message={state.error}>
+                            {t("explorer.noTableRead", { server: serverName, table: title ?? table })}
                         </ClosedNote>
                     ) : state && state.rows.length === 0 ? (
                         <p className="rounded-lg border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
-                            {filter ? `No ${noun} match the filter.` : `${title ?? table} holds no ${noun}.`}
+                            {filter ? t("explorer.noMatchTheFilter", { noun }) : t("explorer.holdsNo", { value: title ?? table, noun })}
                         </p>
                     ) : state ? (
                         // A column that fills the pane, so the grid in it scrolls.
@@ -176,15 +178,15 @@ export function DatabaseRows({ sourceId, adapterId, database, table, title, serv
                     {state && !state.error && state.rows.length > 0 && keyStore && (
                         <p className="text-sm text-muted-foreground tabular-nums">
                             {filter
-                                ? state.rows.length >= KEY_PAGE ? `The first ${KEY_PAGE} keys that match` : `${count(state.rows.length, "key")} match`
-                                : state.total > state.rows.length ? `The first ${state.rows.length.toLocaleString()} of ${state.total.toLocaleString()} keys, a filter finds the others` : count(state.total, "key")}
+                                ? state.rows.length >= KEY_PAGE ? t("explorer.theFirstKeysThatMatch", { PAGE: KEY_PAGE }) : t("explorer.match", { count: count(state.rows.length, "key", undefined, t) })
+                                : state.total > state.rows.length ? t("explorer.theFirstOfKeysAFilter", { count: state.rows.length.toLocaleString(), total: state.total.toLocaleString() }) : count(state.total, "key", undefined, t)}
                         </p>
                     )}
 
                     {state && !state.error && state.total > 0 && !keyStore && (
                         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
                             <span className="tabular-nums">
-                                {first.toLocaleString()} to {Math.min(page * pageSize, state.total).toLocaleString()} of {state.total.toLocaleString()} {noun}
+                                {first.toLocaleString()} {t("common.toAssignmentOnDemandDialog")} {Math.min(page * pageSize, state.total).toLocaleString()} {t("common.of")} {state.total.toLocaleString()} {noun}
                             </span>
                             <div className="flex items-center gap-2">
                                 <Select
@@ -194,18 +196,18 @@ export function DatabaseRows({ sourceId, adapterId, database, table, title, serv
                                         setPage(1);
                                     }}
                                 >
-                                    <SelectTrigger size="sm" className="h-8 w-24" aria-label={`${noun} per page`}>
+                                    <SelectTrigger size="sm" className="h-8 w-24" aria-label={t("explorer.perPage", { noun })}>
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {PAGE_SIZES.map((size) => <SelectItem key={size} value={String(size)}>{size} a page</SelectItem>)}
+                                        {PAGE_SIZES.map((size) => <SelectItem key={size} value={String(size)}>{size} {t("explorer.aPage")}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
-                                <Button variant="outline" size="icon" className="size-8" aria-label="Previous page" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1 || loading}>
+                                <Button variant="outline" size="icon" className="size-8" aria-label={t("common.previousPage")} onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1 || loading}>
                                     <ChevronLeft />
                                 </Button>
-                                <span className="tabular-nums">{page} of {pages.toLocaleString()}</span>
-                                <Button variant="outline" size="icon" className="size-8" aria-label="Next page" onClick={() => setPage((value) => Math.min(pages, value + 1))} disabled={page >= pages || loading}>
+                                <span className="tabular-nums">{page} {t("common.of")} {pages.toLocaleString()}</span>
+                                <Button variant="outline" size="icon" className="size-8" aria-label={t("common.nextPage")} onClick={() => setPage((value) => Math.min(pages, value + 1))} disabled={page >= pages || loading}>
                                     <ChevronRight />
                                 </Button>
                             </div>

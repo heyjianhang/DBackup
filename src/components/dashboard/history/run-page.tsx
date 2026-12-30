@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -22,9 +24,10 @@ import { useNow } from "./use-now";
 import { useRun } from "./use-run";
 
 function RunSkeleton() {
+    const t = useTranslations();
     return (
         <div className="space-y-4 md:space-y-6" aria-busy="true">
-            <span className="sr-only">Loading the run</span>
+            <span className="sr-only">{t("history.loadingTheRun")}</span>
             <div className="flex items-center gap-4">
                 <Skeleton className="h-8 w-28 rounded-md" />
                 <Skeleton className="size-11 rounded-lg" />
@@ -47,10 +50,10 @@ function RunSkeleton() {
  * Why a run is not found. With several tenants it may be one of another tenant than the one the
  * viewer works in, which All tenants would show.
  */
-export function missingRunText(otherTenants: boolean): string {
+export function missingRunText(otherTenants: boolean, t = english): string {
     return otherTenants
-        ? "It may belong to another tenant than the one you work in, or data retention may have removed it."
-        : "Data retention may have removed it.";
+        ? t("history.itMayBelongToAnotherTenant")
+        : t("history.dataRetentionMayHaveRemovedIt");
 }
 
 /**
@@ -63,6 +66,7 @@ export function missingRunText(otherTenants: boolean): string {
  * on it runs or cancels anything.
  */
 export function RunPage({ access: given }: { access: RunAccess }) {
+    const t = useTranslations();
     const { allTenants } = useTenantView();
     const severalTenants = useSeveralTenants();
     // Nothing of a tenant changes in All tenants. Its permissions lack the right to run jobs anyway.
@@ -83,13 +87,13 @@ export function RunPage({ access: given }: { access: RunAccess }) {
 
     if (loading) return <RunSkeleton />;
     if (!run) {
-        const origin = originOf(searchParams.get("from"));
+        const origin = originOf(searchParams.get("from"), t);
         return (
             <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-16 text-center">
                 <ScrollText className="size-8 text-muted-foreground" aria-hidden="true" />
-                <p className="font-medium">This run could not be found</p>
-                <p className="max-w-md text-sm text-muted-foreground">{missing || !error ? missingRunText(severalTenants && !allTenants) : error}</p>
-                <Button variant="outline" asChild><Link href={origin.href}><ArrowLeft />Back to {origin.label}</Link></Button>
+                <p className="font-medium">{t("history.thisRunCouldNotBeFound")}</p>
+                <p className="max-w-md text-sm text-muted-foreground">{missing || !error ? missingRunText(severalTenants && !allTenants, t) : error}</p>
+                <Button variant="outline" asChild><Link href={origin.href}><ArrowLeft />{t("history.backToRunPage")} {origin.label}</Link></Button>
             </div>
         );
     }

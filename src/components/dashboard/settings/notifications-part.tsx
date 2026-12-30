@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BellOff, Pencil, Plus, Send } from "lucide-react";
@@ -22,7 +23,7 @@ import { DefaultChannelsDialog, SendToDialog } from "./notification-bulk";
 import { ChannelLogos } from "./notification-channels";
 import { EventTile, notificationActions, notificationColumns, type NotificationHandlers } from "./notification-columns";
 import { NotificationDialog } from "./notification-dialog";
-import { AREAS, channelsOf } from "./notification-words";
+import { localizedAreas, channelsOf } from "./notification-words";
 import { PartFrame, useSettingsFrame } from "./settings-frame";
 
 const log = logger.child({ component: "notifications-part" });
@@ -31,6 +32,7 @@ type EventFilter = "all" | "on" | "off" | "own" | "nowhere";
 
 /** The default channels on top: where every event goes unless it has its own. */
 function DefaultsStrip({ channels, onChange }: { channels: AdapterListItemDTO[]; onChange?: () => void }) {
+    const t = useTranslations();
     return (
         <div className="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center md:px-6">
             <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -38,13 +40,13 @@ function DefaultsStrip({ channels, onChange }: { channels: AdapterListItemDTO[];
                     <Bell className="size-4 text-muted-foreground" />
                 </span>
                 <div className="min-w-0">
-                    <p className="text-sm font-semibold">Default channels</p>
-                    <p className="text-xs text-muted-foreground">Every event goes here unless it has its own</p>
+                    <p className="text-sm font-semibold">{t("common.defaultChannels")}</p>
+                    <p className="text-xs text-muted-foreground">{t("settings.everyEventGoesHereUnlessIt")}</p>
                 </div>
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {channels.length === 0 ? (
-                    <span className="text-sm text-warning">None yet</span>
+                    <span className="text-sm text-warning">{t("common.noneYet")}</span>
                 ) : (
                     channels.map((channel) => (
                         <span key={channel.id} className="inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium">
@@ -56,7 +58,7 @@ function DefaultsStrip({ channels, onChange }: { channels: AdapterListItemDTO[];
                 {onChange && (
                     <Button variant="outline" size="sm" onClick={onChange}>
                         <Pencil />
-                        Change
+                        {t("common.change")}
                     </Button>
                 )}
             </div>
@@ -79,6 +81,13 @@ interface NotificationsPartProps {
  * same part for the events of a tenant, saving through their own actions, see `NotificationsApi`.
  */
 export function NotificationsPart({ model, openEventId, onOpened, part = "notifications" }: NotificationsPartProps) {
+    const t = useTranslations();
+    // Both platform and tenant events use built-in definitions. Channel names are user data.
+    const events = useMemo(() => model.events.map((event) => ({
+        ...event,
+        name: t.schema(event.name),
+        description: t.schema(event.description),
+    })), [model.events, t]);
     const router = useRouter();
     const api = useNotificationsApi();
     const { readOnly } = useSettingsFrame();
@@ -108,16 +117,16 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
     const nowhere = useCallback((event: NotificationEventRow) => event.enabled && channelsFor(event).length === 0, [channelsFor]);
 
     const test = useCallback(async (event: NotificationEventRow) => {
-        const toastId = toast.loading(`Sending a test of ${event.name}`);
+        const toastId = toast.loading(t("settings.sendingATestOf", { name: event.name }));
         try {
             const result = await api.sendTest(event.id);
-            if (result.success) toast.success(result.message ?? "Test sent", { id: toastId });
-            else toast.error(result.error ?? "The test could not be sent.", { id: toastId });
+            if (result.success) toast.success(result.message ?? t("settings.testSent"), { id: toastId });
+            else toast.error(result.error ?? t("settings.theTestCouldNotBeSent"), { id: toastId });
         } catch (error: unknown) {
             log.warn("Sending a test notification failed", { eventId: event.id }, wrapError(error));
-            toast.error("The test could not be sent.", { id: toastId });
+            toast.error(t("settings.theTestCouldNotBeSent"), { id: toastId });
         }
-    }, [api]);
+    }, [api, t]);
 
     const switchEvent = useCallback(async (event: NotificationEventRow, enabled: boolean) => {
         setSwitching(event.id);
@@ -127,11 +136,11 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
             else router.refresh();
         } catch (error: unknown) {
             log.warn("Switching a notification event failed", { eventId: event.id }, wrapError(error));
-            toast.error(`${event.name} could not be switched.`);
+            toast.error(t("settings.couldNotBeSwitched", { name: event.name }));
         } finally {
             setSwitching(null);
         }
-    }, [router, api]);
+    }, [router, api, t]);
 
     const handlers = useMemo<NotificationHandlers>(
         () => (readOnly ? { onTest: undefined } : { onEdit: (event) => setEditing(event.id), onTest: (event) => void test(event), onSwitch: (event, enabled) => void switchEvent(event, enabled) }),
@@ -139,7 +148,7 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
     );
 
     // The events of a tenant have no reminders, those are the platform's.
-    const reminders = model.events.some((event) => event.supportsReminder);
+    const reminders = events.some((event) => event.supportsReminder);
     const columns = useMemo(() => notificationColumns({
         handlers,
         channelsOf: channelsFor,
@@ -148,14 +157,14 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
         renderActions: (event) => (
             <>
                 {handlers.onTest && event.enabled && (
-                    <Button variant="ghost" className="size-8 p-0" onClick={() => handlers.onTest?.(event)} aria-label={`Send a test of ${event.name}`}>
+                    <Button variant="ghost" className="size-8 p-0" onClick={() => handlers.onTest?.(event)} aria-label={t("settings.sendATestOf", { name: event.name })}>
                         <Send />
                     </Button>
                 )}
-                <BackupRowMenu name={event.name} groups={notificationActions(event, handlers)} />
+                <BackupRowMenu name={event.name} groups={notificationActions(event, handlers, t)} />
             </>
         ),
-    }), [handlers, channelsFor, switching, reminders]);
+    }, t), [handlers, channelsFor, switching, reminders, t]);
 
     // What the ticked events do together, one save for all of them.
     const bulkActions = useMemo<BulkAction<NotificationEventRow>[]>(() => {
@@ -169,8 +178,8 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
         return [
             {
                 id: "send-to",
-                labels: { verb: "save where to send", verbPast: "saved", noun: "event" },
-                label: () => "Send to",
+                labels: { verb: t("settings.saveWhereToSend"), verbPast: "saved", noun: "event" },
+                label: () => t("settings.sendTo"),
                 icon: Send,
                 tone: "edit",
                 itemName: (event) => event.name,
@@ -180,8 +189,8 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
             },
             {
                 id: "on",
-                labels: { verb: "switch on", verbPast: "switched on", noun: "event" },
-                label: () => "Switch on",
+                labels: { verb: t("settings.switchOn"), verbPast: t("settings.switchedOn"), noun: "event" },
+                label: () => t("settings.switchOnNotificationsPart"),
                 icon: Bell,
                 isAvailable: (rows) => rows.some((row) => !row.enabled),
                 itemName: (event) => event.name,
@@ -189,15 +198,15 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
             },
             {
                 id: "off",
-                labels: { verb: "switch off", verbPast: "switched off", noun: "event" },
-                label: () => "Switch off",
+                labels: { verb: t("settings.switchOff"), verbPast: t("settings.switchedOff"), noun: "event" },
+                label: () => t("settings.switchOffNotificationsPart"),
                 icon: BellOff,
                 isAvailable: (rows) => rows.some((row) => row.enabled),
                 itemName: (event) => event.name,
                 run: switchAll(false),
             },
         ];
-    }, [readOnly, router, model.channels, model.defaultChannels, api]);
+    }, [readOnly, router, model.channels, model.defaultChannels, api, t]);
 
     const filters: Record<EventFilter, (event: NotificationEventRow) => boolean> = {
         all: () => true,
@@ -206,10 +215,10 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
         own: (event) => event.channels !== null,
         nowhere,
     };
-    const count = (key: EventFilter) => model.events.filter(filters[key]).length;
-    const shown = model.events.filter(filters[filter]);
+    const count = (key: EventFilter) => events.filter(filters[key]).length;
+    const shown = events.filter(filters[filter]);
     const nowhereCount = count("nowhere");
-    const event = editing ? model.events.find((entry) => entry.id === editing) ?? null : null;
+    const event = editing ? events.find((entry) => entry.id === editing) ?? null : null;
 
     return (
         <PartFrame
@@ -218,7 +227,7 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
             action={canAddChannel && (
                 <Button tone="create" size="sm" onClick={() => setAdding(true)}>
                     <Plus />
-                    New channel
+                    {t("common.newChannel")}
                 </Button>
             )}
         >
@@ -229,7 +238,7 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
                     columns={columns}
                     data={shown}
                     searchKey="name"
-                    searchPlaceholder="Search events"
+                    searchPlaceholder={t("settings.searchEvents")}
                     getRowId={(entry) => entry.id}
                     enableRowSelection={!readOnly}
                     bulkActions={bulkActions}
@@ -239,18 +248,18 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
                         <QuickFilter
                             value={filter}
                             onChange={setFilter}
-                            aria-label="Show the events"
+                            aria-label={t("settings.showTheEvents")}
                             options={[
-                                { value: "all", label: "All", count: model.events.length },
-                                { value: "on", label: "On", count: count("on") },
-                                { value: "off", label: "Off", count: count("off") },
-                                { value: "own", label: "Own channels", count: count("own") },
-                                ...(nowhereCount > 0 || filter === "nowhere" ? [{ value: "nowhere" as const, label: "Nowhere", count: nowhereCount, dot: "bg-warning" }] : []),
+                                { value: "all", label: t("history.all"), count: events.length },
+                                { value: "on", label: t("common.onState"), count: count("on") },
+                                { value: "off", label: t("common.off"), count: count("off") },
+                                { value: "own", label: t("settings.ownChannels"), count: count("own") },
+                                ...(nowhereCount > 0 || filter === "nowhere" ? [{ value: "nowhere" as const, label: t("settings.nowhere"), count: nowhereCount, dot: "bg-warning" }] : []),
                             ]}
                         />
                     }
                     renderRowMenu={(entry, bulk) => (
-                        <BackupContextMenu tile={<EventTile event={entry} />} title={entry.name} note={AREAS[entry.category].label} groups={notificationActions(entry, handlers)} bulk={bulk} />
+                        <BackupContextMenu tile={<EventTile event={entry} />} title={entry.name} note={localizedAreas(t)[entry.category].label} groups={notificationActions(entry, handlers, t)} bulk={bulk} />
                     )}
                 />
             </div>
@@ -258,7 +267,7 @@ export function NotificationsPart({ model, openEventId, onOpened, part = "notifi
             <NotificationDialog event={event} channels={model.channels} defaultChannels={model.defaultChannels} onOpenChange={(open) => !open && setEditing(null)} onTest={(entry) => void test(entry)} />
             <DefaultChannelsDialog open={changingDefaults} channels={model.channels} value={model.defaultChannels} onOpenChange={setChangingDefaults} onSaved={() => router.refresh()} />
             {canAddChannel && (
-                <AddConnectionDialogs open={adding} onOpenChange={setAdding} type="notification" title="Add a notification channel" onSaved={() => router.refresh()} />
+                <AddConnectionDialogs open={adding} onOpenChange={setAdding} type="notification" title={t("settings.addANotificationChannel")} onSaved={() => router.refresh()} />
             )}
         </PartFrame>
     );

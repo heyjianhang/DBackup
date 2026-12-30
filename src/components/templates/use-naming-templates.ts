@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useState } from "react";
 import type { NamingTemplate } from "@prisma/client";
 import { toast } from "sonner";
@@ -16,11 +17,12 @@ const byName = (a: NamingTemplate, b: NamingTemplate) => a.name.localeCompare(b.
 
 /** The naming templates, loaded once, and a way to put in one that was made or changed here. */
 export function useNamingTemplates() {
+    const t = useTranslations();
     const [templates, setTemplates] = useState<ListedNamingTemplate[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const fail = () => toast.error("The naming templates could not be loaded.");
+        const fail = () => toast.error(t("templates.theNamingTemplatesCouldNotBe"));
         getNamingTemplates()
             .then((res) => {
                 if (res.success && res.data) setTemplates(res.data);
@@ -31,7 +33,7 @@ export function useNamingTemplates() {
                 fail();
             })
             .finally(() => setLoading(false));
-    }, []);
+    }, [t]);
 
     /** A saved template comes without its jobs, which a change does not touch. */
     const saved = (template: NamingTemplate) =>

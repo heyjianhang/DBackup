@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 
 import { Suspense } from "react";
@@ -13,11 +14,15 @@ import { getTablePreferences, getViewMode } from "@/services/user/preference-ser
 import { hasSharedDatabases } from "@/services/tenant/shared-databases";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Backups" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("nav.backups") };
+}
 
 const log = logger.child({ page: "backups" });
 
 export default async function StoragePage() {
+    const t = await getTranslations();
     await redirectWithoutTenant();
     const [permissions, user] = await Promise.all([getUserPermissions(), getViewer()]);
     const canRead = permissions.includes(PERMISSIONS.STORAGE.READ);
@@ -50,7 +55,7 @@ export default async function StoragePage() {
     return (
         <>
             {/* The header bar already names the page in its breadcrumb. */}
-            <h1 className="sr-only">Backups</h1>
+            <h1 className="sr-only">{t("nav.backups")}</h1>
             <Suspense>
                 {/* Mounted again when the tenant changes, so Open in a tenant shows the backups of that one at once. */}
                 <TenantKeyed>

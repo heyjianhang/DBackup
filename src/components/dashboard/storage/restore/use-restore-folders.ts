@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ExcludePatternPreset } from "@prisma/client";
 import { getExcludePatternPresets } from "@/app/actions/templates";
@@ -34,6 +35,7 @@ interface Options {
  * picked in its tree, patterns to leave out, and what the server says the pick holds.
  */
 export function useRestoreFolders({ file, destinationId, directories, applyKeyResolution, interceptKeyRequest }: Options) {
+    const t = useTranslations();
     // Only directory sources: loose files dropped into a backup destination would mix with its backups.
     const [targets, setTargets] = useState<AdapterOption[]>([]);
     const [folders, setFolders] = useState<FolderChoice[]>([]);
@@ -111,7 +113,7 @@ export function useRestoreFolders({ file, destinationId, directories, applyKeyRe
                 if (await interceptKeyRequest(res, (result) => run(result))) return;
                 const data = await res.json();
                 setPlan(data.success ? data.data : null);
-                setPlanError(data.success ? null : data.error || "The picked files could not be resolved");
+                setPlanError(data.success ? null : data.error || t("restore.thePickedFilesCouldNotBe"));
             } catch {
                 // A network failure leaves the numbers out, it does not block the restore.
                 setPlan(null);
@@ -120,7 +122,7 @@ export function useRestoreFolders({ file, destinationId, directories, applyKeyRe
         };
         const timer = setTimeout(() => void run(), 500);
         return () => clearTimeout(timer);
-    }, [file, hasFolders, planKey, destinationId, applyKeyResolution, interceptKeyRequest]);
+    }, [file, hasFolders, planKey, destinationId, applyKeyResolution, interceptKeyRequest, t]);
 
     // Whether each target path holds something already, asked once it has stopped changing.
     useEffect(() => {
@@ -162,9 +164,9 @@ export function useRestoreFolders({ file, destinationId, directories, applyKeyRe
             destinationId,
             body: { file: file.path, selections, excludePatterns, ...applyKeyResolution(resolvedKey) },
             intercept: (res) => interceptKeyRequest(res, (result) => void download(result)),
-            preparingLabel: "Preparing the picked files...",
-        });
-    }, [file, selections, excludePatterns, destinationId, applyKeyResolution, interceptKeyRequest]);
+            preparingLabel: t("restore.preparingThePickedFiles"),
+        }, t);
+    }, [file, selections, excludePatterns, destinationId, applyKeyResolution, interceptKeyRequest, t]);
 
     return {
         targets, folders, change, shapeOf, presets, presetIds, setPresetIds, custom, setCustom, excludePatterns,

@@ -1,8 +1,10 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useId } from "react";
 import { ChoiceCards, type ModeOption } from "@/components/adapter/connection-mode-choice";
-import { RETENTION_TIERS } from "@/components/templates/retention-words";
+import { localizedRetentionTiers } from "@/components/templates/retention-words";
 import { NumberStepper } from "@/components/ui/number-stepper";
 import type { RetentionConfiguration, RetentionMode, SmartRetentionPolicy } from "@/lib/core/retention";
 import { mostKept } from "@/services/templates/retention-preview";
@@ -12,11 +14,11 @@ const DEFAULT_SMART: SmartRetentionPolicy = { hourly: 0, daily: 7, weekly: 4, mo
 /** More than anyone keeps, and few enough that a typo cannot switch retention off. */
 const MOST = 1000;
 
-const MODES: ModeOption[] = [
-    { value: "NONE", title: "Everything", description: "Never removes a backup." },
-    { value: "SIMPLE", title: "The last few", description: "Keeps the newest ones, however old." },
-    { value: "SMART", title: "Smart rotation", description: "One a day, a week, a month and a year." },
-];
+const localizedModes = localized<ModeOption[]>((t) => [
+    { value: "NONE", title: t("common.everything"), description: t("settings.neverRemovesABackup") },
+    { value: "SIMPLE", title: t("common.theLastFew"), description: t("settings.keepsTheNewestOnesHoweverOld") },
+    { value: "SMART", title: t("common.smartRotation"), description: t("settings.oneADayAWeekA") },
+]);
 
 interface TierRowProps {
     label: string;
@@ -29,6 +31,7 @@ interface TierRowProps {
 }
 
 function TierRow({ label, sub, value, min, was, onChange }: TierRowProps) {
+    const t = useTranslations();
     const changed = was !== undefined && was !== value;
     return (
         <div className="flex items-center gap-3 px-3 py-2">
@@ -37,7 +40,7 @@ function TierRow({ label, sub, value, min, was, onChange }: TierRowProps) {
                 {/* Wraps on a phone, where a cut would hide what the number was before. */}
                 <p className="text-xs text-muted-foreground">
                     {sub}
-                    {changed && `, was ${was}`}
+                    {changed && t("settings.was", { was })}
                 </p>
             </div>
             <NumberStepper
@@ -46,8 +49,8 @@ function TierRow({ label, sub, value, min, was, onChange }: TierRowProps) {
                 min={min}
                 max={MOST}
                 aria-label={label}
-                decrementLabel={`Fewer ${label.toLowerCase()}`}
-                incrementLabel={`More ${label.toLowerCase()}`}
+                decrementLabel={t("settings.fewerRetentionPolicyForm", { value: label.toLowerCase() })}
+                incrementLabel={t("settings.more", { value: label.toLowerCase() })}
                 className="shrink-0"
             />
         </div>
@@ -66,6 +69,7 @@ interface Props {
  * tier. The picked card and the steppers take the tone of the dialog around them.
  */
 export function RetentionPolicyForm({ value, onChange, saved }: Props) {
+    const t = useTranslations();
     const labelId = useId();
     const simple = value.simple ?? DEFAULT_SIMPLE;
     const smart = value.smart ?? DEFAULT_SMART;
@@ -76,14 +80,14 @@ export function RetentionPolicyForm({ value, onChange, saved }: Props) {
 
     return (
         <div className="space-y-3">
-            <p id={labelId} className="text-sm font-medium">What it keeps</p>
-            <ChoiceCards value={value.mode} onValueChange={setMode} options={MODES} aria-labelledby={labelId} className="sm:grid-cols-3" />
+            <p id={labelId} className="text-sm font-medium">{t("common.whatItKeeps")}</p>
+            <ChoiceCards value={value.mode} onValueChange={setMode} options={localizedModes(t)} aria-labelledby={labelId} className="sm:grid-cols-3" />
 
             {value.mode === "SIMPLE" && (
                 <div className="rounded-lg border">
                     <TierRow
-                        label="Backups"
-                        sub="the newest ones a destination keeps"
+                        label={t("nav.backups")}
+                        sub={t("settings.theNewestOnesADestinationKeeps")}
                         value={simple.keepCount}
                         min={1}
                         was={saved?.mode === "SIMPLE" ? saved.simple?.keepCount : undefined}
@@ -94,11 +98,11 @@ export function RetentionPolicyForm({ value, onChange, saved }: Props) {
 
             {value.mode === "SMART" && (
                 <div className="divide-y rounded-lg border">
-                    {RETENTION_TIERS.map((tier) => (
+                    {localizedRetentionTiers(t).map((tier) => (
                         <TierRow
                             key={tier.key}
                             label={tier.label}
-                            sub={`the newest of each ${tier.unit}`}
+                            sub={t("settings.theNewestOfEach", { unit: tier.unit })}
                             value={smart[tier.key] ?? 0}
                             min={0}
                             was={saved?.mode === "SMART" ? (saved.smart?.[tier.key] ?? 0) : undefined}
@@ -110,8 +114,8 @@ export function RetentionPolicyForm({ value, onChange, saved }: Props) {
 
             <p className="text-xs text-muted-foreground">
                 {value.mode === "NONE" || most === null
-                    ? "Every backup stays, so the storage grows with every run."
-                    : `At most ${most.toLocaleString()} backups a destination. Locked backups always stay.`}
+                    ? t("settings.everyBackupStaysSoTheStorage")
+                    : t("settings.atMostBackupsADestinationLocked", { most: most.toLocaleString() })}
             </p>
         </div>
     );

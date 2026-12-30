@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import * as React from "react";
 import { AlertTriangle, ArrowLeft, Info, Loader2 } from "lucide-react";
 import {
@@ -177,8 +178,8 @@ export function ConfirmDialog({
     note,
     description,
     icon,
-    confirmLabel = "Confirm",
-    cancelLabel = "Cancel",
+    confirmLabel: confirmLabelProp,
+    cancelLabel: cancelLabelProp,
     destructive = false,
     tone: toneOverride,
     isPending = false,
@@ -187,6 +188,9 @@ export function ConfirmDialog({
     children,
     className,
 }: ConfirmDialogProps) {
+    const t = useTranslations();
+    const confirmLabel = confirmLabelProp ?? t("common.confirm");
+    const cancelLabel = cancelLabelProp ?? t("common.cancel");
     const tone: Tone = toneOverride ?? (destructive ? "destructive" : "neutral");
     // Screen readers announce the note, or the description when there is no note.
     const bodyText = description && (note ? <p className="text-sm text-muted-foreground">{description}</p> : <AlertDialogDescription>{description}</AlertDialogDescription>);

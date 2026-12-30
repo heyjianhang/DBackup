@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import { Globe, Trash, Trash2 } from "lucide-react";
@@ -51,6 +52,7 @@ interface PlatformGroupListProps {
  * groups the viewer may change can be deleted together.
  */
 export function PlatformGroupList({ ref, cards, canManage, initialLayout = null }: PlatformGroupListProps) {
+    const t = useTranslations();
     const router = useRouter();
     const layout = useTableLayout(PLATFORM_GROUPS_TABLE_ID, initialLayout);
     const { model, isLoading, refresh } = usePageModel<PlatformGroupsModel>("/api/platform/platform-groups", "The platform groups could not be loaded.");
@@ -75,30 +77,30 @@ export function PlatformGroupList({ ref, cards, canManage, initialLayout = null 
     }), [canManage]);
 
     const editable = useCallback((group: PlatformGroupRow) => (model ? canManage && editableBy(group, model.viewer) : false), [model, canManage]);
-    const actionsOf = useCallback((group: PlatformGroupRow) => platformGroupActions(group, handlers, editable(group)), [handlers, editable]);
+    const actionsOf = useCallback((group: PlatformGroupRow) => platformGroupActions(group, handlers, editable(group), t), [handlers, editable, t]);
 
     const columns = useMemo(() => platformGroupColumns({
         tenants: model?.tenants ?? [],
         onOpen: handlers.onOpen,
         renderActions: (group) => <BackupRowMenu name={group.name} groups={actionsOf(group)} />,
-    }), [model, handlers, actionsOf]);
+    }, t), [model, handlers, actionsOf, t]);
 
     const bulkActions = useMemo<BulkAction<PlatformGroupRow>[]>(() => canManage ? [{
         id: "delete",
-        labels: { verb: "delete", verbPast: "deleted", noun: "platform group" },
+        labels: { verb: "delete", verbPast: "deleted", noun: t("common.platformGroup") },
         icon: Trash,
         variant: "destructive",
         itemName: (group) => group.name,
-        itemDetail: (group) => countWord(group.members.length, "member", "members"),
+        itemDetail: (group) => countWord(group.members.length, "member", "members", t),
         confirm: {
-            title: (selected) => `Delete ${countWord(selected.length, "platform group", "platform groups")}?`,
+            title: (selected) => t("common.deleteApiKeyConfirmDialogs", { name: countWord(selected.length, "platform group", "platform groups", t) }),
             description: (selected) => (selected.some((group) => group.members.length > 0)
-                ? "Their members keep their accounts and their groups in the tenants, and hold no platform group any more."
-                : "Nobody holds them. They go at once."),
-            confirmLabel: "Delete",
+                ? t("platform.theirMembersKeepTheirAccountsAnd")
+                : t("platform.nobodyHoldsThemTheyGoAt")),
+            confirmLabel: t("common.delete"),
         },
         run: (selected) => unwrapBulkAction(bulkDeletePlatformGroups(selected.map((group) => group.id))),
-    }] : [], [canManage]);
+    }] : [], [canManage, t]);
 
     const remove = async (group: PlatformGroupRow) => {
         setPending(true);
@@ -108,12 +110,12 @@ export function PlatformGroupList({ ref, cards, canManage, initialLayout = null 
                 toast.error(result.error);
                 return;
             }
-            toast.success(`${group.name} deleted`);
+            toast.success(t("common.deleted", { name: group.name }));
             setRemoving(null);
             afterChange();
         } catch (error: unknown) {
             log.warn("Deleting a platform group failed", { groupId: group.id }, wrapError(error));
-            toast.error("The platform group could not be deleted.");
+            toast.error(t("platform.thePlatformGroupCouldNotBePlatformGroupList"));
         } finally {
             setPending(false);
         }
@@ -124,7 +126,7 @@ export function PlatformGroupList({ ref, cards, canManage, initialLayout = null 
             <PlatformGroupStrip model={model} />
             {!model ? (
                 <div className={cn("space-y-3 rounded-xl border bg-card p-4 shadow-sm", JOIN_END)} aria-busy="true">
-                    <span className="sr-only">Loading the platform groups</span>
+                    <span className="sr-only">{t("platform.loadingThePlatformGroups")}</span>
                     <div className="flex gap-2">
                         <Skeleton className="h-8 w-60" />
                         <Skeleton className="h-8 w-24" />
@@ -137,10 +139,10 @@ export function PlatformGroupList({ ref, cards, canManage, initialLayout = null 
                     columns={columns}
                     data={model.groups}
                     searchKey="name"
-                    searchPlaceholder="Search platform groups"
+                    searchPlaceholder={t("platform.searchPlatformGroups")}
                     filterableColumns={[
-                        { id: "where", title: "Where", options: [{ label: "All tenants", value: "all", icon: Globe }, { label: "Selected tenants", value: "selected" }] },
-                        { id: "platform", title: "Platform right", options: PLATFORM_AREAS.map((area) => ({ label: area.label, value: area.id })) },
+                        { id: "where", title: t("platform.where"), options: [{ label: t("common.allTenants"), value: "all", icon: Globe }, { label: t("platform.selectedTenants"), value: "selected" }] },
+                        { id: "platform", title: t("platform.platformRight"), options: PLATFORM_AREAS.map((area) => ({ label: area.label, value: area.id })) },
                     ]}
                     onRefresh={refresh}
                     isLoading={isLoading}
@@ -162,12 +164,12 @@ export function PlatformGroupList({ ref, cards, canManage, initialLayout = null 
                             <PlatformGroupTile group={row.original} size="lg" />
                             <span className="min-w-0 flex-1">
                                 <span className="block truncate font-semibold">{row.original.name}</span>
-                                <span className="block truncate text-xs text-muted-foreground">{platformRights(row.original).line}</span>
+                                <span className="block truncate text-xs text-muted-foreground">{platformRights(row.original, t).line}</span>
                             </span>
                         </button>
                     )}
                     renderRowMenu={(group, bulk) => (
-                        <BackupContextMenu tile={<PlatformGroupTile group={group} size="sm" />} title={group.name} note={platformRights(group).line} groups={actionsOf(group)} bulk={bulk} />
+                        <BackupContextMenu tile={<PlatformGroupTile group={group} size="sm" />} title={group.name} note={platformRights(group, t).line} groups={actionsOf(group)} bulk={bulk} />
                     )}
                 />
             )}
@@ -187,13 +189,13 @@ export function PlatformGroupList({ ref, cards, canManage, initialLayout = null 
                 <ConfirmDialog
                     open
                     onOpenChange={(next) => !next && !pending && setRemoving(null)}
-                    title={`Delete ${removing.name}?`}
-                    note="Its members keep their accounts"
+                    title={t("common.deleteApiKeyConfirmDialogs", { name: removing.name })}
+                    note={t("platform.itsMembersKeepTheirAccounts")}
                     icon={Trash2}
                     description={removing.members.length > 0
-                        ? `${removing.members.length === 1 ? "Its member keeps" : `Its ${removing.members.length} members keep`} their accounts and their groups in the tenants, and hold no platform group any more.`
-                        : "Nobody holds it. It goes at once."}
-                    confirmLabel={`Delete ${removing.name}`}
+                        ? t("platform.theirAccountsAndTheirGroupsIn", { detail: removing.members.length === 1 ? t("platform.itsMemberKeeps") : t("platform.itsMembersKeep", { count: removing.members.length }) })
+                        : t("platform.nobodyHoldsItItGoesAt")}
+                    confirmLabel={t("common.deleteConnectionShareDialog", { items: removing.name })}
                     destructive
                     isPending={pending}
                     onConfirm={() => void remove(removing)}

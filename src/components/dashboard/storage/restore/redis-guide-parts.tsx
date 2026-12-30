@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useState } from "react";
 import { ChevronDown, Download, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import type { GuideCode, GuideStep, RedisEngine } from "./redis-guide-script";
 
 /** A part of the page that opens on demand, for what most readers never need. */
 export function FoldSection({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     return (
         <Section
@@ -17,7 +19,7 @@ export function FoldSection({ title, note, children }: { title: string; note: st
             note={note}
             action={
                 <Button variant="ghost" size="sm" onClick={() => setOpen(!open)} aria-expanded={open}>
-                    {open ? "Hide" : "Show"}
+                    {open ? t("common.hide") : t("common.show")}
                     <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
                 </Button>
             }
@@ -52,6 +54,7 @@ interface GuideStepsProps {
 
 /** The restore one step at a time, each with its commands filled in. */
 export function GuideSteps({ steps, place, language, engine, canDownload, onDownloadHere }: GuideStepsProps) {
+    const t = useTranslations();
     return (
         <ol className="space-y-5">
             {steps.map((step, index) => (
@@ -69,9 +72,9 @@ export function GuideSteps({ steps, place, language, engine, canDownload, onDown
                             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                                 <Button variant="outline" size="sm" onClick={onDownloadHere}>
                                     <Download />
-                                    Download here
+                                    {t("restore.downloadHere")}
                                 </Button>
-                                <span>Or take it on this computer and copy it to the {engine} host as dump.rdb. That uses a link of its own.</span>
+                                <span>{t("restore.orTakeItOnThisComputer")} {engine} {t("restore.hostAsDumpRdbThatUses")}</span>
                             </div>
                         )}
                     </div>
@@ -86,12 +89,13 @@ export function GuideSteps({ steps, place, language, engine, canDownload, onDown
  * Turning it off for one start depends on where Redis gets its settings, so it is said in words.
  */
 export function AofSteps({ keep, turnOn, place, language, engine }: { keep: GuideCode; turnOn: GuideCode[]; place: string; language: CodeLanguage; engine: RedisEngine }) {
+    const t = useTranslations();
     const items: { text: string; code: GuideCode[] }[] = [
-        { text: `Keep a copy of the file. It is the only full copy of what ${engine} holds now, and before Redis 7 it is appendonly.aof instead of a folder.`, code: [keep] },
-        { text: `Set appendonly no where ${engine} gets its settings, like its config file, the command of the container or the compose file, and restart it.`, code: [] },
-        { text: "Run the script or the manual steps.", code: [] },
-        { text: `Turn the file back on. ${engine} writes a new one from the restored data.`, code: turnOn },
-        { text: "Set appendonly yes again where you changed it, so the file stays on after the next restart.", code: [] },
+        { text: t("restore.keepACopyOfTheFile", { engine }), code: [keep] },
+        { text: t("restore.setAppendonlyNoWhereGetsIts", { engine }), code: [] },
+        { text: t("restore.runTheScriptOrTheManual"), code: [] },
+        { text: t("restore.turnTheFileBackOnWrites", { engine }), code: turnOn },
+        { text: t("restore.setAppendonlyYesAgainWhereYou"), code: [] },
     ];
     return (
         <ol className="space-y-5">

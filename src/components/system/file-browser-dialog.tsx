@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Database, File, FolderOpen } from "lucide-react";
 import { toast } from "sonner";
@@ -64,6 +65,7 @@ function FileBrowserBody({
     remoteAdapterId,
     remoteSshCredentialId,
 }: FileBrowserDialogProps & { escapeRef: React.RefObject<(() => boolean) | null> }) {
+    const t = useTranslations();
     const [listing, setListing] = useState<FolderListing | null>(null);
     const [loading, setLoading] = useState(true);
     const [picked, setPicked] = useState<string | null>(null);
@@ -87,9 +89,9 @@ function FileBrowserBody({
                   })
                 : await fetch(`/api/system/filesystem?${new URLSearchParams({ path }).toString()}`);
             const json = await res.json();
-            return json.success ? { data: json.data as FolderListing } : { error: json.error || "Failed to load directory" };
+            return json.success ? { data: json.data as FolderListing } : { error: json.error || t("system.failedToLoadDirectory") };
         } catch {
-            return { error: "Network error" };
+            return { error: t("common.networkError") };
         }
     };
 
@@ -113,9 +115,9 @@ function FileBrowserBody({
             } else if (fallBackToRoot) {
                 const root = await request("/");
                 if (root.data) show(root.data);
-                else toast.error(root.error ?? "Failed to load directory");
+                else toast.error(root.error ?? t("system.failedToLoadDirectory"));
             } else {
-                toast.error(result.error ?? "Failed to load directory");
+                toast.error(result.error ?? t("system.failedToLoadDirectory"));
             }
         }
         setLoading(false);
@@ -125,7 +127,7 @@ function FileBrowserBody({
         setLoading(true);
         const result = await request(path);
         if (result.data) show(result.data);
-        else toast.error(result.error ?? "Failed to load directory");
+        else toast.error(result.error ?? t("system.failedToLoadDirectory"));
         setLoading(false);
     };
 
@@ -160,8 +162,8 @@ function FileBrowserBody({
         if (listing && listing.parentPath !== currentPath) void openFolder(listing.parentPath);
     };
 
-    const where = remoteConfig?.host ? `${String(remoteConfig.host)} over SSH` : "This machine";
-    const note = accept ? `${where} · ${accept.label} file` : where;
+    const where = remoteConfig?.host ? t("system.overSSH", { String: String(remoteConfig.host) }) : t("common.thisMachine");
+    const note = accept ? t("system.file", { where, label: accept.label }) : where;
     const Icon = selectionType === "directory" ? FolderOpen : accept ? Database : File;
 
     return (
@@ -178,9 +180,9 @@ function FileBrowserBody({
 
             <div className="hidden items-center gap-2.5 px-5 pt-2 text-xs font-medium text-muted-foreground sm:flex" aria-hidden="true">
                 <span className="size-4" />
-                <span className="flex-1">Name</span>
-                <span className="w-20 text-right">Size</span>
-                <span className="w-28 text-right">Modified</span>
+                <span className="flex-1">{t("common.name")}</span>
+                <span className="w-20 text-right">{t("history.size")}</span>
+                <span className="w-28 text-right">{t("system.modified")}</span>
                 <span className="size-4" />
             </div>
             <FileBrowserScroll>
@@ -189,7 +191,7 @@ function FileBrowserBody({
                     loading={loading}
                     picked={picked}
                     accept={accept}
-                    emptyText={filter ? "Nothing here matches the filter." : "This folder is empty."}
+                    emptyText={filter ? t("common.nothingHereMatchesTheFilter") : t("system.thisFolderIsEmpty")}
                     onOpen={(path) => void openFolder(path)}
                     onPick={setPicked}
                     onUse={use}
@@ -201,14 +203,14 @@ function FileBrowserBody({
                 <HiddenToggle count={hiddenCount} shown={showHidden} onToggle={() => setShowHidden((current) => !current)} />
                 {accept && dimmedCount > 0 && (
                     <span className="px-2">
-                        {dimmedCount} {dimmedCount === 1 ? "file is" : "files are"} no {accept.label} file
+                        {t("system.otherFileTypes", { count: dimmedCount, inflection: dimmedCount === 1 ? " is" : "s are", type: accept.label })}
                     </span>
                 )}
             </div>
 
             <FileBrowserFooter
                 chosen={chosen}
-                action={selectionType === "file" ? "Use this file" : "Use this folder"}
+                action={selectionType === "file" ? t("system.useThisFile") : t("common.useThisFolder")}
                 disabled={loading}
                 onUse={() => chosen && use(chosen)}
             />

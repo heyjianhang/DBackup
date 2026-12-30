@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useId, useState } from "react";
 import { ChevronDown, Link2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
@@ -68,6 +69,7 @@ interface InvitationsBannerProps {
  * while every link is used or gone.
  */
 export function InvitationsBanner({ invitations, canManage, onRevoked, className }: InvitationsBannerProps) {
+    const t = useTranslations();
     const [expanded, setExpanded] = useState(false);
     const [revoking, setRevoking] = useState<InvitationRow | null>(null);
     const detailsId = useId();
@@ -83,9 +85,9 @@ export function InvitationsBanner({ invitations, canManage, onRevoked, className
                         <Link2 className="size-5" />
                     </span>
                     <div className="min-w-0 flex-1 space-y-0.5">
-                        <p className="font-semibold leading-snug">{openInvitationsLabel(invitations.length)}</p>
+                        <p className="font-semibold leading-snug">{openInvitationsLabel(invitations.length, t)}</p>
                         <p className="text-sm text-muted-foreground">
-                            {invitations.length === 1 ? "A link nobody used yet, it runs out " : "Links nobody used yet, the next one runs out "}
+                            {invitations.length === 1 ? t("users.aLinkNobodyUsedYetIt") : t("users.linksNobodyUsedYetTheNext")}
                             <RelativeTime date={next.expiresAt} />.
                         </p>
                     </div>
@@ -98,7 +100,7 @@ export function InvitationsBanner({ invitations, canManage, onRevoked, className
                     aria-expanded={expanded}
                     aria-controls={detailsId}
                 >
-                    {expanded ? "Hide" : "Show"}
+                    {expanded ? t("common.hide") : t("common.show")}
                     <ChevronDown className={cn("transition-transform", expanded && "rotate-180")} />
                 </Button>
             </div>
@@ -111,17 +113,17 @@ export function InvitationsBanner({ invitations, canManage, onRevoked, className
                             <div className="min-w-0 flex-1 space-y-1">
                                 <div className="flex min-w-0 items-center gap-2">
                                     <GroupTag group={invitation.group} className="shrink-0" />
-                                    <span className={cn("min-w-0 truncate text-sm", !invitation.note && "text-muted-foreground")}>{invitation.note || "No note"}</span>
+                                    <span className={cn("min-w-0 truncate text-sm", !invitation.note && "text-muted-foreground")}>{invitation.note || t("users.noNote")}</span>
                                 </div>
                                 <p className="truncate text-xs text-muted-foreground">
-                                    {invitation.createdByName ? `${invitation.createdByName} made it ` : "Made "}
-                                    <RelativeTime date={invitation.createdAt} /> · runs out <RelativeTime date={invitation.expiresAt} />
+                                    {invitation.createdByName ? t("users.madeIt", { createdByName: invitation.createdByName }) : t("users.made")}
+                                    <RelativeTime date={invitation.createdAt} /> {t("users.runsOut")} <RelativeTime date={invitation.expiresAt} />
                                 </p>
                             </div>
                             {canManage && (
                                 <Button variant="ghost-destructive" size="sm" className="self-start sm:self-auto" onClick={() => setRevoking(invitation)}>
                                     <Undo2 />
-                                    Revoke
+                                    {t("users.revoke")}
                                 </Button>
                             )}
                         </li>
@@ -145,26 +147,27 @@ export function InvitationsBanner({ invitations, canManage, onRevoked, className
 
 /** Asks before a link is taken back. It keeps the dialog open with a spinner until the server answered. */
 function RevokeDialog({ invitation, onClose, onRevoked }: { invitation: InvitationRow; onClose: () => void; onRevoked: () => void }) {
+    const t = useTranslations();
     const [pending, setPending] = useState(false);
-    const subject = invitation.note ? `The link for ${invitation.note}` : "The link";
+    const subject = invitation.note ? t("users.invitationLinkFor", { note: invitation.note }) : t("users.invitationLink");
 
     const confirm = async () => {
         setPending(true);
         try {
             const result = await revokeInvitation(invitation.id);
             if (result.success) {
-                toast.success("Invitation revoked");
+                toast.success(t("users.invitationRevoked"));
                 onRevoked();
                 return;
             }
             // Most likely used or revoked meanwhile, so the list loads again.
-            toast.error(result.error || "The invitation could not be revoked.");
+            toast.error(result.error || t("users.theInvitationCouldNotBeRevoked"));
             onRevoked();
             return;
         } catch (error) {
             // Without the right to change users the action throws instead of answering.
             log.warn("Revoking an invitation failed", { invitationId: invitation.id }, wrapError(error));
-            toast.error("The invitation could not be revoked.");
+            toast.error(t("users.theInvitationCouldNotBeRevoked"));
         }
         setPending(false);
     };
@@ -173,11 +176,11 @@ function RevokeDialog({ invitation, onClose, onRevoked }: { invitation: Invitati
         <ConfirmDialog
             open
             onOpenChange={(open) => !open && !pending && onClose()}
-            title="Revoke this invitation?"
-            note="The link stops working at once"
+            title={t("users.revokeThisInvitation")}
+            note={t("users.theLinkStopsWorkingAtOnce")}
             icon={Undo2}
-            description={`${subject} to join with the group ${invitation.group.name} stops working. Nobody used it yet, so nobody loses access. Make a new one if they still need it.`}
-            confirmLabel="Revoke invitation"
+            description={t("users.toJoinWithTheGroupStops", { subject, name: invitation.group.name })}
+            confirmLabel={t("users.revokeInvitation")}
             destructive
             isPending={pending}
             onConfirm={() => void confirm()}

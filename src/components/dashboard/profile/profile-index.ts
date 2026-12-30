@@ -1,31 +1,32 @@
+import { english, localized } from "@/i18n/translate";
 import type { SettingEntry } from "@/components/dashboard/settings/settings-index";
-import { PROFILE_PARTS, type ProfilePartId } from "./profile-parts";
+import { localizedProfileParts, type ProfilePartId } from "./profile-parts";
 
 /**
  * Every setting the search of the Profile page finds, in the words of its part. A result opens its
  * part and marks the row whose `data-setting` is its id.
  */
-const SETTINGS: SettingEntry<ProfilePartId>[] = [
-    { part: "account", id: "profile.picture", label: "Picture", text: "Shown in the sidebar and beside your name." },
-    { part: "account", id: "profile.name", label: "Name", text: "Shown in the audit log and as who started a run." },
-    { part: "account", id: "profile.email", label: "Email", text: "You sign in with it." },
-    { part: "account", id: "profile.access", label: "Your access", text: "What your group lets you do." },
-    { part: "security", id: "profile.password", label: "Password", text: "Change the password you sign in with." },
-    { part: "security", id: "profile.authenticator", label: "Authenticator app", text: "A code from an app as the second factor, with backup codes." },
-    { part: "security", id: "profile.passkey-factor", label: "A passkey counts as the second factor", text: "The password and a passkey instead of a code from the app." },
-    { part: "security", id: "profile.passkeys", label: "Passkeys", text: "Sign in with a fingerprint, a face or a security key." },
-    { part: "security", id: "profile.providers", label: "Sign-in providers", text: "Single sign-on accounts linked to you, like Authentik or Keycloak." },
-    { part: "appearance", id: "profile.theme", label: "Theme", text: "Light, dark or the one of your system." },
-    { part: "colors", id: "profile.colors", label: "Colors of the tasks", text: "Add, Edit, Pick, Filter, Warning, Delete and Success, also colorblind friendly." },
-    { part: "dates", id: "profile.timezone", label: "Time zone", text: "The clock every date and time follows for you." },
-    { part: "dates", id: "profile.date", label: "Date format", text: "How a date reads, like 30.09.2026." },
-    { part: "dates", id: "profile.time", label: "Time format", text: "How a time reads, like 14:05." },
-    { part: "tables", id: "profile.rows", label: "Rows per page", text: "How many rows a table shows before its next page." },
-    { part: "tables", id: "profile.density", label: "Row height", text: "Compact fits more rows on the screen." },
-    { part: "runs", id: "profile.open-run", label: "Open the run", text: "Shows its live log right away after Run now." },
-];
+const localizedSettings = localized<SettingEntry<ProfilePartId>[]>((t) => [
+    { part: "account", id: "profile.picture", label: t("common.picture"), text: t("profile.shownInTheSidebarAndBeside") },
+    { part: "account", id: "profile.name", label: t("common.name"), text: t("profile.shownInTheAuditLogAnd") },
+    { part: "account", id: "profile.email", label: t("common.email"), text: t("profile.youSignInWithIt") },
+    { part: "account", id: "profile.access", label: t("profile.yourAccess"), text: t("profile.whatYourGroupLetsYouDo") },
+    { part: "security", id: "profile.password", label: t("common.password"), text: t("profile.changeThePasswordYouSignIn") },
+    { part: "security", id: "profile.authenticator", label: t("common.authenticatorApp"), text: t("profile.aCodeFromAnAppAs") },
+    { part: "security", id: "profile.passkey-factor", label: t("profile.aPasskeyCountsAsTheSecond"), text: t("profile.thePasswordAndAPasskeyInstead") },
+    { part: "security", id: "profile.passkeys", label: t("profile.passkeys"), text: t("profile.signInWithAFingerprintA") },
+    { part: "security", id: "profile.providers", label: t("common.signInProviders"), text: t("profile.singleSignOnAccountsLinkedTo") },
+    { part: "appearance", id: "profile.theme", label: t("common.theme"), text: t("profile.lightDarkOrTheOneOf") },
+    { part: "colors", id: "profile.colors", label: t("profile.colorsOfTheTasks"), text: t("profile.addEditPickFilterWarningDelete") },
+    { part: "dates", id: "profile.timezone", label: t("common.timeZone"), text: t("profile.theClockEveryDateAndTime") },
+    { part: "dates", id: "profile.date", label: t("profile.dateFormat"), text: t("profile.howADateReadsLike30") },
+    { part: "dates", id: "profile.time", label: t("profile.timeFormat"), text: t("profile.howATimeReadsLike14") },
+    { part: "tables", id: "profile.rows", label: t("common.rowsPerPage"), text: t("profile.howManyRowsATableShows") },
+    { part: "tables", id: "profile.density", label: t("common.rowHeight"), text: t("profile.compactFitsMoreRowsOnThe") },
+    { part: "runs", id: "profile.open-run", label: t("common.openTheRun"), text: t("profile.showsItsLiveLogRightAway") },
+]);
 
 /** The settings of the profile and its parts. */
-export function profileIndex(): SettingEntry<ProfilePartId>[] {
-    return [...PROFILE_PARTS.map((part): SettingEntry<ProfilePartId> => ({ part: part.id, id: part.id, label: part.label, text: part.description })), ...SETTINGS];
+export function profileIndex(t = english): SettingEntry<ProfilePartId>[] {
+    return [...localizedProfileParts(t).map((part): SettingEntry<ProfilePartId> => ({ part: part.id, id: part.id, label: part.label, text: part.description })), ...localizedSettings(t)];
 }

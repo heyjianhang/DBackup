@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Import, KeyRound, Trash } from "lucide-react";
@@ -62,6 +63,7 @@ const QUICK: Record<KeyQuick, (key: VaultKey) => boolean> = {
  * panel for the details of a key, and every dialog of a key. A phone gets cards.
  */
 export function KeysTab({ ref, cards, canManage, initialLayout }: KeysTabProps) {
+    const t = useTranslations();
     const router = useRouter();
     const { model, isLoading, refresh } = useVaultModel<VaultKeysModel>("/api/vault/keys");
     const layout = useTableLayout(VAULT_TABLE_IDS.keys, initialLayout);
@@ -90,10 +92,10 @@ export function KeysTab({ ref, cards, canManage, initialLayout }: KeysTabProps) 
     // The dialog opens at once and fills in when the server answers. A refusal closes it again.
     const reveal = useCallback((key: VaultKey) => {
         setRevealing({ key, value: null });
-        void revealKey(key).then((value) =>
+        void revealKey(key, t).then((value) =>
             setRevealing((current) => (current?.key.id !== key.id ? current : value ? { key, value } : null))
         );
-    }, []);
+    }, [t]);
 
     // The key of the configuration backup is revealed and put into a kit by a platform admin alone.
     const { isPlatformAdmin } = useTenantView();
@@ -109,8 +111,8 @@ export function KeysTab({ ref, cards, canManage, initialLayout }: KeysTabProps) 
     // A link like the search in the header opens one with `?open=`.
     useOpenFromLink(model?.keys, open);
     const columns = useMemo(
-        () => keyColumns({ onOpen: open, renderActions: (key) => <BackupRowMenu name={key.name} groups={keyActions(key, handlers)} /> }),
-        [open, handlers]
+        () => keyColumns({ onOpen: open, renderActions: (key) => <BackupRowMenu name={key.name} groups={keyActions(key, handlers, undefined, t)} /> }, t),
+        [open, handlers, t]
     );
 
     const keys = useMemo(() => model?.keys ?? [], [model]);
@@ -121,8 +123,8 @@ export function KeysTab({ ref, cards, canManage, initialLayout }: KeysTabProps) 
     const bulkActions = useMemo<BulkAction<VaultKey>[]>(() => canManage ? [
         {
             id: "kit",
-            labels: { verb: "download", verbPast: "put into a recovery kit", noun: "key" },
-            label: () => "Recovery kit",
+            labels: { verb: "download", verbPast: t("vault.putIntoARecoveryKit"), noun: "key" },
+            label: () => t("vault.recoveryKit"),
             icon: Download,
             variant: "outline",
             dialog: ({ rows: selected, onClose, onDone }) => (
@@ -141,23 +143,23 @@ export function KeysTab({ ref, cards, canManage, initialLayout }: KeysTabProps) 
             icon: Trash,
             variant: "destructive",
             itemName: (key) => key.name,
-            itemDetail: keyUse,
+            itemDetail: (item) => keyUse(item, t),
             // Keys a job or the config backup encrypts with are listed apart and never sent.
-            ineligible: keyBlocker,
+            ineligible: (item) => keyBlocker(item, t),
             confirm: {
-                title: (selected) => `Delete ${count(selected.length, "key")}?`,
-                description: () => "Backups made with these keys cannot be opened while the keys are gone.",
-                confirmLabel: "Delete",
+                title: (selected) => t("common.deleteApiKeyConfirmDialogs", { name: count(selected.length, "key", undefined, t) }),
+                description: () => t("vault.backupsMadeWithTheseKeysCannot"),
+                confirmLabel: t("common.delete"),
             },
             trash: {
                 ...trash,
                 permanentLine: (selected) => (selected.length === 1
-                    ? "For a key that leaked. It skips Recently deleted, and without a recovery kit the backups made with it can never be opened again, by DBackup neither."
-                    : "For keys that leaked. They skip Recently deleted, and without a recovery kit the backups made with them can never be opened again, by DBackup neither."),
+                    ? t("vault.forAKeyThatLeakedItKeysTab")
+                    : t("vault.forKeysThatLeakedTheySkip")),
             },
             run: (selected, { permanently }) => unwrapBulkAction(bulkDeleteEncryptionProfiles(selected.map((key) => key.id), { permanently })),
         },
-    ] : [], [canManage, keys, trash, locked]);
+    ] : [], [canManage, keys, trash, locked, t]);
 
     const shown = details ? keys.find((key) => key.id === details.id) ?? null : null;
 
@@ -169,7 +171,7 @@ export function KeysTab({ ref, cards, canManage, initialLayout }: KeysTabProps) 
 
             {!model ? (
                 <div className={cn("space-y-3 rounded-xl border bg-card p-4 shadow-sm", JOIN_END)} aria-busy="true">
-                    <span className="sr-only">Loading encryption keys</span>
+                    <span className="sr-only">{t("vault.loadingEncryptionKeys")}</span>
                     <div className="flex gap-2">
                         <Skeleton className="h-8 w-60" />
                         <Skeleton className="h-8 w-24" />
@@ -179,10 +181,10 @@ export function KeysTab({ ref, cards, canManage, initialLayout }: KeysTabProps) 
             ) : keys.length === 0 ? (
                 <ListEmpty
                     icon={KeyRound}
-                    title="No encryption keys yet"
-                    description="A key encrypts backups, so only someone with the key or its recovery kit can read them."
-                    action={canManage ? { label: "New key", onClick: () => setCreating(true) } : undefined}
-                    secondary={canManage ? { label: "Import key", icon: Import, onClick: () => setImporting(true) } : undefined}
+                    title={t("vault.noEncryptionKeysYet")}
+                    description={t("vault.aKeyEncryptsBackupsSoOnly")}
+                    action={canManage ? { label: t("common.newKey"), onClick: () => setCreating(true) } : undefined}
+                    secondary={canManage ? { label: t("vault.importKey"), icon: Import, onClick: () => setImporting(true) } : undefined}
                 />
             ) : (
                 <DataTable
@@ -190,16 +192,16 @@ export function KeysTab({ ref, cards, canManage, initialLayout }: KeysTabProps) 
                     columns={columns}
                     data={rows}
                     searchKey="name"
-                    searchPlaceholder="Search keys"
+                    searchPlaceholder={t("vault.searchKeys")}
                     toolbarExtra={
                         <QuickFilter
-                            aria-label="Filter the keys"
+                            aria-label={t("vault.filterTheKeys")}
                             value={quick}
                             onChange={setQuick}
                             options={[
-                                { value: "all", label: "All", count: keys.length },
-                                { value: "used", label: "In use", count: keys.filter(QUICK.used).length },
-                                { value: "kitless", label: "Never in a kit", dot: "bg-warning", count: keys.filter(QUICK.kitless).length },
+                                { value: "all", label: t("history.all"), count: keys.length },
+                                { value: "used", label: t("common.inUse"), count: keys.filter(QUICK.used).length },
+                                { value: "kitless", label: t("vault.neverInAKit"), dot: "bg-warning", count: keys.filter(QUICK.kitless).length },
                             ]}
                         />
                     }
@@ -218,11 +220,11 @@ export function KeysTab({ ref, cards, canManage, initialLayout }: KeysTabProps) 
                             onOpen={open}
                             onKit={handlers.onKit}
                             onReveal={handlers.onReveal}
-                            actions={<BackupRowMenu name={row.original.name} groups={keyActions(row.original, handlers)} />}
+                            actions={<BackupRowMenu name={row.original.name} groups={keyActions(row.original, handlers, undefined, t)} />}
                         />
                     )}
                     renderRowMenu={(key, bulk) => (
-                        <BackupContextMenu tile={<KeyTile />} title={key.name} note={keyUse(key)} groups={keyActions(key, handlers)} bulk={bulk} />
+                        <BackupContextMenu tile={<KeyTile />} title={key.name} note={keyUse(key, t)} groups={keyActions(key, handlers, undefined, t)} bulk={bulk} />
                     )}
                 />
             )}
@@ -235,7 +237,7 @@ export function KeysTab({ ref, cards, canManage, initialLayout }: KeysTabProps) 
                 onKit={handlers.onKit}
                 onReveal={handlers.onReveal}
                 onEdit={handlers.onEdit}
-                groups={shown ? keyActions(shown, handlers, true) : []}
+                groups={shown ? keyActions(shown, handlers, true, t) : []}
             />
 
             <EncryptionKeyDialog

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 
 /** How big a database is, as far as the server says. */
@@ -10,7 +12,7 @@ export interface DatabaseStats {
 
 export type DatabaseListing = { status: "loading" } | { status: "failed"; message: string } | { status: "loaded"; names: string[] };
 
-const FAILED = "The databases could not be loaded.";
+const localizedFailed = localized((t) => t("common.theDatabasesCouldNotBeLoaded"));
 
 /**
  * The databases on the server of a source, and how big each one is. The names come first and
@@ -18,6 +20,7 @@ const FAILED = "The databases could not be loaded.";
  * cannot tell them.
  */
 export function useDatabaseListing(sourceId: string) {
+    const t = useTranslations();
     const [listing, setListing] = useState<DatabaseListing>({ status: "loading" });
     const [stats, setStats] = useState<Map<string, DatabaseStats> | null>(null);
     const [statsLoading, setStatsLoading] = useState(true);
@@ -29,9 +32,9 @@ export function useDatabaseListing(sourceId: string) {
             .then((res) => res.json())
             .then((body) => {
                 if (!active) return;
-                setListing(body?.success && Array.isArray(body.databases) ? { status: "loaded", names: body.databases } : { status: "failed", message: body?.error || FAILED });
+                setListing(body?.success && Array.isArray(body.databases) ? { status: "loaded", names: body.databases } : { status: "failed", message: body?.error || localizedFailed(t) });
             })
-            .catch(() => active && setListing({ status: "failed", message: FAILED }));
+            .catch(() => active && setListing({ status: "failed", message: localizedFailed(t) }));
 
         fetch("/api/adapters/database-stats", {
             method: "POST",
@@ -52,7 +55,7 @@ export function useDatabaseListing(sourceId: string) {
         return () => {
             active = false;
         };
-    }, [sourceId, attempt]);
+    }, [sourceId, attempt, t]);
 
     const reload = () => {
         setListing({ status: "loading" });

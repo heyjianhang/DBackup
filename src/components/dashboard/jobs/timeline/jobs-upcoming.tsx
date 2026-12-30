@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Hourglass, Loader2, Repeat, TriangleAlert } from "lucide-react";
 import { ExecutionStatusBadge } from "@/components/dashboard/widgets/execution-status";
@@ -10,7 +12,7 @@ import { stageLabel } from "@/lib/core/logs";
 import { cn } from "@/lib/utils";
 import type { JobListItem } from "@/services/jobs/job-list-service";
 import { FlowCell, JobTenant, ScheduleText, SourceIcon, sourceOf } from "../job-cells";
-import { agendaOf, DAY_MS, horizonOf, waitNames, waitSentence, ZOOMS, type AgendaRow, type TimelineZoom } from "./job-timeline-model";
+import { localizedZooms, agendaOf, DAY_MS, horizonOf, waitNames, waitSentence, type AgendaRow, type TimelineZoom } from "./job-timeline-model";
 import { aboutLength, useTimelineClock, type TimelineClock } from "./timeline-clock";
 import { ZoomTabs } from "./timeline-controls";
 import type { JobTimelineState } from "./use-job-timeline";
@@ -19,10 +21,11 @@ const ROW = "grid grid-cols-[5rem_minmax(0,1.4fr)_minmax(0,1.2fr)_6.5rem_minmax(
 const CHIP = "inline-flex h-5 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium [&_svg]:size-3";
 
 function JobLabel({ job }: { job: JobListItem }) {
+    const t = useTranslations();
     return (
         <span className="flex min-w-0 items-center gap-2.5">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50" aria-hidden="true">
-                <SourceIcon adapterId={sourceOf(job).adapterId} className="size-4" />
+                <SourceIcon adapterId={sourceOf(job, t).adapterId} className="size-4" />
             </span>
             <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{job.name}<JobTenant job={job} /></span>
@@ -34,14 +37,15 @@ function JobLabel({ job }: { job: JobListItem }) {
 
 /** The state of a run to come, with one line on why it waits, how far it got or what went wrong last. */
 function RowState({ row, job, now, names }: { row: AgendaRow; job: JobListItem; now: number; names: Map<string, string> }) {
-    const waits = waitNames(row.waitsFor, names).join(", ");
+    const t = useTranslations();
+    const waits = waitNames(row.waitsFor, names, t).join(", ");
     if (row.kind === "running") {
         const run = row.run;
         return (
             <span className="grid min-w-0 gap-1">
-                <span className={cn(CHIP, "w-fit bg-info/10 text-info")}><Loader2 className="animate-spin" />Running</span>
+                <span className={cn(CHIP, "w-fit bg-info/10 text-info")}><Loader2 className="animate-spin" />{t("run.running")}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                    {[run?.stage ? stageLabel(run.stage) : null, run?.progress != null ? `${run.progress}%` : null, `about ${aboutLength(Math.max(row.end - now, 1000))} left`].filter(Boolean).join(" · ")}
+                    {[run?.stage ? t.schema(stageLabel(run.stage)) : null, run?.progress != null ? `${run.progress}%` : null, t("common.aboutLeft", { duration: aboutLength(Math.max(row.end - now, 1000), t) })].filter(Boolean).join(" · ")}
                 </span>
             </span>
         );
@@ -49,8 +53,8 @@ function RowState({ row, job, now, names }: { row: AgendaRow; job: JobListItem; 
     if (row.kind === "pending") {
         return (
             <span className="grid min-w-0 gap-1">
-                <span className={cn(CHIP, "w-fit bg-warning/10 text-warning")}><Hourglass />Waits</span>
-                <span className="truncate text-xs text-muted-foreground">{waitSentence(row.waitsFor, names)}</span>
+                <span className={cn(CHIP, "w-fit bg-warning/10 text-warning")}><Hourglass />{t("jobs.waits")}</span>
+                <span className="truncate text-xs text-muted-foreground">{waitSentence(row.waitsFor, names, t)}</span>
             </span>
         );
     }
@@ -58,21 +62,21 @@ function RowState({ row, job, now, names }: { row: AgendaRow; job: JobListItem; 
     return (
         <span className="grid min-w-0 gap-1">
             {row.kind === "likely"
-                ? <span className={cn(CHIP, "w-fit bg-destructive/10 text-destructive-text")}><TriangleAlert />Last run failed</span>
-                : <span className={cn(CHIP, "w-fit bg-muted text-muted-foreground")}>Planned</span>}
+                ? <span className={cn(CHIP, "w-fit bg-destructive/10 text-destructive-text")}><TriangleAlert />{t("jobs.lastRunFailed")}</span>
+                : <span className={cn(CHIP, "w-fit bg-muted text-muted-foreground")}>{t("common.planned")}</span>}
             {(waiting || (row.kind === "likely" && job.overview.error)) && (
                 <span className={cn("truncate text-xs", waiting ? "text-warning" : "text-muted-foreground")} title={waiting ? undefined : job.overview.error ?? undefined}>
-                    {waiting ? `Waits about ${aboutLength(row.start - row.due)} for ${waits || "a slot"}` : job.overview.error}
+                    {waiting ? t("jobs.waitsAboutFor", { aboutLength: aboutLength(row.start - row.due, t), value: waits || t("jobs.aSlot") }) : job.overview.error}
                 </span>
             )}
         </span>
     );
 }
 
-function dayName(day: number, now: number, clock: TimelineClock): string {
+function dayName(day: number, now: number, clock: TimelineClock, t = english): string {
     const today = clock.dayStart(now);
-    if (day === today) return "Today";
-    if (clock.dayStart(today + DAY_MS + 2 * 60 * 60 * 1000) === day) return "Tomorrow";
+    if (day === today) return t("common.todayAssignmentTimeline");
+    if (clock.dayStart(today + DAY_MS + 2 * 60 * 60 * 1000) === day) return t("jobs.tomorrow");
     return clock.longDay(day);
 }
 
@@ -89,12 +93,13 @@ interface JobsUpcomingProps {
  * often than every two hours is one line on top, the runs of the last 6 hours fold into one line.
  */
 export function JobsUpcoming({ jobs, allJobs, timeline, onOpenJob }: JobsUpcomingProps) {
+    const t = useTranslations();
     const clock = useTimelineClock();
     const [zoom, setZoom] = useState<TimelineZoom>("day");
     const [earlierOpen, setEarlierOpen] = useState(false);
     const { data, error, reload } = timeline;
     const horizon = horizonOf(zoom);
-    const span = ZOOMS.find((entry) => entry.value === zoom)?.span ?? "24 hours";
+    const span = localizedZooms(t).find((entry) => entry.value === zoom)?.span ?? t("jobs.24Hours");
     const byId = useMemo(() => new Map(allJobs.map((job) => [job.id, job])), [allJobs]);
     const names = useMemo(() => new Map([...Object.entries(data?.names ?? {}), ...allJobs.map((job) => [job.id, job.name] as const)]), [allJobs, data]);
     const agenda = useMemo(() => (data ? agendaOf(data, jobs.map((job) => job.id), horizon, clock.dayStart) : null), [data, jobs, horizon, clock]);
@@ -108,10 +113,10 @@ export function JobsUpcoming({ jobs, allJobs, timeline, onOpenJob }: JobsUpcomin
                 <span className="text-sm font-semibold tabular-nums">{clock.time(entry.due)}</span>
                 <JobLabel job={job} />
                 <FlowCell job={job} />
-                <span className="text-sm tabular-nums">about {aboutLength(entry.end - entry.start)}</span>
+                <span className="text-sm tabular-nums">{t("common.about")} {aboutLength(entry.end - entry.start, t)}</span>
                 <RowState row={entry} job={job} now={now} names={names} />
                 <span className="text-right text-sm text-muted-foreground tabular-nums">
-                    {entry.kind === "running" ? `until about ${clock.time(entry.end)}` : entry.kind === "pending" ? `starts about ${clock.time(entry.start)}` : <RelativeTime date={new Date(entry.due).toISOString()} />}
+                    {entry.kind === "running" ? t("jobs.untilAbout", { value: clock.time(entry.end) }) : entry.kind === "pending" ? t("jobs.startsAbout", { value: clock.time(entry.start) }) : <RelativeTime date={new Date(entry.due).toISOString()} />}
                 </span>
             </button>
         );
@@ -133,9 +138,9 @@ export function JobsUpcoming({ jobs, allJobs, timeline, onOpenJob }: JobsUpcomin
         <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
                 <div className="min-w-0">
-                    <p className="font-semibold">Upcoming</p>
+                    <p className="font-semibold">{t("common.upcoming")}</p>
                     <p className="truncate text-sm text-muted-foreground">
-                        {data ? `Every run the schedules plan until ${clock.dayAndTime(now + horizon)}, with how long it usually takes` : "Every run the schedules plan"}
+                        {data ? t("jobs.everyRunTheSchedulesPlanUntil", { value: clock.dayAndTime(now + horizon) }) : t("jobs.everyRunTheSchedulesPlan")}
                     </p>
                 </div>
                 <div className="ml-auto"><ZoomTabs value={zoom} onChange={setZoom} /></div>
@@ -145,23 +150,23 @@ export function JobsUpcoming({ jobs, allJobs, timeline, onOpenJob }: JobsUpcomin
                 error ? (
                     <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">
                         {error}{" "}
-                        <Button variant="link" className="h-auto p-0" onClick={reload}>Try again</Button>
+                        <Button variant="link" className="h-auto p-0" onClick={reload}>{t("common.tryAgain")}</Button>
                     </p>
                 ) : (
                     <div className="px-5 pb-4"><Skeleton className="h-48 w-full" /></div>
                 )
             ) : jobs.length === 0 ? (
-                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">No jobs with these filters.</p>
+                <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">{t("jobs.noJobsWithTheseFilters")}</p>
             ) : (
                 <div className="border-t">
                     {agenda.earlier.length > 0 && (
                         <>
                             <button type="button" onClick={() => setEarlierOpen((open) => !open)} aria-expanded={earlierOpen} className="flex w-full flex-wrap items-center gap-2 border-b px-5 py-2.5 text-left text-sm outline-none hover:bg-muted/50 focus-visible:bg-muted/50">
                                 {earlierOpen ? <ChevronDown className="size-4 text-muted-foreground" /> : <ChevronRight className="size-4 text-muted-foreground" />}
-                                <span className="font-medium">Earlier</span>
-                                <span className="text-muted-foreground">{agenda.earlier.length === 1 ? "1 run" : `${agenda.earlier.length} runs`} in the last 6 hours</span>
-                                {failed > 0 && <span className={cn(CHIP, "bg-destructive/10 text-destructive-text")}>{failed} failed</span>}
-                                {partial > 0 && <span className={cn(CHIP, "bg-warning/10 text-warning")}>{partial} partial</span>}
+                                <span className="font-medium">{t("jobs.earlier")}</span>
+                                <span className="text-muted-foreground">{agenda.earlier.length === 1 ? t("jobs.1Run") : t("common.runsJobsTimeline", { slots: agenda.earlier.length })} {t("jobs.inTheLast6Hours")}</span>
+                                {failed > 0 && <span className={cn(CHIP, "bg-destructive/10 text-destructive-text")}>{failed} {t("jobs.failed")}</span>}
+                                {partial > 0 && <span className={cn(CHIP, "bg-warning/10 text-warning")}>{partial} {t("jobs.partial")}</span>}
                             </button>
                             {earlierOpen && agenda.earlier.map((run) => {
                                 const job = byId.get(run.jobId);
@@ -172,7 +177,7 @@ export function JobsUpcoming({ jobs, allJobs, timeline, onOpenJob }: JobsUpcomin
                                         <span className="text-sm tabular-nums text-muted-foreground">{clock.time(Date.parse(run.startedAt))}</span>
                                         <JobLabel job={job} />
                                         <span />
-                                        <span className="text-sm tabular-nums text-muted-foreground">{took !== null ? `took ${aboutLength(took)}` : ""}</span>
+                                        <span className="text-sm tabular-nums text-muted-foreground">{took !== null ? t("common.took", { duration: aboutLength(took, t) }) : ""}</span>
                                         <ExecutionStatusBadge status={run.status} still />
                                         <span />
                                     </div>
@@ -188,36 +193,36 @@ export function JobsUpcoming({ jobs, allJobs, timeline, onOpenJob }: JobsUpcomin
                                 <Repeat className="size-4 text-muted-foreground" aria-hidden="true" />
                                 <span className="font-medium">{job.name}</span>
                                 <span className="text-muted-foreground">
-                                    runs {entry.runs} times in the next {span}, about {aboutLength(data?.estimates[job.id] ?? 0)} each
-                                    {entry.waits > 0 && `. It waits ${entry.waits === 1 ? "once" : `${entry.waits} times`}, when another job starts with it.`}
+                                    {t("jobs.expectedRuns", { runs: entry.runs, span, duration: aboutLength(data?.estimates[job.id] ?? 0, t) })}
+                                    {entry.waits > 0 && t("jobs.itWaitsWhenAnotherJobStarts", { detail: entry.waits === 1 ? "once" : t("jobs.times", { waits: entry.waits }) })}
                                 </span>
                             </button>
                         );
                     })}
                     {agenda.now.length > 0 && (
                         <>
-                            {heading("Now", clock.dayAndTime(now))}
+                            {heading(t("common.nowAssignmentStart"), clock.dayAndTime(now))}
                             {agenda.now.map(row)}
                         </>
                     )}
                     {agenda.days.map((day) => (
                         <div key={day.day}>
-                            {heading(dayName(day.day, now, clock))}
+                            {heading(dayName(day.day, now, clock, t))}
                             {day.rows.map(row)}
                         </div>
                     ))}
                     {agenda.now.length === 0 && agenda.days.length === 0 && (
-                        <p className="border-b px-5 py-8 text-center text-sm text-muted-foreground">Nothing is planned in the next {span}.</p>
+                        <p className="border-b px-5 py-8 text-center text-sm text-muted-foreground">{t("jobs.nothingIsPlannedInTheNext")} {span}.</p>
                     )}
                     {(later.length > 0 || paused.length > 0) && (
                         <div className="space-y-1 px-5 py-3 text-xs text-muted-foreground">
                             {later.length > 0 && (
                                 <p>
-                                    Not in the next {span}:{" "}
+                                    {t("jobs.notInTheNext")} {span}:{" "}
                                     {later.map((job) => `${job.name}${job.overview.nextRunAt ? ` (${clock.dayAndTime(Date.parse(job.overview.nextRunAt))})` : ""}`).join(", ")}
                                 </p>
                             )}
-                            {paused.length > 0 && <p>Paused: {paused.map((job) => job.name).join(", ")}</p>}
+                            {paused.length > 0 && <p>{t("jobs.pausedJobsUpcoming")} {paused.map((job) => job.name).join(", ")}</p>}
                         </div>
                     )}
                 </div>

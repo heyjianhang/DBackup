@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -19,7 +21,7 @@ import { AppearancePart } from "./appearance-part";
 import { ColorsPart } from "./colors-part";
 import { DatesPart } from "./dates-part";
 import { profileIndex } from "./profile-index";
-import { PROFILE_GROUPS, PROFILE_PARTS, profilePartFromAddress, profilePartOf, type ProfilePartId } from "./profile-parts";
+import { localizedProfileGroups, localizedProfileParts, profilePartFromAddress, profilePartOf, type ProfilePartId } from "./profile-parts";
 import { profileStates } from "./profile-states";
 import { RunsPart } from "./runs-part";
 import { SecurityPart } from "./security-part";
@@ -29,7 +31,7 @@ import { TablesPart } from "./tables-part";
 /** The ring a setting the search picked shows for a moment. */
 const MARK = ["ring-2", "ring-ring/60", "ring-offset-4", "ring-offset-card"];
 
-const PART_IDS = PROFILE_PARTS.map((part) => part.id);
+const localizedPartIds = localized((t) => localizedProfileParts(t).map((part) => part.id));
 
 /**
  * The Profile page, built like Settings: its parts on the left with the state of each and a search
@@ -37,13 +39,14 @@ const PART_IDS = PROFILE_PARTS.map((part) => part.id);
  * own. The open part lives in the address, and leaving one with unsaved changes asks first.
  */
 export function ProfileClient({ model }: { model: ProfileModel }) {
+    const t = useTranslations();
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const isMobile = useIsMobileState();
     const { theme } = useTheme();
     const tables = useTableDefaults();
-    const addressed = profilePartFromAddress(searchParams.get("part"), searchParams.get("tab"));
+    const addressed = profilePartFromAddress(searchParams.get("part"), searchParams.get("tab"), t);
     const current: ProfilePartId = addressed ?? "account";
     const [term, setTerm] = useState("");
     const [mark, setMark] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export function ProfileClient({ model }: { model: ProfileModel }) {
         else dirty.current.delete(part);
     }, []);
     // Every part is the viewer's own, so none is read-only as a whole. A field the group may not change says so itself.
-    const frame = useMemo(() => ({ readOnly: false, setDirty, describe: profilePartOf }), [setDirty]);
+    const frame = useMemo(() => ({ readOnly: false, setDirty, describe: (item: string) => profilePartOf(item, t) }), [setDirty, t]);
 
     // Closing the tab or reloading with unsaved changes asks the browser's own question.
     useEffect(() => {
@@ -103,9 +106,9 @@ export function ProfileClient({ model }: { model: ProfileModel }) {
             if (entry.part !== current || !addressed) navigate(entry.part);
         });
 
-    const index = useMemo(() => profileIndex(), []);
-    const search = useMemo(() => searchSettings(index, term, PART_IDS), [index, term]);
-    const states = useMemo(() => profileStates(model, { theme, colors: model.colors, tables }), [model, theme, tables]);
+    const index = useMemo(() => profileIndex(t), [t]);
+    const search = useMemo(() => searchSettings(index, term, localizedPartIds(t)), [index, term, t]);
+    const states = useMemo(() => profileStates(model, { theme, colors: model.colors, tables }, t), [model, theme, tables, t]);
     const searching = term.trim().length > 0;
 
     if (isMobile === undefined) return <SettingsSkeleton />;
@@ -122,21 +125,21 @@ export function ProfileClient({ model }: { model: ProfileModel }) {
             case "runs": return <RunsPart user={model.user} />;
         }
     })();
-    const results = <SettingsResults term={term} search={search} onPick={pick} describe={profilePartOf} where="your profile" />;
+    const results = <SettingsResults term={term} search={search} onPick={pick} describe={(item: string) => profilePartOf(item, t)} where={t("profile.yourProfile")} />;
 
     return (
         <SettingsFrameContext.Provider value={frame}>
             {isMobile ? (
                 searching || !addressed ? (
                     <div className="space-y-4">
-                        <SettingsSearchField value={term} onChange={setTerm} placeholder="Search your profile" />
-                        {searching ? <div className="overflow-clip rounded-xl border bg-card shadow-sm">{results}</div> : <SettingsPhoneList groups={PROFILE_GROUPS} states={states} onOpen={open} />}
+                        <SettingsSearchField value={term} onChange={setTerm} placeholder={t("profile.searchYourProfile")} />
+                        {searching ? <div className="overflow-clip rounded-xl border bg-card shadow-sm">{results}</div> : <SettingsPhoneList groups={localizedProfileGroups(t)} states={states} onOpen={open} />}
                     </div>
                 ) : (
                     <div className="space-y-3">
                         <Button variant="ghost" size="sm" className="-ml-2" onClick={() => guarded(() => navigate(null))}>
                             <ArrowLeft />
-                            Profile
+                            {t("common.profile")}
                         </Button>
                         <div className="flex min-h-[calc(100svh-9.25rem)] flex-col overflow-clip rounded-xl border bg-card text-card-foreground shadow-sm">{part}</div>
                     </div>
@@ -147,9 +150,9 @@ export function ProfileClient({ model }: { model: ProfileModel }) {
                     <div className="shrink-0 border-r">
                         <div className={RAIL_STICKY}>
                             <SettingsNav
-                                groups={PROFILE_GROUPS}
-                                label="Profile"
-                                searchPlaceholder="Search your profile"
+                                groups={localizedProfileGroups(t)}
+                                label={t("common.profile")}
+                                searchPlaceholder={t("profile.searchYourProfile")}
                                 current={current}
                                 states={states}
                                 term={term}
@@ -166,11 +169,11 @@ export function ProfileClient({ model }: { model: ProfileModel }) {
             <ConfirmDialog
                 open={leaving !== null}
                 onOpenChange={(next) => !next && setLeaving(null)}
-                title="Leave without saving?"
-                note="The changes are lost"
-                description={`${profilePartOf(current).label} holds changes that are not saved yet.`}
+                title={t("common.leaveWithoutSaving")}
+                note={t("common.theChangesAreLost")}
+                description={t("common.holdsChangesThatAreNotSaved", { value: profilePartOf(current, t).label })}
                 tone="warning"
-                confirmLabel="Discard and leave"
+                confirmLabel={t("common.discardAndLeave")}
                 onConfirm={() => {
                     const go = leaving;
                     dirty.current.delete(current);

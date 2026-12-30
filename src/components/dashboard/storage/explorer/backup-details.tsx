@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import Link from "next/link";
 import { Building2, Calendar, Database, Download, FolderOpen, Layers, Lock, RefreshCw, RotateCcw, ShieldCheck, TriangleAlert, Unlink } from "lucide-react";
 import { AdapterIcon } from "@/components/adapter/adapter-icon";
@@ -46,16 +48,17 @@ interface BackupDetailsProps {
     picked?: { name: string; onRestore?: () => void } | null;
 }
 
-const VERIFIED_BY: Record<string, string> = {
-    "post-upload": "after the upload",
-    manual: "checked by hand",
-    scheduled: "by the integrity check task",
-};
+const localizedVerifiedBy = localized<Record<string, string>>((t) => ({
+    "post-upload": t("common.afterTheUpload"),
+    manual: t("backups.checkedByHand"),
+    scheduled: t("backups.byTheIntegrityCheckTask"),
+}));
 
-const COMPRESSION: Record<string, string> = { GZIP: "Gzip", BROTLI: "Brotli", ZSTD: "Zstandard", NONE: "None" };
+const localizedCompression = localized<Record<string, string>>((t) => ({ GZIP: "Gzip", BROTLI: "Brotli", ZSTD: "Zstandard", NONE: t("common.none") }));
 
 /** The backups of a chain as boxes: F for the full, the number for each incremental. */
 function ChainStrip({ chain, current }: { chain: ExplorerFile[]; current: number }) {
+    const t = useTranslations();
     const pitch = 3.25; // rem between two boxes
     return (
         <div className="shrink-0">
@@ -88,7 +91,7 @@ function ChainStrip({ chain, current }: { chain: ExplorerFile[]; current: number
                 <div className="mt-2 ml-2" style={{ width: `${pitch * current + 2.25}rem` }}>
                     <div className="h-2 rounded-b-md border border-t-0 border-muted-foreground/60" />
                     <p className="mt-1 text-center text-xs whitespace-nowrap text-muted-foreground">
-                        a restore reads these {current + 1}
+                        {t("backups.aRestoreReadsThese")} {current + 1}
                     </p>
                 </div>
             )}
@@ -106,11 +109,12 @@ function Fact({ icon: Icon, children }: { icon: typeof Layers; children: React.R
 }
 
 function ChainSection({ chain, file }: { chain: ExplorerFile[]; file: ExplorerFile }) {
+    const t = useTranslations();
     const current = Math.max(0, chain.findIndex((member) => member.path === file.path));
     const later = chain.slice(current + 1);
     const readBytes = chain.slice(0, current + 1).reduce((sum, member) => sum + member.size, 0);
     return (
-        <Section title="Its chain" aside={<>Chain of <DateDisplay date={madeAt(chain[0])} format="P" /> · {count(chain.length, "backup")}</>}>
+        <Section title={t("backups.itsChain")} aside={<>{t("backups.chainOf")} <DateDisplay date={madeAt(chain[0])} format="P" /> · {count(chain.length, "backup", undefined, t)}</>}>
             <div className="space-y-3 rounded-lg border p-3">
                 {/* A long chain, like an hourly one, scrolls sideways instead of widening the panel. */}
                 <ScrollArea horizontal className="max-w-full">
@@ -120,13 +124,13 @@ function ChainSection({ chain, file }: { chain: ExplorerFile[]; file: ExplorerFi
                 </ScrollArea>
                 <div className="min-w-0 space-y-2">
                     {current === 0 ? (
-                        <Fact icon={Layers}>The full backup of the chain. {later.length > 0 ? `The ${count(later.length, "incremental")} after it build on it.` : "Nothing builds on it yet."}</Fact>
+                        <Fact icon={Layers}>{t("backups.theFullBackupOfTheChain")} {later.length > 0 ? t("backups.theAfterItBuildOnIt", { count: count(later.length, "incremental", undefined, t) }) : t("backups.nothingBuildsOnItYet")}</Fact>
                     ) : (
-                        <Fact icon={Layers}>A restore reads the full and the incrementals 1 to {current}, {formatBytes(readBytes, 1)} in all.</Fact>
+                        <Fact icon={Layers}>{t("backups.chainReadTotal", { index: current, size: formatBytes(readBytes, 1) })}</Fact>
                     )}
                     {later.length > 0 && (
                         <Fact icon={Lock}>
-                            {later.length === 1 ? "Incremental" : "Incrementals"} {later.map((member) => member.chain?.index).join(", ")} {later.length === 1 ? "builds" : "build"} on it, so it can only be deleted together with {later.length === 1 ? "it" : "them"}.
+                            {t("backups.deleteWithDependents", { indexes: later.map((member) => member.chain?.index).join(t.locale === "zh-CN" ? "、" : ", "), suffix: later.length === 1 ? "" : "s", inflection: later.length === 1 ? "builds" : "build", inflection2: later.length === 1 ? "it" : "them" })}.
                         </Fact>
                     )}
                 </div>
@@ -137,19 +141,20 @@ function ChainSection({ chain, file }: { chain: ExplorerFile[]; file: ExplorerFi
 
 /** Where a restore and a download read from, and whether that works right now. */
 function ReadFrom({ here, alternative }: { here: ExplorerDestination; alternative?: string }) {
+    const t = useTranslations();
     const answer = answerOf(here);
     return (
         <p className={cn("flex items-center gap-2 text-xs", answer === "online" || answer === "away" ? "text-muted-foreground" : answer === "missed" ? "text-warning" : "text-destructive")}>
             <AnswerDot answer={answer} />
             <span className="min-w-0">
-                {answer === "online" && <>Restore and download read from <span className="font-medium text-foreground">{here.name}</span>, which answers right now.</>}
-                {answer === "missed" && <>Restore and download read from {here.name}, which missed its last check.</>}
+                {answer === "online" && <>{t("backups.restoreAndDownloadReadFrom")} <span className="font-medium text-foreground">{here.name}</span>{t("backups.whichAnswersRightNow")}</>}
+                {answer === "missed" && <>{t("backups.restoreAndDownloadReadFrom")} {here.name}{t("backups.whichMissedItsLastCheck")}</>}
                 {answer === "away" && (alternative
-                    ? <>{here.name} is air-gapped and not connected. {alternative} holds the same backup and answers right now.</>
-                    : <>{here.name} is air-gapped and not connected. Connect it to restore or download this backup.</>)}
+                    ? <>{here.name} {t("backups.isAirGappedAndNotConnected")} {alternative} {t("backups.holdsTheSameBackupAndAnswers")}</>
+                    : <>{here.name} {t("backups.isAirGappedAndNotConnectedBackupDetails")}</>)}
                 {answer === "offline" && (alternative
-                    ? <>{here.name} is offline. {alternative} holds the same backup and answers right now.</>
-                    : <>No copy answers right now. Restore and download fail until {here.name} answers again.</>)}
+                    ? <>{here.name} {t("backups.isOffline")} {alternative} {t("backups.holdsTheSameBackupAndAnswers")}</>
+                    : <>{t("backups.noCopyAnswersRightNowRestore")} {here.name} {t("backups.answersAgain")}</>)}
             </span>
         </p>
     );
@@ -179,9 +184,10 @@ export function Banner({ tone, icon: Icon, title, children, action }: { tone: ke
 
 /** Everything about one backup: its copies, its chain, what it holds and its last check. */
 export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywhere, onCheckDestination, canViewHistory, frame = "sheet", picked = null }: BackupDetailsProps) {
+    const t = useTranslations();
     const { file, destinationId, copies, job, chain, execution } = data;
     const handlers = handlersFor(file, destinationId);
-    const groups = backupActions(file, { ...handlers, onDelete: onDeleteEverywhere ?? handlers.onDelete });
+    const groups = backupActions(file, { ...handlers, onDelete: onDeleteEverywhere ?? handlers.onDelete }, t);
     const missing = copies.filter((copy) => copy.state === "missing");
     const stored = copies.filter((copy) => copy.state === "stored");
     const here = destinations.get(destinationId);
@@ -191,20 +197,20 @@ export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywh
     };
     const answering = stored.filter((copy) => answers(copy.destinationId));
     const alternative = answering.find((copy) => copy.destinationId !== destinationId);
-    const started = startedBy(file);
+    const started = startedBy(file, t);
     const took = execution?.endedAt ? Date.parse(execution.endedAt) - Date.parse(execution.startedAt) : null;
-    const jobName = job?.name ?? file.jobName ?? "Backup";
+    const jobName = job?.name ?? file.jobName ?? t("backup.result");
     // In All tenants the panel names the tenant, whose backup it is.
     const { allTenants } = useTenantView();
     const tenantName = useTenantName();
     const tenant = allTenants ? tenantName(here?.tenantId ?? job?.tenantId) : null;
 
     const stats: DetailStat[] = [
-        { label: "Snapshot", value: formatBytes(snapshotBytes(file), 1), extra: "what a restore brings back" },
-        { label: "Stored", value: formatBytes(file.size, 1), extra: snapshotBytes(file) > file.size ? "this archive alone" : "at each destination" },
+        { label: t("backup.snapshot"), value: formatBytes(snapshotBytes(file), 1), extra: t("backups.whatARestoreBringsBack") },
+        { label: t("common.stored"), value: formatBytes(file.size, 1), extra: snapshotBytes(file) > file.size ? t("backups.thisArchiveAlone") : t("backups.atEachDestination") },
         took !== null
-            ? { label: "Took", value: formatDuration(took), extra: started?.label ?? undefined }
-            : { label: "Started by", value: started?.label ?? "-", extra: execution ? undefined : "no run in History" },
+            ? { label: t("history.took"), value: formatDuration(took), extra: started?.label ?? undefined }
+            : { label: t("history.starter"), value: started?.label ?? "-", extra: execution ? undefined : t("backups.noRunInHistory") },
     ];
 
     const inside = file.databases && file.databases.length > 0
@@ -217,11 +223,11 @@ export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywh
     const restorePicked = picked?.onRestore && inside.length > 1 && inside.some((entry) => entry.name === picked.name) ? picked : null;
 
     const facts = [
-        { label: "Compression", value: file.compression ? COMPRESSION[file.compression] ?? file.compression : "None" },
-        { label: "Encryption", value: file.isEncrypted ? "Encrypted" : "Not encrypted" },
-        ...(file.engineVersion ? [{ label: "Engine", value: `${file.engineEdition ? `${file.engineEdition} ` : ""}${file.engineVersion}` }] : []),
-        ...(file.storageClass ? [{ label: "Storage class", value: file.storageClass }] : []),
-        { label: "Path", value: <span title={file.path}>{file.path}</span> },
+        { label: t("backup.compress"), value: file.compression ? localizedCompression(t)[file.compression] ?? file.compression : "None" },
+        { label: t("backup.encrypt"), value: file.isEncrypted ? "Encrypted" : t("common.notEncrypted") },
+        ...(file.engineVersion ? [{ label: t("common.engine"), value: `${file.engineEdition ? `${file.engineEdition} ` : ""}${file.engineVersion}` }] : []),
+        ...(file.storageClass ? [{ label: t("common.storageClass"), value: file.storageClass }] : []),
+        { label: t("common.path"), value: <span title={file.path}>{file.path}</span> },
     ];
 
     return (
@@ -239,9 +245,9 @@ export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywh
                         <TenantLine name={tenant} className="mt-0.5" />
                         <div className="mt-2 flex flex-wrap gap-1.5">
                             <TypeChip file={file} />
-                            {file.isEncrypted && <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium">Encrypted</span>}
-                            {file.locked && <span className="inline-flex h-5 items-center rounded-md bg-warning/10 px-1.5 text-[11px] font-medium text-warning">Locked</span>}
-                            {job?.kind === "deleted" && <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium">Job deleted</span>}
+                            {file.isEncrypted && <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium">{t("common.encrypted")}</span>}
+                            {file.locked && <span className="inline-flex h-5 items-center rounded-md bg-warning/10 px-1.5 text-[11px] font-medium text-warning">{t("backups.locked")}</span>}
+                            {job?.kind === "deleted" && <span className="inline-flex h-5 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium">{t("common.jobDeleted")}</span>}
                         </div>
                     </div>
                 </div>
@@ -256,30 +262,30 @@ export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywh
                         // The other databases stay a click away in the menu, as Restore.
                         <Button variant="outline" size="sm" onClick={() => restorePicked.onRestore?.()}>
                             <RotateCcw />
-                            Restore {restorePicked.name}
+                            {t("restore.data")} {restorePicked.name}
                         </Button>
                     ) : handlers.onRestore && (
                         <Button variant="outline" size="sm" onClick={() => handlers.onRestore?.()}>
                             <RotateCcw />
-                            Restore
+                            {t("restore.data")}
                         </Button>
                     )}
                     {handlers.onDownload && (
                         <Button variant="outline" size="sm" onClick={() => handlers.onDownload?.()}>
                             <Download />
-                            Download
+                            {t("common.download")}
                         </Button>
                     )}
                     {handlers.onToggleLock && (
                         <Button variant="outline" size="sm" onClick={handlers.onToggleLock}>
                             <Lock />
-                            {file.locked ? "Unlock" : "Lock"}
+                            {file.locked ? t("backups.unlock") : t("backups.lock")}
                         </Button>
                     )}
                     {handlers.onVerify && (
                         <Button variant="outline" size="sm" onClick={handlers.onVerify}>
                             <ShieldCheck />
-                            Verify
+                            {t("check.verify")}
                         </Button>
                     )}
                     <BackupRowMenu name={file.name} groups={groups} variant="outline" />
@@ -293,21 +299,21 @@ export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywh
                         <Banner
                             tone="warning"
                             icon={TriangleAlert}
-                            title={`${missing.length} of ${copies.length} copies ${missing.length === 1 ? "is" : "are"} missing`}
+                            title={t("backups.ofCopiesMissing", { count: missing.length, count2: copies.length, inflection: missing.length === 1 ? "is" : "are" })}
                             action={canViewHistory && execution ? (
                                 <Link href={runHref(execution.id, "backups")} className="inline-block font-medium hover:underline hover:underline-offset-4">
-                                    Open the run
+                                    {t("common.openTheRun")}
                                 </Link>
                             ) : undefined}
                         >
                             {execution?.status === "Partial"
-                                ? `The run ended as Partial, its upload to ${missing.map((copy) => destinations.get(copy.destinationId)?.name).join(", ")} failed.`
-                                : `${missing.map((copy) => destinations.get(copy.destinationId)?.name).join(", ")} ${missing.length === 1 ? "holds" : "hold"} older backups of this job but not this one.`}
+                                ? t("backups.theRunEndedAsPartialIts", { value: missing.map((copy) => destinations.get(copy.destinationId)?.name).join(", ") })
+                                : t("backups.olderBackupsOfThisJobBut", { value: missing.map((copy) => destinations.get(copy.destinationId)?.name).join(", "), inflection: missing.length === 1 ? "holds" : "hold" })}
                         </Banner>
                     )}
                     {job?.kind === "deleted" && (
-                        <Banner tone="neutral" icon={Unlink} title="The job was deleted">
-                            Retention stopped with it, so this backup stays until you delete it.
+                        <Banner tone="neutral" icon={Unlink} title={t("backups.theJobWasDeleted")}>
+                            {t("backups.retentionStoppedWithItSoThis")}
                         </Banner>
                     )}
 
@@ -315,7 +321,7 @@ export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywh
 
                     {chain && chain.length > 1 && <ChainSection chain={chain} file={file} />}
 
-                    <Section title="Stored at" aside={stored.length > 0 ? `${answering.length} of ${stored.length} answering right now` : undefined}>
+                    <Section title={t("backups.storedAt")} aside={stored.length > 0 ? t("backups.ofAnsweringRightNow", { count: answering.length, count2: stored.length }) : undefined}>
                         <ul className="divide-y rounded-lg border">
                             {copies.map((copy) => {
                                 const destination = destinations.get(copy.destinationId);
@@ -328,35 +334,35 @@ export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywh
                                         {destination ? <DestinationTile destination={destination} /> : <span className="size-8" />}
                                         <div className="min-w-0 flex-1">
                                             <span className="flex items-center gap-2 text-sm font-medium">
-                                                <span className="truncate">{destination?.name ?? "Removed destination"}</span>
+                                                <span className="truncate">{destination?.name ?? t("backups.removedDestination")}</span>
                                                 {copy.state === "missing" && (
-                                                    <span className="inline-flex h-5 shrink-0 items-center rounded-md border border-dashed border-warning/60 px-1.5 text-[11px] font-medium text-warning">Missing</span>
+                                                    <span className="inline-flex h-5 shrink-0 items-center rounded-md border border-dashed border-warning/60 px-1.5 text-[11px] font-medium text-warning">{t("backups.missing")}</span>
                                                 )}
                                                 {copy.destinationId === destinationId && stored.length > 1 && (
-                                                    <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium">Shown here</span>
+                                                    <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium">{t("backups.shownHere")}</span>
                                                 )}
                                                 {copy.state === "stored" && destination && <AnswerText destination={destination} />}
                                             </span>
                                             <span className="block truncate text-xs text-muted-foreground">
                                                 {copy.state === "missing"
-                                                    ? "Not at this destination"
+                                                    ? t("backups.notAtThisDestination")
                                                     : copyFile?.verification?.passed
-                                                        ? <>Verified <DateDisplay date={copyFile.verification.verifiedAt} format="Pp" /></>
-                                                        : copyFile?.verification ? "Check failed" : "Not checked"}
+                                                        ? <>{t("backups.verified")} <DateDisplay date={copyFile.verification.verifiedAt} format="Pp" /></>
+                                                        : copyFile?.verification ? t("backups.checkFailed") : t("restore.unknown")}
                                                 {offline
-                                                    ? " · a restore from here fails"
+                                                    ? t("backups.aRestoreFromHereFails")
                                                     : answer === "away"
-                                                        ? " · connect it to restore from here"
-                                                        : copy.state === "stored" && destination?.listError ? " · its list is old" : ""}
+                                                        ? t("backups.connectItToRestoreFromHere")
+                                                        : copy.state === "stored" && destination?.listError ? t("backups.itsListIsOld") : ""}
                                             </span>
                                         </div>
                                         {(offline || answer === "away") && onCheckDestination ? (
                                             <Button variant="outline" size="sm" className="h-7" onClick={() => onCheckDestination(copy.destinationId)}>
                                                 <RefreshCw />
-                                                Check now
+                                                {t("backups.checkNow")}
                                             </Button>
                                         ) : copyHandlers?.onDownload && (
-                                            <Button variant="ghost" className="size-8 p-0" onClick={() => copyHandlers.onDownload?.()} aria-label={`Download from ${destination?.name ?? "this destination"}`}>
+                                            <Button variant="ghost" className="size-8 p-0" onClick={() => copyHandlers.onDownload?.()} aria-label={t("backups.downloadFrom", { value: destination?.name ?? t("backups.thisDestination") })}>
                                                 <Download />
                                             </Button>
                                         )}
@@ -366,7 +372,7 @@ export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywh
                         </ul>
                     </Section>
 
-                    <Section title="What is inside" aside={contentsOf(file)}>
+                    <Section title={t("backups.whatIsInside")} aside={contentsOf(file, t)}>
                         <ul className="divide-y rounded-lg border">
                             {inside.map((entry) => (
                                 <li key={entry.name} className={cn("flex items-center gap-3 px-3 py-2", picked?.name === entry.name && "bg-muted/50")}>
@@ -377,7 +383,7 @@ export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywh
                                         <span className="flex items-center gap-2 text-sm font-medium">
                                             <span className="truncate">{entry.name}</span>
                                             {picked?.name === entry.name && (
-                                                <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium">Picked on the timeline</span>
+                                                <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-muted px-1.5 text-[11px] font-medium">{t("backups.pickedOnTheTimeline")}</span>
                                             )}
                                         </span>
                                         {entry.detail && <span className="block truncate text-xs text-muted-foreground">{entry.detail}</span>}
@@ -389,7 +395,7 @@ export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywh
                                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50">
                                         {file.sourceType && file.sourceType !== "directory-only" ? <AdapterIcon adapterId={file.sourceType} className="size-4" /> : <FolderOpen className="size-4 text-muted-foreground" />}
                                     </span>
-                                    <span className="min-w-0 flex-1 truncate text-sm">{contentsOf(file)}</span>
+                                    <span className="min-w-0 flex-1 truncate text-sm">{contentsOf(file, t)}</span>
                                 </li>
                             )}
                             {folders > 0 && inside.length > 0 && (
@@ -397,41 +403,41 @@ export function BackupDetails({ data, destinations, handlersFor, onDeleteEverywh
                                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50">
                                         <FolderOpen className="size-4 text-muted-foreground" />
                                     </span>
-                                    <span className="min-w-0 flex-1 truncate text-sm">{count(folders, "folder")}</span>
+                                    <span className="min-w-0 flex-1 truncate text-sm">{count(folders, "folder", undefined, t)}</span>
                                 </li>
                             )}
                         </ul>
                     </Section>
 
-                    <Section title="Integrity">
+                    <Section title={t("backups.integrity")}>
                         <div className="flex items-center gap-3 rounded-lg border px-3 py-2">
                             <div className="min-w-0 flex-1">
                                 <IntegrityBadge verification={file.verification} />
                                 {file.verification && (
                                     <span className="block text-xs text-muted-foreground">
-                                        <DateDisplay date={file.verification.verifiedAt} format="Pp" /> · {VERIFIED_BY[file.verification.trigger] ?? "checked"}
+                                        <DateDisplay date={file.verification.verifiedAt} format="Pp" /> · {localizedVerifiedBy(t)[file.verification.trigger] ?? t("common.checked")}
                                     </span>
                                 )}
                             </div>
                             {handlers.onVerify && (
                                 <Button variant="ghost" size="sm" onClick={handlers.onVerify}>
-                                    {file.verification ? "Verify again" : "Verify"}
+                                    {file.verification ? t("backups.verifyAgain") : t("check.verify")}
                                 </Button>
                             )}
                         </div>
                     </Section>
 
-                    <Section title="More">
+                    <Section title={t("common.morePasswordsPart")}>
                         <FactList facts={facts} />
                     </Section>
 
                     {execution && (
                         <p className="flex items-center gap-2 text-xs text-muted-foreground">
                             <Calendar className="size-3.5" aria-hidden="true" />
-                            Made by the run of <DateDisplay date={execution.startedAt} format="Pp" />
+                            {t("backups.madeByTheRunOf")} <DateDisplay date={execution.startedAt} format="Pp" />
                             {canViewHistory && (
                                 <Link href={runHref(execution.id, "backups")} className="font-medium text-foreground hover:underline hover:underline-offset-4">
-                                    Open the run
+                                    {t("common.openTheRun")}
                                 </Link>
                             )}
                         </p>

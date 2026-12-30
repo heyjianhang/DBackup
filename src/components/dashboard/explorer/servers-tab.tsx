@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SortingState } from "@tanstack/react-table";
@@ -25,22 +27,23 @@ import { ServerCard } from "./server-card";
 import { serverColumns } from "./server-columns";
 import { matchesQuick, serverHref, serverRows, serversSummary, type ServerQuick, type ServerRow } from "./server-model";
 
-const QUICK: { value: ServerQuick; label: string; dot?: string }[] = [
-    { value: "all", label: "All" },
-    { value: "behind", label: "Behind", dot: "bg-warning" },
-    { value: "uncovered", label: "Not all backed up" },
-];
+const localizedQuick = localized<{ value: ServerQuick; label: string; dot?: string }[]>((t) => [
+    { value: "all", label: t("history.all") },
+    { value: "behind", label: t("explorer.behindServersTab"), dot: "bg-warning" },
+    { value: "uncovered", label: t("explorer.notAllBackedUp") },
+]);
 
 const tenantOfServer = (row: ServerRow) => row.server.tenantId;
 
 /** The Servers tab with every server and database of the overview, which the paged Databases tab does not read. */
 export function ServersOfOverview({ canOpenBackups, cards }: Omit<ServersTabProps, "overview">) {
+    const t = useTranslations();
     const overview = useDatabaseData<DatabaseOverview>("/api/databases");
     if (!overview.data) {
         return overview.error ? (
-            <DatabasesEmpty joined title="The servers could not be loaded">
+            <DatabasesEmpty joined title={t("explorer.theServersCouldNotBeLoadedServersTab")}>
                 {overview.error}{" "}
-                <Button variant="link" className="h-auto p-0" onClick={overview.reload}>Try again</Button>
+                <Button variant="link" className="h-auto p-0" onClick={overview.reload}>{t("common.tryAgain")}</Button>
             </DatabasesEmpty>
         ) : <DatabasesSkeleton />;
     }
@@ -61,8 +64,9 @@ interface ServersTabProps {
  * opens the page of the server.
  */
 export function ServersTab({ overview, canOpenBackups, cards }: ServersTabProps) {
+    const t = useTranslations();
     const router = useRouter();
-    const loaded = useDatabaseData<ServersOverview>("/api/databases/servers", "The servers could not be loaded.");
+    const loaded = useDatabaseData<ServersOverview>("/api/databases/servers", t("explorer.theServersCouldNotBeLoaded"));
     const [quick, setQuick] = useState<ServerQuick>("all");
     const [sorting, setSorting] = useState<SortingState>([{ id: "server", desc: false }]);
 
@@ -86,23 +90,23 @@ export function ServersTab({ overview, canOpenBackups, cards }: ServersTabProps)
         tenantName: tenantName(row),
         onOpen: () => open(row),
         go: (href) => router.push(href),
-    }), [open, tenantName, coverage, canOpenBackups, router]);
+    }, t), [open, tenantName, coverage, canOpenBackups, router, t]);
 
     const columns = useMemo(() => withTenantColumn(serverColumns({
         coverage,
         backups,
         biggest: Math.max(0, ...rows.map((row) => row.size ?? 0)),
         renderActions: (row) => <BackupRowMenu name={row.server.name} groups={groupsFor(row)} />,
-    }), tenantColumn), [coverage, backups, rows, groupsFor, tenantColumn]);
+    }, t), tenantColumn), [coverage, backups, rows, groupsFor, tenantColumn, t]);
 
     const filterableColumns = useMemo<DataTableFilterableColumn<ServerRow>[]>(() => {
         const engines = [...new Set(rows.map((row) => row.server.adapterId))];
         // The numbers come from the table, so they count what the quick filter and the search leave.
         const byEngine: DataTableFilterableColumn<ServerRow> = {
             id: "engine",
-            title: "Engine",
-            note: "The numbers count the servers",
-            unavailableLabel: "No servers with the other filters",
+            title: t("common.engine"),
+            note: t("explorer.theNumbersCountTheServers"),
+            unavailableLabel: t("explorer.noServersWithTheOtherFilters"),
             options: engines.map((adapterId) => ({
                 value: adapterId,
                 label: kindNames.get(adapterId) ?? adapterId,
@@ -110,7 +114,7 @@ export function ServersTab({ overview, canOpenBackups, cards }: ServersTabProps)
             })),
         };
         return tenantFilter ? [byEngine, tenantFilter] : [byEngine];
-    }, [rows, tenantFilter]);
+    }, [rows, tenantFilter, t]);
 
     const behind = summary.behind[0];
     return (
@@ -118,25 +122,25 @@ export function ServersTab({ overview, canOpenBackups, cards }: ServersTabProps)
             <ExplorerStrip
                 joined
                 cells={[
-                    { label: "Servers", icon: Server, value: summary.servers.toLocaleString(), extra: `on ${count(summary.engines, "engine")}` },
-                    { label: "Databases", icon: Database, value: summary.databases.toLocaleString(), extra: coverage ? `${summary.covered.toLocaleString()} in a job` : "as the servers list them" },
-                    { label: "New versions", icon: CircleArrowUp, value: loaded.data ? loaded.data.newVersions.toLocaleString() : "-", extra: "in the last 30 days" },
+                    { label: t("explorer.servers"), icon: Server, value: summary.servers.toLocaleString(), extra: t("common.onDatabaseExplorer", { count: count(summary.engines, "engine", undefined, t) }) },
+                    { label: t("common.databases"), icon: Database, value: summary.databases.toLocaleString(), extra: coverage ? t("explorer.inAJob", { covered: summary.covered.toLocaleString() }) : t("explorer.asTheServersListThem") },
+                    { label: t("explorer.newVersionsServersTab"), icon: CircleArrowUp, value: loaded.data ? loaded.data.newVersions.toLocaleString() : "-", extra: t("common.inTheLast30Days") },
                     backups
                         ? {
-                            label: "Behind",
+                            label: t("explorer.behindServersTab"),
                             icon: TriangleAlert,
                             value: summary.behind.length.toLocaleString(),
                             tone: summary.behind.length > 0 ? "warning" : undefined,
-                            extra: behind ? `${behind.server.name} takes not every backup of its engine` : "every server takes the backups of its engine",
+                            extra: behind ? t("explorer.takesNotEveryBackupOfIts", { name: behind.server.name }) : t("explorer.everyServerTakesTheBackupsOf"),
                         }
-                        : { label: "Engines", icon: Boxes, value: summary.engines.toLocaleString(), extra: "kinds of database" },
+                        : { label: t("explorer.engines"), icon: Boxes, value: summary.engines.toLocaleString(), extra: t("explorer.kindsOfDatabase") },
                     {
-                        label: "Online",
+                        label: t("common.online"),
                         icon: Activity,
                         value: summary.online.toLocaleString(),
-                        unit: `of ${summary.servers.toLocaleString()}`,
+                        unit: t("common.ofConnectionStrip", { count: summary.servers.toLocaleString() }),
                         tone: summary.online < summary.servers ? "warning" : undefined,
-                        extra: summary.online < summary.servers ? `${count(summary.servers - summary.online, "server")} not answering` : "every server answers",
+                        extra: summary.online < summary.servers ? t("explorer.notAnswering", { count: count(summary.servers - summary.online, "server", undefined, t) }) : t("explorer.everyServerAnswers"),
                     },
                 ]}
             />
@@ -146,7 +150,7 @@ export function ServersTab({ overview, canOpenBackups, cards }: ServersTabProps)
                 columns={columns}
                 data={shown}
                 searchKey="server"
-                searchPlaceholder="Search servers"
+                searchPlaceholder={t("explorer.searchServers")}
                 filterableColumns={filterableColumns}
                 initialColumnVisibility={{ engine: false }}
                 sorting={sorting}
@@ -168,10 +172,10 @@ export function ServersTab({ overview, canOpenBackups, cards }: ServersTabProps)
                 )}
                 toolbarExtra={(
                     <QuickFilter
-                        aria-label="Filter the servers"
+                        aria-label={t("explorer.filterTheServers")}
                         value={quick}
                         onChange={setQuick}
-                        options={QUICK.filter((option) => backups || option.value !== "behind").filter((option) => coverage || option.value !== "uncovered")
+                        options={localizedQuick(t).filter((option) => backups || option.value !== "behind").filter((option) => coverage || option.value !== "uncovered")
                             .map((option) => ({ ...option, count: rows.filter((row) => matchesQuick(row, option.value)).length }))}
                     />
                 )}

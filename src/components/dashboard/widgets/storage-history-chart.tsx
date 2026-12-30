@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { localized } from "@/i18n/translate";
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
 import { CHART_TOOLTIP, ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { useDateFormatter } from "@/hooks/use-date-formatter";
@@ -7,9 +9,9 @@ import { cn, formatBytes } from "@/lib/utils";
 import { byteTicks, dayTicks, type HistoryPoint } from "./storage-history-data";
 
 /** Neutral like the destination bars on the dashboard. The newest measurement carries the accent. */
-const chartConfig = {
-    size: { label: "Size", color: "color-mix(in oklab, var(--foreground) 55%, transparent)" },
-} satisfies ChartConfig;
+const localizedChartConfig = localized((t) => ({
+    size: { label: t("history.size"), color: "color-mix(in oklab, var(--foreground) 55%, transparent)" },
+} satisfies ChartConfig));
 
 /** Above this many bars the gaps and the rounded corners disappear, or they eat the bar. */
 const DENSE = 60;
@@ -23,6 +25,7 @@ interface StorageHistoryChartProps {
 
 /** Size over time, one bar per measured day and the newest one in the accent colour. */
 export function StorageHistoryChart({ points, daily, dayKey }: StorageHistoryChartProps) {
+    const t = useTranslations();
     const { formatDate } = useDateFormatter();
     const y = byteTicks(Math.max(...points.map((point) => point.size ?? 0)));
     const days = dayTicks(points, dayKey);
@@ -32,7 +35,7 @@ export function StorageHistoryChart({ points, daily, dayKey }: StorageHistoryCha
     const newest = points[points.length - 1]?.at;
 
     return (
-        <ChartContainer config={chartConfig} className="aspect-auto size-full">
+        <ChartContainer config={localizedChartConfig(t)} className="aspect-auto size-full">
             <BarChart
                 data={points}
                 margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
@@ -73,12 +76,12 @@ export function StorageHistoryChart({ points, daily, dayKey }: StorageHistoryCha
                             <div className={cn(CHART_TOOLTIP, "gap-0.5")}>
                                 <span className="text-muted-foreground">{formatDate(new Date(point.at), daily ? "P" : "Pp")}</span>
                                 {point.size === null ? (
-                                    <span className="text-muted-foreground">Not measured</span>
+                                    <span className="text-muted-foreground">{t("widgets.notMeasured")}</span>
                                 ) : (
                                     <>
                                         <span className="font-medium tabular-nums">{formatBytes(point.size)}</span>
                                         <span className="text-muted-foreground tabular-nums">
-                                            {point.count.toLocaleString()} backup{point.count === 1 ? "" : "s"}
+                                            {t.count(point.count, "backup")}
                                         </span>
                                     </>
                                 )}

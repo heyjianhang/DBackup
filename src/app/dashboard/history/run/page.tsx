@@ -1,3 +1,4 @@
+import { getTranslations } from "@/i18n/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { RunPage } from "@/components/dashboard/history/run-page";
@@ -7,11 +8,15 @@ import { cancellableRunTypes } from "@/lib/auth/run-cancel-rule";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 
 /** The name of the browser tab, which the root layout ends with the name of the instance. */
-export const metadata: Metadata = { title: "Run" };
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations();
+    return { title: t("history.run") };
+}
 
 export const dynamic = "force-dynamic";
 
 export default async function HistoryRunPage() {
+    const t = await getTranslations();
     await redirectWithoutTenant();
     const viewer = await redirectWithoutRight(PERMISSIONS.HISTORY.READ);
     const permissions = viewer.permissions;
@@ -20,7 +25,7 @@ export default async function HistoryRunPage() {
     return (
         <>
             {/* The head of the page names the run, the header bar the page. */}
-            <h1 className="sr-only">Run</h1>
+            <h1 className="sr-only">{t("history.run")}</h1>
             <Suspense>
                 <RunPage
                     access={{

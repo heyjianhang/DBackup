@@ -1,10 +1,13 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english, localized } from "@/i18n/translate";
 import { saveGeneralSettingsAction } from "@/app/actions/settings/settings";
 import { SwitchList, SwitchRow } from "@/components/adapter/setting-switches";
 import { Input } from "@/components/ui/input";
 import { NumberStepper } from "@/components/ui/number-stepper";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DEFAULT_HEALTHY_INTERVAL_MINUTES, HEALTH_INTERVAL_CHOICES } from "@/lib/core/health-pacing";
 import type { GeneralSettings } from "@/services/system/settings-types";
 import { Field, PartFrame, SaveBar, useSettingsFrame, usePartSave, usePartValues } from "./settings-frame";
 import { MAX_RUN_CHOICES, STUCK_CHOICES, changesOf, minutesText, withSaved, zoneExample } from "./settings-values";
@@ -13,18 +16,24 @@ import { TimezoneField } from "./timezone-field";
 export const MAX_RUNS = 10;
 
 /** The words of the save bar for this part. */
-export const GENERAL_FIELDS = {
-    instanceName: { label: "Name" },
-    timezone: { label: "Time zone" },
-    maxConcurrentJobs: { label: "Runs at the same time" },
-    stuckTimeoutMinutes: { label: "Fail a run that stops reporting after", show: minutesText },
-    maxRunMinutes: { label: "Fail a run that takes longer than", show: (minutes: number) => (minutes === 0 ? "No limit" : minutesText(minutes)) },
-    checkForUpdates: { label: "Look for new versions" },
-    showQuickSetup: { label: "Show Quick Setup in the sidebar" },
-} as const;
+export const localizedGeneralFields = localized((t) => ({
+    instanceName: { label: t("common.name") },
+    timezone: { label: t("common.timeZone") },
+    maxConcurrentJobs: { label: t("settings.runsAtTheSameTime") },
+    stuckTimeoutMinutes: { label: t("settings.failARunThatStopsReporting"), show: (item: number) => minutesText(item, t) },
+    maxRunMinutes: { label: t("settings.failARunThatTakesLonger"), show: (minutes: number) => (minutes === 0 ? t("common.noLimit") : minutesText(minutes, t)) },
+    checkForUpdates: { label: t("settings.lookForNewVersions") },
+    showQuickSetup: { label: t("settings.showQuickSetupInTheSidebar") },
+    healthyCheckMinutes: { label: t("settings.checkHealthyConnectionsEvery"), show: (item: number) => minutesText(item, t) },
+    healthCheckSpread: { label: t("settings.spreadTheHealthChecksOverThe") },
+    healthCheckWindowStart: { label: t("settings.healthChecksStartFromSecond"), show: (second: number) => String(second) },
+    healthCheckWindowEnd: { label: t("settings.healthChecksStartUntilSecond"), show: (second: number) => String(second) },
+} as const));
+export const GENERAL_FIELDS = localizedGeneralFields(english);
 
 /** The name of the instance, the clock of the scheduler, how many runs start at once and two switches. */
 export function GeneralPart({ saved }: { saved: GeneralSettings }) {
+    const t = useTranslations();
     const { readOnly } = useSettingsFrame();
     const form = usePartValues("general", saved);
     const save = usePartSave("general");
@@ -35,19 +44,19 @@ export function GeneralPart({ saved }: { saved: GeneralSettings }) {
         <>
             <PartFrame part="general">
                 <fieldset disabled={readOnly} className="min-w-0 space-y-6">
-                    <Field label="Name" setting="general.name" hint={name ? `The sidebar shows ${name} on top, the browser tab reads DBackup | ${name}.` : "Empty shows DBackup on top of the sidebar and alone in the browser tab."} error={save.errorOf("instanceName")}>
+                    <Field label={t("common.name")} setting="general.name" hint={name ? t("settings.theSidebarShowsOnTopThe", { name, name2: name }) : t("settings.emptyShowsDBackupOnTopOf")} error={save.errorOf("instanceName")}>
                         {(id) => (
-                            <Input id={id} value={values.instanceName} maxLength={50} placeholder="Like Production" className="max-w-md" onChange={(event) => set("instanceName", event.target.value)} />
+                            <Input id={id} value={values.instanceName} maxLength={50} placeholder={t("settings.likeProduction")} className="max-w-md" onChange={(event) => set("instanceName", event.target.value)} />
                         )}
                     </Field>
 
-                    <Field label="Time zone" setting="general.timezone" hint={`Schedules, file names, the retention and the dashboard follow it. ${zoneExample(values.timezone)}`} error={save.errorOf("timezone")}>
+                    <Field label={t("common.timeZone")} setting="general.timezone" hint={t("settings.schedulesFileNamesTheRetentionAnd", { zoneExample: zoneExample(values.timezone, undefined, t) })} error={save.errorOf("timezone")}>
                         {(id) => <TimezoneField id={id} value={values.timezone} onChange={(zone) => set("timezone", zone)} disabled={readOnly} />}
                     </Field>
 
                     <div className="space-y-2">
                         <div className="grid gap-6 sm:grid-cols-[auto_1fr]">
-                            <Field label="Runs at the same time" setting="general.runs">
+                            <Field label={t("settings.runsAtTheSameTime")} setting="general.runs">
                                 {(id) => (
                                     <NumberStepper
                                         id={id}
@@ -55,13 +64,13 @@ export function GeneralPart({ saved }: { saved: GeneralSettings }) {
                                         onValueChange={(count) => set("maxConcurrentJobs", count)}
                                         min={1}
                                         max={MAX_RUNS}
-                                        decrementLabel="Fewer runs"
-                                        incrementLabel="More runs"
+                                        decrementLabel={t("settings.fewerRuns")}
+                                        incrementLabel={t("settings.moreRuns")}
                                         disabled={readOnly}
                                     />
                                 )}
                             </Field>
-                            <Field label="Fail a run that stops reporting after" setting="general.stuck">
+                            <Field label={t("settings.failARunThatStopsReporting")} setting="general.stuck">
                                 {(id) => (
                                     <Select value={String(values.stuckTimeoutMinutes)} onValueChange={(minutes) => set("stuckTimeoutMinutes", Number(minutes))} disabled={readOnly}>
                                         <SelectTrigger id={id} className="w-full sm:w-56">
@@ -70,15 +79,15 @@ export function GeneralPart({ saved }: { saved: GeneralSettings }) {
                                         <SelectContent>
                                             {withSaved(STUCK_CHOICES, values.stuckTimeoutMinutes).map((minutes) => (
                                                 <SelectItem key={minutes} value={String(minutes)}>
-                                                    {minutesText(minutes)}
-                                                    {minutes === 360 ? " (default)" : ""}
+                                                    {minutesText(minutes, t)}
+                                                    {minutes === 360 ? t("settings.default") : ""}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
                                 )}
                             </Field>
-                            <Field label="Fail a run that takes longer than" setting="general.max-run">
+                            <Field label={t("settings.failARunThatTakesLonger")} setting="general.max-run">
                                 {(id) => (
                                     <Select value={String(values.maxRunMinutes)} onValueChange={(minutes) => set("maxRunMinutes", Number(minutes))} disabled={readOnly}>
                                         <SelectTrigger id={id} className="w-full sm:w-56">
@@ -87,8 +96,8 @@ export function GeneralPart({ saved }: { saved: GeneralSettings }) {
                                         <SelectContent>
                                             {withSaved(MAX_RUN_CHOICES, values.maxRunMinutes).map((minutes) => (
                                                 <SelectItem key={minutes} value={String(minutes)}>
-                                                    {minutes === 0 ? "No limit" : minutesText(minutes)}
-                                                    {minutes === 1440 ? " (default)" : ""}
+                                                    {minutes === 0 ? t("common.noLimit") : minutesText(minutes, t)}
+                                                    {minutes === 1440 ? t("settings.default") : ""}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
@@ -97,32 +106,101 @@ export function GeneralPart({ saved }: { saved: GeneralSettings }) {
                             </Field>
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            Backups wait for a free run, and a run that stopped reporting holds its run until it fails. A backup that still reports but takes longer than the longest a run may take fails as well, so a slow source cannot hold the runs of everyone else. A restore or an integrity check takes no run and is never cut short for its length. The system task Stuck run watchdog follows both times, Never and No limit turn them off.
+                            {t("settings.backupsWaitForAFreeRun")}
                         </p>
                     </div>
 
-                    <SwitchList>
-                        <div data-setting="general.updates">
-                            <SwitchRow
-                                title="Look for new versions"
-                                description="DBackup asks GitHub for its newest release, marks it on the right of the header and reports it once a day. The system task Check for updates follows this switch."
-                                checked={values.checkForUpdates}
-                                onCheckedChange={(checked) => set("checkForUpdates", checked)}
-                            />
+                    <div className="space-y-2">
+                        <div className="grid gap-6 sm:grid-cols-[auto_auto_1fr]">
+                            <Field label={t("settings.checkHealthyConnectionsEvery")} setting="general.health-interval">
+                                {(id) => (
+                                    <Select value={String(values.healthyCheckMinutes)} onValueChange={(minutes) => set("healthyCheckMinutes", Number(minutes))} disabled={readOnly}>
+                                        <SelectTrigger id={id} className="w-full sm:w-56">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {withSaved(HEALTH_INTERVAL_CHOICES, values.healthyCheckMinutes).map((minutes) => (
+                                                <SelectItem key={minutes} value={String(minutes)}>
+                                                    {minutes === 1 ? t("settings.1Minute") : minutesText(minutes, t)}
+                                                    {minutes === DEFAULT_HEALTHY_INTERVAL_MINUTES ? t("settings.default") : ""}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            </Field>
+                            <Field label={t("settings.fromSecond")} setting="general.health-window" error={save.errorOf("healthCheckWindowStart")}>
+                                {(id) => (
+                                    <NumberStepper
+                                        id={id}
+                                        value={values.healthCheckWindowStart}
+                                        onValueChange={(second) => set("healthCheckWindowStart", second)}
+                                        min={0}
+                                        max={values.healthCheckWindowEnd}
+                                        decrementLabel={t("settings.earlierStart")}
+                                        incrementLabel={t("settings.laterStart")}
+                                        disabled={readOnly || !values.healthCheckSpread}
+                                    />
+                                )}
+                            </Field>
+                            <Field label={t("settings.untilSecond")} setting="general.health-window-end" error={save.errorOf("healthCheckWindowEnd")}>
+                                {(id) => (
+                                    <NumberStepper
+                                        id={id}
+                                        value={values.healthCheckWindowEnd}
+                                        onValueChange={(second) => set("healthCheckWindowEnd", second)}
+                                        min={values.healthCheckWindowStart}
+                                        max={59}
+                                        decrementLabel={t("settings.earlierEnd")}
+                                        incrementLabel={t("settings.laterEnd")}
+                                        disabled={readOnly || !values.healthCheckSpread}
+                                    />
+                                )}
+                            </Field>
                         </div>
-                        <div data-setting="general.quick-setup">
-                            <SwitchRow
-                                title="Show Quick Setup in the sidebar"
-                                description="It shows by itself while no database is set up."
-                                checked={values.showQuickSetup}
-                                onCheckedChange={(checked) => set("showQuickSetup", checked)}
-                            />
+                        <p className="text-xs text-muted-foreground">
+                            {t("settings.aConnectionThatFailedItsLast")}
+                        </p>
+                        <SwitchList>
+                            <div data-setting="general.health-spread">
+                                <SwitchRow
+                                    title={t("settings.spreadTheHealthChecksOverThe")}
+                                    description={t("settings.eachConnectionIsCheckedAtA", { healthCheckWindowStart: values.healthCheckWindowStart, healthCheckWindowEnd: values.healthCheckWindowEnd })}
+                                    checked={values.healthCheckSpread}
+                                    onCheckedChange={(checked) => set("healthCheckSpread", checked)}
+                                />
+                            </div>
+                        </SwitchList>
+                    </div>
+
+                    <div className="space-y-2">
+                        <div className="space-y-1">
+                            <p className="text-sm font-medium">{t("settings.updatesAndSidebar")}</p>
+                            <p className="text-xs text-muted-foreground">{t("settings.whatDBackupLooksForByItself")}</p>
                         </div>
-                    </SwitchList>
+                        <SwitchList>
+                            <div data-setting="general.updates">
+                                <SwitchRow
+                                    title={t("settings.lookForNewVersions")}
+                                    description={t("settings.dBackupAsksGitHubForItsNewest")}
+                                    checked={values.checkForUpdates}
+                                    onCheckedChange={(checked) => set("checkForUpdates", checked)}
+                                />
+                            </div>
+                            <div data-setting="general.quick-setup">
+                                <SwitchRow
+                                    title={t("settings.showQuickSetupInTheSidebar")}
+                                    description={t("settings.itShowsByItselfWhileNo")}
+                                    checked={values.showQuickSetup}
+                                    onCheckedChange={(checked) => set("showQuickSetup", checked)}
+                                />
+                            </div>
+                        </SwitchList>
+                    </div>
                 </fieldset>
             </PartFrame>
             <SaveBar
-                changes={changesOf(form.base, values, GENERAL_FIELDS)}
+                changes={changesOf(form.base, values, localizedGeneralFields(t), t)}
                 saving={save.saving}
                 onDiscard={() => {
                     form.discard();

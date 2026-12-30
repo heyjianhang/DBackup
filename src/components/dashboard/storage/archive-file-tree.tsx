@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -55,6 +56,7 @@ interface ArchiveFileTreeProps {
 export function ArchiveFileTree({
     destinationId, file, jobSourceId, selection, onSelectionChange, disabled, profileIdOverride,
 }: ArchiveFileTreeProps) {
+    const t = useTranslations();
     const [levels, setLevels] = useState<Record<string, BrowseEntry[]>>({});
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const [loadingPrefixes, setLoadingPrefixes] = useState<Set<string>>(new Set());
@@ -68,7 +70,7 @@ export function ArchiveFileTree({
                 body: JSON.stringify({ file, jobSourceId, prefix: prefix || undefined, ...(profileIdOverride ? { profileIdOverride } : {}) }),
             });
             const body = await res.json();
-            if (!body.success) throw new Error(body.error || "Failed to browse backup");
+            if (!body.success) throw new Error(body.error || t("backups.failedToBrowseBackup"));
             setLevels((prev) => ({ ...prev, [prefix]: body.data.entries }));
         } catch (e: unknown) {
             toast.error(e instanceof Error ? e.message : String(e));
@@ -79,7 +81,7 @@ export function ArchiveFileTree({
                 return next;
             });
         }
-    }, [destinationId, file, jobSourceId, profileIdOverride]);
+    }, [destinationId, file, jobSourceId, profileIdOverride, t]);
 
     useEffect(() => {
         if (!levels[""] && !loadingPrefixes.has("")) void loadLevel("");
@@ -124,7 +126,7 @@ export function ArchiveFileTree({
         if (entries.length === 0) {
             return (
                 <p className="py-1 text-sm text-muted-foreground" style={{ paddingLeft: `${depth * 20 + 28}px` }}>
-                    Empty folder
+                    {t("backups.emptyFolder")}
                 </p>
             );
         }
@@ -145,7 +147,7 @@ export function ArchiveFileTree({
                                 type="button"
                                 onClick={() => toggleExpand(entry)}
                                 className="text-muted-foreground hover:text-foreground"
-                                aria-label={isOpen ? `Collapse ${entry.name}` : `Expand ${entry.name}`}
+                                aria-label={isOpen ? t("backups.collapse", { name: entry.name }) : t("backups.expand", { name: entry.name })}
                             >
                                 {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                             </button>
@@ -157,7 +159,7 @@ export function ArchiveFileTree({
                             checked={covered ? true : partial ? "indeterminate" : false}
                             disabled={disabled}
                             onCheckedChange={() => toggle(entry)}
-                            aria-label={`Select ${entry.name}`}
+                            aria-label={t("backups.select", { name: entry.name })}
                         />
 
                         {entry.type === "directory"
@@ -178,7 +180,7 @@ export function ArchiveFileTree({
 
                         {entry.type === "directory" && entry.fileCount !== undefined && (
                             <span className="shrink-0 text-xs text-muted-foreground">
-                                {entry.fileCount} file{entry.fileCount === 1 ? "" : "s"}
+                                {t.count(entry.fileCount, "file")}
                             </span>
                         )}
                         {entry.link === undefined && (
@@ -209,9 +211,9 @@ export function ArchiveFileTree({
                     checked={allState}
                     disabled={disabled || rootEntries.length === 0}
                     onCheckedChange={toggleAll}
-                    aria-label="Select all files"
+                    aria-label={t("backups.selectAllFiles")}
                 />
-                <span className="text-sm font-medium">All files</span>
+                <span className="text-sm font-medium">{t("common.allFiles")}</span>
             </div>
             <ScrollArea className="h-72">
                 <div className="p-1">

@@ -1,3 +1,4 @@
+import { english } from "@/i18n/translate";
 import { matchesTenants } from "@/components/tenant/tenant-rows";
 import type { BackupCopy, BackupRun, ExplorerDestination, ExplorerFile, ExplorerJob } from "@/services/storage/explorer-types";
 import { isSharedRun, matchesQuick, matchesSharedSearch, sharedStarterKey, sharedStarterLabel, type ListRun, type QuickPick } from "./shared-runs";
@@ -77,18 +78,18 @@ const STARTED_BY_ORDER: Record<StartedByOption["group"], number> = { System: 0, 
 export const starterKeyOf = (run: ListRun): string => (isSharedRun(run) ? sharedStarterKey(run.shared) : startedByKey(run.file));
 
 /** Everyone who started a run of these backups: the schedule, every person by hand, every API key and the starters of the shared backups. */
-export function startedByOptions(runs: ListRun[]): StartedByOption[] {
+export function startedByOptions(runs: ListRun[], t = english): StartedByOption[] {
     const options = new Map<string, StartedByOption>();
     for (const run of runs) {
         const value = starterKeyOf(run);
         if (options.has(value)) continue;
-        if (isSharedRun(run)) options.set(value, { value, label: sharedStarterLabel(run.shared), group: "Shared with you" });
-        else if (value === "schedule") options.set(value, { value, label: "Schedule", group: "System" });
-        else if (value === "none") options.set(value, { value, label: "Not recorded", group: "Other" });
+        if (isSharedRun(run)) options.set(value, { value, label: sharedStarterLabel(run.shared, t), group: "Shared with you" });
+        else if (value === "schedule") options.set(value, { value, label: t("job.schedule"), group: "System" });
+        else if (value === "none") options.set(value, { value, label: t("backups.notRecorded"), group: "Other" });
         else {
             const actor = value.slice(value.indexOf(":") + 1);
             const manual = value.startsWith("manual:");
-            options.set(value, { value, label: actor || (manual ? "No name recorded" : "No key name recorded"), group: manual ? "By hand" : "API keys" });
+            options.set(value, { value, label: actor || (manual ? t("backups.noNameRecorded") : t("backups.noKeyNameRecorded")), group: manual ? "By hand" : "API keys" });
         }
     }
     return [...options.values()].sort((a, b) => STARTED_BY_ORDER[a.group] - STARTED_BY_ORDER[b.group] || a.label.localeCompare(b.label));

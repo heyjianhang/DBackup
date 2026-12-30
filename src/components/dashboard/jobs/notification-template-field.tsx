@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
+import { english } from "@/i18n/translate";
 import { useState } from "react";
 import { Bell, BellPlus, Plus } from "lucide-react";
 import type { NotificationTemplateItem } from "@/components/templates/notification-model";
@@ -13,8 +15,8 @@ export function typeOf(adapterId: string): string | undefined {
     return getAdapterDefinition(adapterId)?.name;
 }
 
-export function jobCount(count: number): string {
-    return count === 1 ? "1 job" : `${count} jobs`;
+export function jobCount(count: number, t = english): string {
+    return count === 1 ? t("jobs.1Job") : t("jobs.jobs", { count });
 }
 
 interface TemplateFieldProps {
@@ -29,6 +31,7 @@ interface TemplateFieldProps {
 
 /** Adds a template to the job from a list that says what each one sends through and how many jobs use it. */
 export function TemplateField({ templates, loading, picked, onPick, onEdit, onCreate }: TemplateFieldProps) {
+    const t = useTranslations();
     const [open, setOpen] = useState(false);
     const available = templates.filter((template) => !picked.includes(template.id));
     const entries: PickEntry[] = available.map((template) => {
@@ -37,7 +40,7 @@ export function TemplateField({ templates, loading, picked, onPick, onEdit, onCr
         return {
             id: template.id,
             name: template.name,
-            meta: [template.isDefault ? "Default" : null, types.join(", "), used === 0 ? "Not used yet" : `Used by ${jobCount(used)}`].filter(Boolean).join(" · "),
+            meta: [template.isDefault ? t("common.default") : null, types.join(", "), used === 0 ? t("common.notUsedYet") : t("common.usedBy", { value: jobCount(used, t) })].filter(Boolean).join(" · "),
             keywords: [...template.channels.map((channel) => channel.config.name), ...(template.description ? [template.description] : [])],
             // A template that ships with DBackup stays as it is.
             editable: !template.isSystem,
@@ -48,19 +51,19 @@ export function TemplateField({ templates, loading, picked, onPick, onEdit, onCr
         <div className="flex min-w-0 gap-2">
             <Popover open={open} onOpenChange={setOpen} modal>
                 <PopoverTrigger asChild>
-                    <PickTrigger icon={BellPlus} loading={loading} disabled={loading} aria-expanded={open} aria-label="Add a notification template">
-                        <span className="truncate text-muted-foreground">{loading ? "Loading..." : "Add a template"}</span>
+                    <PickTrigger icon={BellPlus} loading={loading} disabled={loading} aria-expanded={open} aria-label={t("jobs.addANotificationTemplate")}>
+                        <span className="truncate text-muted-foreground">{loading ? t("common.loading") : t("jobs.addATemplate")}</span>
                     </PickTrigger>
                 </PopoverTrigger>
                 {/* On the raised surface, so it stands out from the dialog it opens over. */}
                 <PopoverContent tone="pick" align="start" className="w-(--radix-popover-trigger-width) min-w-80 overflow-hidden p-0">
                     <PickList
                         icon={Bell}
-                        title="Pick from Templates"
-                        note="Notification templates"
+                        title={t("common.pickFromTemplates")}
+                        note={t("jobs.notificationTemplates")}
                         groups={[{ entries }]}
                         value={null}
-                        emptyText={templates.length === 0 ? "There is no notification template yet." : available.length === 0 ? "Every template is on the job already." : "Nothing matches."}
+                        emptyText={templates.length === 0 ? t("jobs.thereIsNoNotificationTemplateYet") : available.length === 0 ? t("jobs.everyTemplateIsOnTheJob") : t("common.nothingMatches")}
                         onPick={(id) => {
                             onPick(id);
                             setOpen(false);
@@ -73,7 +76,7 @@ export function TemplateField({ templates, loading, picked, onPick, onEdit, onCr
                                 if (template) onEdit(template);
                             })
                         }
-                        createLabel="New template"
+                        createLabel={t("common.newTemplate")}
                         onCreate={
                             onCreate &&
                             (() => {
@@ -81,14 +84,14 @@ export function TemplateField({ templates, loading, picked, onPick, onEdit, onCr
                                 onCreate();
                             })
                         }
-                        searchPlaceholder="Search by name or channel"
+                        searchPlaceholder={t("jobs.searchByNameOrChannel")}
                     />
                 </PopoverContent>
             </Popover>
             {onCreate && (
                 <Button type="button" variant="outline" onClick={onCreate}>
                     <Plus />
-                    New
+                    {t("restore.new")}
                 </Button>
             )}
         </div>

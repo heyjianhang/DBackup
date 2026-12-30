@@ -1,3 +1,4 @@
+import { useTranslations } from "@/i18n/client";
 import * as React from "react"
 import { Check, ChevronDown, ListFilter, X } from "lucide-react"
 import { Column } from "@tanstack/react-table"
@@ -47,15 +48,19 @@ const BOX =
  */
 export function DataTableFacetedFilter<TData, TValue>({
   column,
-  title = "Filter",
+  title: titleProp,
   options,
   contentClassName,
-  unavailableLabel = "No matches with the other filters",
+  unavailableLabel: unavailableLabelProp,
   heading,
-  note = "Pick one or more",
+  note: noteProp,
   resultLabel,
   hint,
 }: DataTableFacetedFilterProps<TData, TValue>) {
+    const t = useTranslations();
+    const title = titleProp ?? t("common.filter");
+    const unavailableLabel = unavailableLabelProp ?? t("common.noMatchesWithTheOtherFilters");
+    const note = noteProp ?? t("common.pickOneOrMore");
   const facets = column?.getFacetedUniqueValues()
   const selectedValues = new Set((column?.getFilterValue() as string[] | undefined) ?? [])
   const grouped = options.some((option) => option.group)
@@ -132,7 +137,7 @@ export function DataTableFacetedFilter<TData, TValue>({
         {option.lead ?? (option.icon && <option.icon className="size-4 shrink-0 text-muted-foreground" />)}
         <span className="min-w-0 flex-1 truncate">
           {option.label}
-          {isSelected && <span className="sr-only">, selected</span>}
+          {isSelected && <span className="sr-only">{t("common.selectedDataTableFacetedFilter")}</span>}
         </span>
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{countOf(option)}</span>
       </CommandItem>
@@ -171,7 +176,7 @@ export function DataTableFacetedFilter<TData, TValue>({
       </PopoverTrigger>
       <PopoverContent tone="filter" className={cn("w-80 overflow-hidden p-0", contentClassName)} align="start">
         <DialogHead tone="filter" icon={ListFilter} className="px-4 py-3">
-          <p className="truncate text-sm font-semibold">{heading ?? `Filter by ${title.toLowerCase()}`}</p>
+          <p className="truncate text-sm font-semibold">{heading ?? t("common.filterBy", { value: title.toLowerCase() })}</p>
           <p className={cn(dialogNoteClass("filter"), "truncate")}>{note}</p>
         </DialogHead>
         <Command shouldFilter={false}>
@@ -180,19 +185,19 @@ export function DataTableFacetedFilter<TData, TValue>({
               checked={shownState}
               onCheckedChange={() => setShown(shownState !== true)}
               disabled={available.length === 0}
-              aria-label={query ? "Pick the shown" : "Pick all"}
+              aria-label={query ? t("common.pickTheShown") : t("common.pickAll")}
               className="mx-1"
             />
             <CommandInput
               value={term}
               onValueChange={setTerm}
-              placeholder={`Search ${title.toLowerCase()}`}
+              placeholder={t("common.search", { value: title.toLowerCase() })}
               wrapperClassName="h-8 min-w-0 flex-1 rounded-md border border-input px-2.5 shadow-xs focus-within:border-tone-ring focus-within:ring-2 focus-within:ring-tone-ring/50 dark:bg-input/30"
               className="h-8 py-0"
             />
           </div>
           <CommandList>
-            {listed.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No results found.</p>}
+            {listed.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("common.noResultsFound")}</p>}
             {groups.map((group) => group.values.length > 0 && (
               <CommandGroup key={group.heading} heading={group.heading || undefined}>
                 {group.values.map((value) => item(value, false))}
@@ -208,11 +213,11 @@ export function DataTableFacetedFilter<TData, TValue>({
         <div className="flex min-h-10 items-center gap-3 border-t bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
           <span className="min-w-0 flex-1 truncate tabular-nums">
             {query ? (
-              `${listed.length} shown · ${picked.length} picked`
+              t("common.shownPicked", { count: listed.length, count2: picked.length })
             ) : (
               <>
                 <span className="font-medium text-foreground">
-                  {picked.length} of {options.length} picked
+                  {t("common.selectionCount", { selected: picked.length, total: options.length })}
                 </span>
                 {resultLabel && ` · ${resultLabel}`}
               </>
@@ -221,7 +226,7 @@ export function DataTableFacetedFilter<TData, TValue>({
           {picked.length > 0 && (
             <Button variant="ghost" size="sm" className="-mr-1 h-7 px-2 text-xs" onClick={() => column?.setFilterValue(undefined)}>
               <X className="size-3.5" />
-              Clear
+              {t("common.clear")}
             </Button>
           )}
         </div>

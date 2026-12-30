@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/i18n/client";
 import { ListCap } from "@/components/ui/list-cap";
 import type { JobListItem } from "@/services/jobs/job-list-service";
 import { JobsTimeline } from "./jobs-timeline";
@@ -19,9 +20,10 @@ interface JobsTimelineViewsProps {
 
 /** The Timeline or Upcoming view of the Jobs page, with a line when it draws only the first jobs of many. */
 export function JobsTimelineViews({ view, jobs, total, timeline, canViewHistory, onOpenJob }: JobsTimelineViewsProps) {
+    const t = useTranslations();
     return (
         <>
-            <ListCap shown={jobs.length} total={total} noun="jobs" />
+            <ListCap shown={jobs.length} total={total} noun={t("common.jobs")} />
             {view === "timeline"
                 ? <JobsTimeline jobs={jobs} allJobs={jobs} timeline={timeline} canViewHistory={canViewHistory} onOpenJob={onOpenJob} />
                 : <JobsUpcoming jobs={jobs} allJobs={jobs} timeline={timeline} onOpenJob={onOpenJob} />}

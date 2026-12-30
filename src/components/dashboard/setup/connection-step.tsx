@@ -1,5 +1,7 @@
 "use client";
 
+import { localized } from "@/i18n/translate";
+import { useTranslations } from "@/i18n/client";
 import { useMemo, useState } from "react";
 import { AddConnectionDialogs } from "@/components/adapter/add-connection-dialogs";
 import { AdapterTiles } from "@/components/adapter/adapter-picker";
@@ -28,19 +30,19 @@ interface ConnectionKind {
     allowance: AllowanceKind;
 }
 
-const KINDS: Record<ConnectionStepId, ConnectionKind> = {
+const localizedKinds = localized<Record<ConnectionStepId, ConnectionKind>>((t) => ({
     database: {
         type: "database",
-        noun: "database",
-        plural: "databases",
+        noun: t("common.databaseConnectionNoun"),
+        plural: t("setup.databaseConnections"),
         url: "/api/adapters?type=database",
         offers: (adapter) => adapter.type === "database",
         allowance: "databases",
     },
     destination: {
         type: "storage",
-        noun: "destination",
-        plural: "backup destinations",
+        noun: t("common.destination"),
+        plural: t("setup.lowerDestinations"),
         url: "/api/adapters?type=storage&role=DESTINATION",
         // A connection that can only be read from, like a container runtime, has no place here.
         offers: (adapter) => adapter.type === "storage" && supportsStorageRole(adapter.supportedRoles, STORAGE_ROLES.DESTINATION),
@@ -49,13 +51,13 @@ const KINDS: Record<ConnectionStepId, ConnectionKind> = {
     },
     notification: {
         type: "notification",
-        noun: "channel",
-        plural: "notification channels",
+        noun: t("setup.lowerChannel"),
+        plural: t("setup.lowerChannels"),
         url: "/api/adapters?type=notification",
         offers: (adapter) => adapter.type === "notification",
         allowance: "channels",
     },
-};
+}));
 
 interface ConnectionStepProps {
     number: number;
@@ -72,7 +74,8 @@ interface ConnectionStepProps {
  * one. A type opens the form of the Connections page, and saving it finishes the part.
  */
 export function ConnectionStep({ number, step, picked, onSkip, onDone }: ConnectionStepProps) {
-    const kind = KINDS[step.id];
+    const t = useTranslations();
+    const kind = localizedKinds(t)[step.id];
     const adapters = useMemo(() => ADAPTER_DEFINITIONS.filter(kind.offers), [kind]);
     const existing = useExistingConnections(kind.url);
     const [adding, setAdding] = useState<AdapterDefinition | null>(null);
@@ -91,7 +94,7 @@ export function ConnectionStep({ number, step, picked, onSkip, onDone }: Connect
                 <>
                     {onSkip && (
                         <Button type="button" variant="ghost" onClick={onSkip}>
-                            Skip
+                            {t("setup.skip")}
                         </Button>
                     )}
                     {hasExisting && (
@@ -106,7 +109,7 @@ export function ConnectionStep({ number, step, picked, onSkip, onDone }: Connect
                                 ...(selectedEntry.encryptedOnly ? { encryptedOnly: true } : {}),
                             })}
                         >
-                            Use this {kind.noun}
+                            {t("setup.useThis", { noun: kind.noun })}
                         </Button>
                     )}
                 </>
@@ -114,19 +117,19 @@ export function ConnectionStep({ number, step, picked, onSkip, onDone }: Connect
         >
             {hasExisting && (
                 <div className="mb-5">
-                    <p className="mb-2 text-xs font-medium text-muted-foreground">Use one you have</p>
-                    <ExistingList entries={existing} value={selected} onValueChange={setSelected} label={`Your ${kind.plural}`} />
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">{t("setup.useOneYouHave")}</p>
+                    <ExistingList entries={existing} value={selected} onValueChange={setSelected} label={t("setup.your", { plural: kind.plural })} />
                 </div>
             )}
             {mayAdd ? (
                 <>
-                    {hasExisting && <p className="mb-2 text-xs font-medium text-muted-foreground">Or add a new one</p>}
+                    {hasExisting && <p className="mb-2 text-xs font-medium text-muted-foreground">{t("setup.orAddANewOne")}</p>}
                     <AdapterTiles adapters={adapters} onSelect={setAdding} />
                 </>
             ) : (
                 <p className="rounded-lg border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
-                    {platformName ?? "The platform"} adds the {kind.plural} of this tenant.
-                    {existing !== null && existing.length === 0 && (onSkip ? " There is none yet, skip this part or ask them for one." : " There is none yet, ask them for one.")}
+                    {t("setup.tenantConnectionProvider", { platform: platformName ?? t("common.thePlatformDatabaseExplorer"), kind: kind.plural })}
+                    {existing !== null && existing.length === 0 && (onSkip ? t("setup.thereIsNoneYetSkipThis") : t("setup.thereIsNoneYetAskThem"))}
                 </p>
             )}
             <AddConnectionDialogs
@@ -134,7 +137,7 @@ export function ConnectionStep({ number, step, picked, onSkip, onDone }: Connect
                 onOpenChange={(open) => !open && setAdding(null)}
                 type={kind.type}
                 role={kind.role}
-                title={`New ${kind.noun}`}
+                title={t("common.new", { value: kind.noun })}
                 start={adding}
                 onSaved={(saved) => onDone({ id: saved.id, name: saved.name, adapterId: saved.adapterId })}
             />
