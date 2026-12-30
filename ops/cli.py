@@ -6,7 +6,7 @@ import os
 import sys
 
 from .commands import execute
-from .instance import ACCESS, ENGINES, VERSION, Error
+from .instance import ACCESS, ENGINES, LOCAL_IMAGE, VERSION, Error
 from .wizard import describe
 
 
@@ -29,6 +29,7 @@ COMMANDS = {
     "envs": "列出本机的部署实例",
     "resolve": "按实例名、项目名或 URL 定位实例",
     "doctor": "检查引擎、配置、磁盘与服务健康",
+    "status": "只读检查实例是否就绪，供日常查看和部署验收",
     "ps": "查看运行状态和端口",
     "logs": "查看容器日志",
     "request": "只读查询 /api/health",
@@ -49,11 +50,15 @@ def parse(argv):
   dbackup setup                      中文安装向导
   dbackup setup --engine podman --dry-run
   dbackup --json doctor              检查本机或唯一实例
+  dbackup status main --require-ready --json
   dbackup logs --since 10m
   dbackup request /api/health
   dbackup <命令> --help               查看可选参数""",
     )
-    parser.add_argument("--version", action="version", version="dbackup " + VERSION, help="显示版本")
+    version = "dbackup " + VERSION
+    if "--json" in argv:
+        version = json.dumps(dict(ok=True, action="version", version=VERSION, default_image=LOCAL_IMAGE))
+    parser.add_argument("--version", action="version", version=version, help="显示版本")
     sub = parser.add_subparsers(dest="action", required=True, title="命令", metavar="<命令>")
     for name, desc in COMMANDS.items():
         cmd = sub.add_parser(name, prog=f"dbackup {name}", description=desc, help=desc)
@@ -61,6 +66,8 @@ def parse(argv):
             cmd.add_argument("name", nargs="?", metavar="实例", help="例如 main、staging 或 production")
         if name == "request":
             cmd.add_argument("path", choices=("/api/health",), help="仅允许应用健康检查")
+        if name == "status":
+            cmd.add_argument("--require-ready", action="store_true", help="实例未就绪时退出码为 1")
         if name in ("envs", "logs"):
             cmd.add_argument("--limit", type=int, default=20 if name == "envs" else 100, help="最多 500 条")
         if name == "envs":
@@ -113,6 +120,16 @@ def show(action, data):
     if data.get("dry_run"):
         print("预演 · 未写入任何变更")
     cfg = data.get("instance")
+    if action == "status":
+        title = "已就绪" if data["ready"] else "未就绪"
+        print(f"{cfg['name']} · {cfg['engine'].title()} · {title} · {data['container']['state']}")
+        print("配置入口  " + cfg["address"])
+        for item in data["checks"]:
+            if not item["ok"]:
+                print(f"× {item['name']}  {item['message']}")
+        if data.get("next"):
+            print(data["next"])
+        return
     if cfg:
         print("\n".join(describe(cfg)))
     for item in data.get("engines", []):
@@ -141,7 +158,8 @@ def main(argv):
         args = parse(argv)
         action = args.action
         data = execute(args)
-        ok = action != "doctor" or data["ready"]
+        strict = action == "doctor" or (action == "status" and args.require_ready)
+        ok = not strict or data["ready"]
         if not ok:
             data["error"] = {"code": "NOT_READY", "message": "环境或实例尚未就绪，请查看检查结果。"}
         if args.json:

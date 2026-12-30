@@ -84,3 +84,10 @@ api-docs
 website
 README.md
 LICENSE
+AGENTS.md
+ARCHITECTURE.md
+CHANGELOG.md
+/tools/
+/.ruff_cache/
+.editorconfig
+.gitattributes

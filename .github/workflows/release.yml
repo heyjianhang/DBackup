@@ -42,6 +42,7 @@ permissions:
 jobs:
   # The same checks as on pull requests, on exactly the commit that is released.
   validate:
+    if: github.repository == 'Skyfay/DBackup'
     name: Validate
     permissions:
       contents: read
@@ -49,6 +50,7 @@ jobs:
     uses: ./.github/workflows/validate.yml
 
   release:
+    if: github.repository == 'Skyfay/DBackup'
     name: Release
     needs: [validate]
     uses: Skyfay/Workflows/.github/workflows/release.yml@v1

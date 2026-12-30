@@ -1,0 +1,62 @@
+name: DBackup 汉化版部署验证
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: 检查源码和解压后的 CLI
+        run: |
+          make test-cli
+          make package
+          (cd build && sha256sum -c SHA256SUMS)
+          target="$(mktemp -d)"
+          tar -xzf "build/dbackup-cli-$(cat ops/VERSION).tar.gz" -C "$target"
+          cd "$target"
+          ./dbackup --version
+          make test-cli
+  install:
+    needs: cli
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: 构建本地镜像和离线交付文件
+        run: |
+          make image ENGINE=docker
+          make bundle ENGINE=docker
+          (cd build && sha256sum -c SHA256SUMS)
+          version="$(cat ops/VERSION)"
+          mkdir "$RUNNER_TEMP/kit"
+          tar -xzf "build/dbackup-cli-$version.tar.gz" -C "$RUNNER_TEMP/kit"
+      - name: Docker 目录挂载和恢复演练
+        run: |
+          cd "$RUNNER_TEMP/kit"
+          python3 -B ops/tests/smoke.py --engine docker --image "localhost/dbackup:$(cat ops/VERSION)" --restore
+      - name: Podman 普通用户命名卷和恢复演练
+        run: |
+          python3 -m venv "$RUNNER_TEMP/provider"
+          "$RUNNER_TEMP/provider/bin/pip" install podman-compose==1.5.0
+          export PODMAN_COMPOSE_PROVIDER="$RUNNER_TEMP/provider/bin/podman-compose"
+          podman load -i "build/dbackup-image-$(cat ops/VERSION).tar"
+          cd "$RUNNER_TEMP/kit"
+          python3 -B ops/tests/smoke.py --engine podman --image "localhost/dbackup:$(cat ops/VERSION)" --restore

@@ -1,0 +1,8 @@
+dbackup text eol=lf
+Makefile text eol=lf
+docker-entrypoint.sh text eol=lf
+deploy/*.yaml text eol=lf
+ops/**/*.py text eol=lf
+ops/VERSION text eol=lf
+tools/package.py text eol=lf
+docs/zh-CN/*.md text eol=lf

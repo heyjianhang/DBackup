@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   sync:
+    if: github.repository == 'Skyfay/DBackup'
     name: Mirror to GitLab
     runs-on: ubuntu-latest
     steps:

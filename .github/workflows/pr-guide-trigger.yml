@@ -14,7 +14,7 @@ permissions: {}
 jobs:
   trigger:
     name: Contributor guide trigger
-    if: github.event.pull_request.user.type != 'Bot' && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+    if: github.repository == 'Skyfay/DBackup' && (github.event.pull_request.user.type != 'Bot' && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
     runs-on: ubuntu-latest
     steps:
       - run: echo "The workflow Contributor guide writes the comment."

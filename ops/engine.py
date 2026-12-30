@@ -1,11 +1,13 @@
 """Engine calls shared by the installer and the read-only commands."""
 
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 from .instance import Error, LOCAL_IMAGE, ROOT, read_keys
@@ -69,6 +71,11 @@ def probe(engine):
     return dict(engine=engine, version=version, compose=provider.splitlines()[0] if provider else "Compose")
 
 
+def config_id(cfg):
+    # Only saved non-secret settings. The label lets status detect a pending config, even after moving the CLI.
+    return hashlib.sha256(json.dumps(asdict(cfg), sort_keys=True).encode()).hexdigest()
+
+
 def compose_env(cfg):
     uid, gid = os.getuid() or 1001, os.getgid() or 1001
     if sys.platform != "linux" or cfg.engine == "podman":
@@ -84,6 +91,7 @@ def compose_env(cfg):
         DB_UID=str(uid),
         DB_GID=str(gid),
         DB_PROJECT=cfg.project,
+        DB_CONFIG=config_id(cfg),
         DB_OWNER=str(cfg.folder),
         DB_DATA=cfg.data_dir or "app-data",
         DB_VOLUME=cfg.data_volume or cfg.project + "-unused",
@@ -114,16 +122,20 @@ def compose(cfg, *args, check=False):
 
 
 def status(cfg):
-    fmt = '{{.Names}}|{{.Label "io.dbackup.instance"}}|{{.State}}|{{.Image}}|{{.Ports}}'
+    fmt = ('{{.Names}}|{{.Label "io.dbackup.instance"}}|{{.State}}|{{.Image}}|'
+           '{{.Label "io.dbackup.config"}}|{{.Ports}}')
     rows = run(
         cfg.engine, "ps", "-a", "--filter", "label=com.docker.compose.project=" + cfg.project, "--format", fmt
     )
     if not rows:
         return dict(state="absent", name=cfg.project)
-    parts = rows.split("|", 4)
-    if "\n" in rows or len(parts) != 5 or parts[:2] != [cfg.project, str(cfg.folder)]:
+    parts = rows.split("|", 5)
+    if "\n" in rows or len(parts) != 6 or parts[:2] != [cfg.project, str(cfg.folder)]:
         raise Error("FOREIGN_PROJECT", f"{cfg.project} 已由其他部署管理，请核对目录和实例名。")
-    return dict(name=parts[0], state=parts[2].lower(), image=parts[3], ports=parts[4])
+    result = dict(name=parts[0], state=parts[2].lower(), image=parts[3], ports=parts[5])
+    if parts[4] not in ("", "<no value>", "<nil>"):
+        result["config_applied"] = parts[4] == config_id(cfg)
+    return result
 
 
 def image_action(cfg):

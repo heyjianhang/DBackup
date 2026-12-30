@@ -27,7 +27,7 @@ jobs:
   release-pr:
     name: Release bot
     # On pull requests only for the `release: …` labels of the preparation pull request.
-    if: github.event_name != 'pull_request' || (github.head_ref == 'skyfay/release-next' && startsWith(github.event.label.name, 'release:'))
+    if: github.repository == 'Skyfay/DBackup' && (github.event_name != 'pull_request' || (github.head_ref == 'skyfay/release-next' && startsWith(github.event.label.name, 'release:')))
     uses: Skyfay/Workflows/.github/workflows/release-pr.yml@v1
     with:
       tool-ref: v1

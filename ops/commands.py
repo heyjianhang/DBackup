@@ -8,72 +8,8 @@ import tarfile
 from datetime import datetime
 
 from . import engine, wizard
-from .instance import ENGINES, Error, load, names, read_keys, resolve
-
-
-def probe_all():
-    result = []
-    for kind in ENGINES:
-        try:
-            result.append(dict(ok=True, **engine.probe(kind)))
-        except Error as exc:
-            result.append(dict(engine=kind, ok=False, code=exc.code, message=str(exc)))
-    return result
-
-
-def disks(cfg):
-    rows = []
-    for path in cfg.paths():
-        parent = next(p for p in [path, *path.parents] if p.exists())
-        rows.append(dict(path=str(path), exists=path.is_dir(), free_bytes=shutil.disk_usage(parent).free))
-    return rows
-
-
-def port_check(cfg):
-    expected = f"{cfg.bind}:{cfg.port}"
-    published = engine.run(cfg.engine, "port", cfg.project, "3000/tcp").splitlines()
-    if expected not in published:
-        raise Error("PORT_MISMATCH", f"当前端口和配置不同，请运行 dbackup up {cfg.name}。")
-
-
-def doctor(cfg):
-    if cfg is None:
-        engines = probe_all()
-        return dict(
-            installed=False,
-            engines=engines,
-            ready=any(r["ok"] for r in engines),
-            auth="not_required",
-            next="dbackup setup",
-        )
-    result = dict(installed=True, auth="not_required", ready=False, checks=[])
-    checks = result["checks"]
-
-    def inspect(name, fn):
-        try:
-            data = fn()
-            checks.append(dict(name=name, ok=True))
-            return data
-        except (Error, OSError) as exc:
-            checks.append(dict(name=name, ok=False, message=str(exc)))
-            return None
-
-    inspect("实例密钥", lambda: read_keys(cfg.folder))
-    result["disks"] = inspect("磁盘", lambda: disks(cfg))
-    result["runtime"] = inspect("容器引擎", lambda: engine.probe(cfg.engine))
-    if result["runtime"]:
-        inspect("Compose 配置", lambda: engine.compose(cfg, "config", "--quiet", check=True))
-        state = result["container"] = inspect("实例归属", lambda: engine.status(cfg))
-        if state and state["state"] == "running":
-            inspect("端口映射", lambda: port_check(cfg))
-            inspect("应用目录权限", lambda: engine.mounts(cfg))
-            result["health"] = inspect("应用和数据库", lambda: engine.health(cfg))
-            result["ready"] = all(c["ok"] for c in checks)
-        elif state:
-            checks.append(
-                dict(name="容器状态", ok=False, message=f"容器未运行，请执行 dbackup up {cfg.name}。")
-            )
-    return result
+from .instance import Error, load, names, read_keys, resolve
+from .status import disks, doctor, port_check, status
 
 
 def approve(args, cfg, details):
@@ -187,7 +123,7 @@ def change(args, old):
         {
             "reuse": "复用引擎中的镜像。",
             "pull": "拉取指定镜像。",
-            "build": "使用当前 Fork 的 Dockerfile 构建汉化镜像，首次构建需要一些时间。",
+            "build": "从源码构建汉化镜像，编译会占用较多内存。共享主机建议先导入镜像或指定 --image。",
         }[image]
     )
     if action == "upgrade":
@@ -236,6 +172,8 @@ def execute(args):
     cfg = load(resolve(args.name))
     if action == "resolve":
         return dict(instance=cfg.public())
+    if action == "status":
+        return dict(instance=cfg.public(), **status(cfg))
     if action == "doctor":
         return dict(instance=cfg.public(), **doctor(cfg))
     if action in ("config", "up", "down", "upgrade"):

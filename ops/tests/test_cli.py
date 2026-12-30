@@ -22,6 +22,11 @@ class CommandTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         self.cfg = wizard.plan(cli.parse(["setup", "office", "--engine", "docker", "--yes"]))
+        if self._testMethodName != "test_conflicting_port":
+            # Never depend on whether a real service already occupies the example port.
+            sockets = patch("ops.commands.socket.socket")
+            sockets.start()
+            self.addCleanup(sockets.stop)
 
     def invoke(self, *argv, ok=True):
         out = StringIO()
@@ -47,6 +52,15 @@ class CommandTests(unittest.TestCase):
         self.assertFalse(result["installed"])
         self.assertEqual(result["auth"], "not_required")
         self.assertEqual([s["engine"] for s in result["engines"]], list(instance.ENGINES))
+        self.assertFalse(self.root.exists())
+
+    def test_version_includes_the_matching_default_image(self):
+        for flags in (["--version", "--json"], ["--json", "--version"]):
+            output = subprocess.check_output([instance.ROOT / "dbackup", *flags], cwd=self.temp.name)
+            data = json.loads(output)
+            self.assertEqual(data["version"], instance.VERSION)
+            self.assertEqual(data["default_image"], instance.LOCAL_IMAGE)
+            self.assertTrue(data["ok"])
         self.assertFalse(self.root.exists())
 
     def test_bad_args_do_not_echo_secrets(self):

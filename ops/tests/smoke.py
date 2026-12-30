@@ -9,7 +9,7 @@ import secrets
 import socket
 import subprocess
 import tempfile
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
 
 CLI = Path(__file__).resolve().parents[2] / "dbackup"
 
@@ -20,7 +20,7 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def exercise(engine, image, folder):
+def exercise(engine, image, folder, restore=False):
     name = "check-" + secrets.token_hex(5)
     volume = "dbackup-" + name + "-data"
     env = dict(os.environ, DBACKUP_HOME=str(folder / "instances"))
@@ -65,16 +65,27 @@ def exercise(engine, image, folder):
         command(*flags, "--yes")
         digest = hashlib.sha256((root / ".env").read_bytes()).digest()
         assert command("doctor")["ready"]
+        ready = command("status", name, "--require-ready")
+        assert ready["ready"] and ready["container"]["config_applied"]
         assert command("request", "/api/health")["health"]["database"] == "connected"
         assert command("resolve", f"http://127.0.0.1:{port}")["instance"]["name"] == name
-        with urlopen(f"http://127.0.0.1:{port}/api/health", timeout=15) as response:
+        local = build_opener(ProxyHandler({}))
+        with local.open(f"http://127.0.0.1:{port}/api/health", timeout=15) as response:
             assert json.load(response)["status"] == "healthy"
+        if restore:
+            from restore import exercise_restore
+
+            exercise_restore(engine, name, port)
         command("logs", "--limit", "5")
+        apply("config", name, "--timezone", "UTC")
+        assert command("status", name)["container"]["config_applied"] is False
         apply("down", name)
         assert command("ps")["container"]["state"] == "absent"
+        assert not command("status", name)["ready"]
         apply("config", name, "--port", str(free_port()))
         apply("up", name)
         assert command("doctor")["ready"]
+        assert command("status", name, "--require-ready")["ready"]
         assert hashlib.sha256((root / ".env").read_bytes()).digest() == digest
     finally:
         if (root / "instance.json").is_file():
@@ -104,7 +115,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--engine", choices=("docker", "podman"), required=True)
     parser.add_argument("--image", required=True)
+    parser.add_argument("--restore", action="store_true", help="在本次临时实例中备份并异名恢复合成 SQLite 数据")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix=".dbackup-smoke-", dir=Path.home()) as tmp:
-        exercise(args.engine, args.image, Path(tmp).resolve())
+        exercise(args.engine, args.image, Path(tmp).resolve(), args.restore)
     print(args.engine, "通过安装、端口、目录、健康、改配、停启、密钥复用和清理检查。")

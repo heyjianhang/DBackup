@@ -20,7 +20,7 @@ permissions:
 jobs:
   guide:
     name: Contributor guide
-    if: github.event.workflow_run.conclusion == 'success'
+    if: github.repository == 'Skyfay/DBackup' && (github.event.workflow_run.conclusion == 'success')
     uses: Skyfay/Workflows/.github/workflows/pr-guide.yml@v1
     with:
       tool-ref: v1

@@ -5,6 +5,7 @@ services:
     restart: unless-stopped
     labels:
       io.dbackup.instance: "${DB_OWNER:?}"
+      io.dbackup.config: "${DB_CONFIG:?}"
     ports:
       - "${DB_BIND:?}:${DB_PORT:?}:3000"
     environment:
